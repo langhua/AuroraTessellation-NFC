@@ -281,7 +281,7 @@ WS2812 的移位寄存器只有 24 位 ⇒ **连送多帧、最后锁存，灯�
 ## 4. 怎么编
 
 ```bat
-build.bat            ← 推荐：自动找 MounRiver Studio 2 自带的 RISC-V gcc
+build.bat            ← 推荐：自动找 MounRiver Studio 2 自带的 RISC-V gcc **和它自带的 GNU make**
 build.bat probes     ← 正常固件 + 全部探针（含 build\min-bringup-probe4.hex / -stream.hex）
 make                 ← 工具链已在 PATH 时
 make probe           ← 万用表探针版：PC6 当普通输出翻 1 Hz（build/min-bringup-probe.hex）

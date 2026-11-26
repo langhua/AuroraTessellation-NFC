@@ -18,9 +18,21 @@ exit /b 1
 :found
 echo [OK] toolchain = "%TC%"  prefix = %PFX%
 where make >nul 2>nul
-if errorlevel 1 (
-  echo [ERR] 找不到 make（GNU make）。装一个，或直接在 MounRiver Studio 里建工程编译。
-  exit /b 1
-)
+if not errorlevel 1 goto havemake
+rem ★ 2026-11-26：MounRiver Studio 2 **自带** GNU make（`...\win32\others\Build_Tools\Make\bin`）
+rem   ⇒ 不必另外装 ✗。TC 往上 5 层就是 `win32`（bin → GCC1x → Toolchain → WCH → components → win32）
+for %%D in ("%TC%\..\..\..\..\..\others\Build_Tools\Make\bin") do set "MKBIN=%%~fD"
+if exist "%MKBIN%\make.exe" goto addmake
+for %%D in ("%TC%\..\..\..\..\..\..\others\Build_Tools\Make\bin") do set "MKBIN=%%~fD"
+if exist "%MKBIN%\make.exe" goto addmake
+echo [ERR] 找不到 make（GNU make）：PATH 里没有，MounRiver 目录里也没找到。
+echo       请手动指定 PATH，例如: set "PATH=D:\MounRiver\...\Build_Tools\Make\bin;%PATH%"
+exit /b 1
+
+:addmake
+echo [OK] make = "%MKBIN%\make.exe"（MounRiver 自带）
+set "PATH=%MKBIN%;%PATH%"
+
+:havemake
 rem 无参数 = 只编正常固件；写 probes = 连五个探针一起编（build\min-bringup-probe4.hex / -stream.hex 等）
 make TC_DIR="%TC%" PREFIX=%PFX% %*
