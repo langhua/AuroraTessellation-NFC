@@ -50,6 +50,15 @@ NETS["GND"].append(("C3", "-"))
 NETS["BR+"].append(("R6", "#1"))
 NETS["GND"].append(("R6", "#2"))
 
+# ── ④ `D4` 换成 **BAT54**（SOT-23 单肖特基，丝印 KL1）✓ 2026-11-27 ──
+#   旧的 `D4` 是 SOD-323 / 1N5819（`pixel_nets.py` 的基表按 `anode`/`cathode` 写的 ✓）；
+#   新件的连接器名是 **`A`（pin1）/ `NC`（pin2）/ `K`（pin3）** ✓ ⇒ 引脚编号也变了：
+#     · `A` = `connector0` ← 原来接 `RC` 的那一头（旧 `connector1`）
+#     · `K` = `connector2` ← 原来接 `5V` 的那一头（旧 `connector0`）
+#     · `NC` = `connector1` ⇒ **谁都不接** ✓（落在空 bus 上 ✓，也不进 `EXPECT` ✓）
+#   ⇒ 基表里的 `D4.connector1`（RC）与 `D4.connector0`（5V）要**换号** ✗ 不是删掉 ✓。
+#   落点见 `swap_d4_bat54.py` 文件头：A=pin30E（跳线回 col27 的 RC）、NC=pin31E、K=pin31F（跳线到 col30 的 5V）。
+
 # ── 增量后的期望表（`check_netlist` / `bb_probe` 用 ✓）────────────────────────────
 EXPECT = {k: set(v) for k, v in _BOARD_EXPECT.items()}
 EXPECT["LED_DIN"] = (EXPECT["LED_DIN"] - {"LED2.connector2"}) | {"R5.connector0"}
@@ -57,6 +66,9 @@ EXPECT["LED_DIN_L"] = {"R5.connector1", "LED2.connector2"}
 EXPECT["5V"] = EXPECT["5V"] | {"C3.connector1"}
 EXPECT["GND"] = EXPECT["GND"] | {"C3.connector0"} | {"R6.connector1"}
 EXPECT["BR+"] = EXPECT["BR+"] | {"R6.connector0"}
+# ★ `D4` = BAT54 ⇒ 换号 ✓（见上面 ④）
+EXPECT["RC"] = (EXPECT["RC"] - {"D4.connector1"}) | {"D4.connector0"}
+EXPECT["5V"] = (EXPECT["5V"] - {"D4.connector0"}) | {"D4.connector2"}
 
 # ── 颜色 ✓（只能取官方配色表 ✓，`breadboardView` 那节 ✓；见 `pixel_nets.py` 的说明 ✓）──
 #   ★ `LED_DIN_L` 与 `LED_DIN` **同色** ✓：它们是**同一根信号**、只隔一个串阻 ✓
