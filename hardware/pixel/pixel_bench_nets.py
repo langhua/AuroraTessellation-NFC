@@ -62,3 +62,11 @@ EXPECT["BR+"] = EXPECT["BR+"] | {"R6.connector0"}
 #       面包板上黄不明显 ✗、白几乎看不见 ✗ ⇒ 都不用 ✓）
 COLOR = dict(_COLOR)
 COLOR["LED_DIN_L"] = COLOR["LED_DIN"]
+
+# ── 台架候选（2026-11-26 ✓，**先量后加** ✗ 现在不要进 `NETS`）────────────────────
+# 见 `bench-instruments.md` §9：
+#   · `C4` = 并联谐振电容（C0G 50 V）跨 `COIL_A` ↔ `COIL_B`，值由 nanoVNA 实测 `L` 算
+#     （68 pF 对应 L≈2.0 µH；56/82/100 pF 备选）；
+#   · `D5` = 低漏电钳位（BAT54 / BAT85）阳极=`RC`、阴极=`5V`（就是 `D4` 的旧位置）；
+#   · 两者都**必须等 Phase B/D 的数字**出来再画 ✗ —— 先写进 NETS 会让
+#     `bb_probe` 拿旧图去比，报一堆"缺件" ✗（这正是 2026-11-10 那条教训）。

@@ -37,8 +37,8 @@ ARCH := -march=rv32ec -mabi=ilp32e -msmall-data-limit=0 -mno-save-restore
 CFLAGS  := $(ARCH) -Os -ffreestanding -fno-common -fno-builtin -Wall -Wextra -I src
 LDFLAGS := $(ARCH) -T ld/ch32v003.ld -nostartfiles -nostdlib -Wl,--gc-sections
 
-SRCS := src/startup.S src/main.c src/ws2812_gpio.c
-HDRS := src/regs.h src/ws2812.h ld/ch32v003.ld
+SRCS := src/startup.S src/main.c src/rc.c src/ws2812_gpio.c
+HDRS := src/regs.h src/rc.h src/ws2812.h ld/ch32v003.ld
 
 all: $(BUILD)/$(TARGET).hex
 
@@ -86,16 +86,27 @@ $(BUILD)/$(TARGET)-probe3.hex: src/startup.S src/probe3.c src/ws2812_gpio.c $(HD
 #   0 V ↔ 漂着的电平 交替 = 放电正常 ✓；一直不动 = `PD5` 没接到节点 ✗
 probe4: $(BUILD)/$(TARGET)-probe4.hex
 
-$(BUILD)/$(TARGET)-probe4.hex: src/startup.S src/probe4.c src/ws2812_gpio.c $(HDRS)
+$(BUILD)/$(TARGET)-probe4.hex: src/startup.S src/probe4.c src/rc.c src/ws2812_gpio.c $(HDRS)
 	$(MKDIR)
-	"$(CC)" $(CFLAGS) $(LDFLAGS) -Wl,-Map=$(BUILD)/$(TARGET)-probe4.map -o $(BUILD)/$(TARGET)-probe4.elf src/startup.S src/probe4.c src/ws2812_gpio.c -lgcc
+	"$(CC)" $(CFLAGS) $(LDFLAGS) -Wl,-Map=$(BUILD)/$(TARGET)-probe4.map -o $(BUILD)/$(TARGET)-probe4.elf src/startup.S src/probe4.c src/rc.c src/ws2812_gpio.c -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/$(TARGET)-probe4.elf $(BUILD)/$(TARGET)-probe4.hex
 	@"$(SIZE)" $(BUILD)/$(TARGET)-probe4.elf
+
+# ── ★ 逻辑分析仪「数据流」版（2026-11-26 ✓）──
+# 把每次 `rc_read12()` 的 12-bit 码用 WS2812 帧连续送出去 ⇒ 分析仪当带时间戳的数据记录仪。
+# 协议：R=0x5A, G=code>>4, B=(code&0x0F)<<4；最后一帧 R=0/G=0/B=8 是"在跑"的暗蓝。
+stream: $(BUILD)/$(TARGET)-stream.hex
+
+$(BUILD)/$(TARGET)-stream.hex: src/startup.S src/stream.c src/rc.c src/ws2812_gpio.c $(HDRS)
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) $(LDFLAGS) -Wl,-Map=$(BUILD)/$(TARGET)-stream.map -o $(BUILD)/$(TARGET)-stream.elf src/startup.S src/stream.c src/rc.c src/ws2812_gpio.c -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/$(TARGET)-stream.elf $(BUILD)/$(TARGET)-stream.hex
+	@"$(SIZE)" $(BUILD)/$(TARGET)-stream.elf
 
 clean:
 	$(RMDIR)
 # 一次把正常固件 + 全部探针都编出来（★ `make clean` 会删掉整个 build/，
 # 包括探针 hex —— 所以清过之后请用 make probes 重编）
-probes: all probe probe2 probe3 probe4
+probes: all probe probe2 probe3 probe4 stream
 
-.PHONY: all clean probe probe2 probe3 probe4 probes
+.PHONY: all clean probe probe2 probe3 probe4 stream probes

@@ -47,10 +47,20 @@ void ws_init(void)
     SPI1_CTLR1 |= SPI_CTLR1_SPE;
 }
 
-void ws_rgb(uint8_t r, uint8_t g, uint8_t b)
+void ws_rgb_raw(uint8_t r, uint8_t g, uint8_t b)
 {
     ws_spi_send_byte(g);
     ws_spi_send_byte(r);
     ws_spi_send_byte(b);
+}
+
+void ws_latch(void)
+{
     delay_ms(1);    /* 锁存：> 280 µs 低电平（✗ 不再死等 BSY）*/
+}
+
+void ws_rgb(uint8_t r, uint8_t g, uint8_t b)
+{
+    ws_rgb_raw(r, g, b);
+    ws_latch();
 }

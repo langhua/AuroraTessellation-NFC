@@ -14,24 +14,11 @@
  */
 #include "regs.h"
 #include "ws2812.h"
+#include "rc.h"
 
-/* `delay_ms()` 在 `regs.h`（SysTick 计数）✓ —— 本文件不再自带一份 ✗ */
-
-/* ★ 与 main.c 的 rc_low / rc_release **同一套写法** ✓（`PD5`，开漏拉低 ⇒ 高阻）*/
-#define RC_PIN 5
-
-static void rc_low(void)
-{
-    GPIOD_BCR = (1u << RC_PIN);                 /* 输出寄存器置 0 ✓（开漏才会拉低 ✓）*/
-    GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(RC_PIN)))
-                | ((uint32_t)GPIO_CFG_OUT_OD_2M << GPIO_CFG_SHIFT(RC_PIN));
-}
-
-static void rc_release(void)
-{
-    GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(RC_PIN)))
-                | ((uint32_t)GPIO_CFG_ANALOG << GPIO_CFG_SHIFT(RC_PIN));
-}
+/* `delay_ms()` 在 `regs.h`（SysTick 计数）✓
+ * ★ 2026-11-26：`rc_low` / `rc_release` 已抽到 `rc.c`（唯一实现 ✓），
+ *   本文件不再抄第二份 —— 两份口径迟早会漂 ✗（`delay_ms` 就吃过这个亏 ✓）*/
 
 int main(void)
 {

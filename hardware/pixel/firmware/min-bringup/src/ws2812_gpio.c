@@ -87,10 +87,20 @@ void ws_send_byte(uint8_t b)
         : "t0", "t1", "t2", "a1", "memory");
 }
 
-void ws_rgb(uint8_t r, uint8_t g, uint8_t b)
+void ws_rgb_raw(uint8_t r, uint8_t g, uint8_t b)
 {
     ws_send_byte(g);
     ws_send_byte(r);
     ws_send_byte(b);
+}
+
+void ws_latch(void)
+{
     delay_ms(1);    /* 锁存：> 280 µs 低电平 */
+}
+
+void ws_rgb(uint8_t r, uint8_t g, uint8_t b)
+{
+    ws_rgb_raw(r, g, b);
+    ws_latch();
 }
