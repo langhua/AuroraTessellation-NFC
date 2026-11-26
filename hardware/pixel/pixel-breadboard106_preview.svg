@@ -7042,7 +7042,7 @@
   <text x="200.0" y="320.0" font-size="60" fill="#ffffff" text-anchor="middle" dominant-baseline="central" font-family="DroidSans" transform="rotate(-90 200.0 320.0)">2</text>
   <text x="300.0" y="320.0" font-size="60" fill="#ffffff" text-anchor="middle" dominant-baseline="central" font-family="DroidSans" transform="rotate(-90 300.0 320.0)">3</text>
  </g>
-</g><g transform="matrix(0.090000 0.000000 0.000000 0.090000 262.845000 31.500000)">
+</g><g transform="matrix(0.090000 0.000000 0.000000 0.090000 262.845000 58.500000)">
  <g id="breadboard">
   <g id="icon">
    <path fill="#1F7A34" stroke="none" stroke-width="0" d="M0,0L0,170A30,30 0 0 1 0,230L0,400L259,400L259,0L0,0z"/>
