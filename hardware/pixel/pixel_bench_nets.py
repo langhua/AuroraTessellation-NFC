@@ -57,7 +57,11 @@ NETS["GND"].append(("R6", "#2"))
 #     · `K` = `connector2` ← 原来接 `5V` 的那一头（旧 `connector0`）
 #     · `NC` = `connector1` ⇒ **谁都不接** ✓（落在空 bus 上 ✓，也不进 `EXPECT` ✓）
 #   ⇒ 基表里的 `D4.connector1`（RC）与 `D4.connector0`（5V）要**换号** ✗ 不是删掉 ✓。
-#   落点见 `swap_d4_bat54.py` 文件头：A=pin30E（跳线回 col27 的 RC）、NC=pin31E、K=pin31F（跳线到 col30 的 5V）。
+#   落点（2026-11-27 定版 ✓）：A=pin29E（跳线 pin29D → pin27D 回 col27 的 RC）、NC=pin30E、
+#   K=pin30F（bus30F-J = 5V ✓，联络线 pin30J → pin30Y）。
+#   ★ `K` 落 pin30F 就**只能**配 `A=pin29E` ⇒ 必须先把 `bus29A-E` 让干净 ✗：`R5` 的右腿
+#     从 `pin29A` 挪到 `pin31A`、LED 数据线从 `pin29B` 挪到 `pin31B` ✓（见 `data-acquisition.md` §10.15）。
+#     否则 `RC` 与 `LED_DIN_L` 同一块铜片 ✗（`bb_probe` 会报 1 处短接 ✗）。
 
 # ── 增量后的期望表（`check_netlist` / `bb_probe` 用 ✓）────────────────────────────
 EXPECT = {k: set(v) for k, v in _BOARD_EXPECT.items()}
