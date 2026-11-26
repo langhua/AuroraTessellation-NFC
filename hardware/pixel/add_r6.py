@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
-r"""给台架图加 `R6` = **1 MΩ 泄放电阻**（`BR+` → `GND`）✓
+r"""给台架图加 `R6` = **100 kΩ 泄放电阻**（`BR+` → `GND`）✓
 
 用法: py -3.13 -u add_r6.py <in.fzz> <out.fzz>
 
 **为什么要它** ✗（2026-11-10 实测 ✓，见 `data-acquisition.md` §10.10）：
 `BR+`（`D3` 两阴极 ＋ `R1` 上端）对地**没有直流通路**（`D3` 反偏、`C1` 隔直）
 ⇒ 电平由泄漏平衡决定 ⇒ 无信号时读数在 0.1–0.5 V 之间**分钟级漂移**
-⇒ 灯在「浅蓝 ↔ 绿」之间自己跳 ✗。加 1 MΩ 到地 ⇒ `50 nA × 1 MΩ = 50 mV` ⇒ 稳定在暖白区 ✓。
+⇒ 灯在「浅蓝 ↔ 绿」之间自己跳 ✗。加泄放到地 ⇒ 泄漏电流被 `R6` 定住 ✓：
+`50 nA × 1 MΩ = 50 mV`（1 MΩ）／`50 nA × 100 kΩ = 5 mV`（100 kΩ）⇒ 都落在暖白区 ✓。
+
+★ 台架实装的是 **100 kΩ** ✓（2026-11-27 用户确认 ✓）：`BR+` 的泄放时间常数从 ~ms 降到 ~µs，
+无场基线更确定；代价是整流输出多带 `10 µA/V` 的负载（亮度上几乎看不出来 ✓，
+因为 `RC` 是高阻节点、充电时几乎不取电流 ✓）。`R6` **治不了 `D4` 的漏电** ✗（§10.11 ✓）。
 
 **摆法**（不碰任何已用孔 ✓）：
 ```
@@ -62,7 +67,7 @@ def r6_block():
         ' path="C:/Users/shi.jinghai-honor/Documents/Fritzing/parts/user/%s.fzp">\n'
         '            <property name="tolerance" value="±1%%"/>\n'
         '            <property name="power" value="1/10W"/>\n'
-        '            <property name="resistance" value="1M"/>\n'
+        '            <property name="resistance" value="100k"/>\n'
         '            <property name="pin spacing" value="400 mil"/>\n'
         '            <title>R6</title>\n'
         '            <views>\n'
@@ -160,7 +165,7 @@ def main(argv):
             zi.compress_type = info.compress_type
             zi.external_attr = info.external_attr
             zo.writestr(zi, data)
-    print("✓ 加 R6（1 MΩ，col%d：%s→%s）＋跳线 %s→%s ⇒ 写出 %s"
+    print("✓ 加 R6（100 kΩ，col%d：%s→%s）＋跳线 %s→%s ⇒ 写出 %s"
           % (COL_R6, R_HOLES[0], R_HOLES[1], JMP[0], JMP[1], out))
     return 0
 
