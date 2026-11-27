@@ -50,20 +50,20 @@ NETS["GND"].append(("C3", "-"))
 NETS["BR+"].append(("R6", "#1"))
 NETS["GND"].append(("R6", "#2"))
 
-# ── ④ `D4` 换成 **BAT54S**（SOT-23 双串联单肖特基，丝印 KL4）✓ 2026-11-27 ──
-#   更早的 `D4` 是 SOD-323 / 1N5819（`pixel_nets.py` 的基表按 `anode`/`cathode` 写的 ✓）；
-#   先换过 `BAT54`（KL1，单管），用户手边只有 `BAT54S`（KL4）⇒ **接线不变直接替** ✓；
-#   新件的连接器名是 **`A1`（pin1）/ `K2`（pin2）/ `node`（pin3 = D1 阴极 + D2 阳极 ✓）**：
-#     · `A1`   = `connector0` ← 接 `RC`（旧 `connector1`）
-#     · `node` = `connector2` ← 接 `5V`（旧 `connector0`）
-#     · `K2`   = `connector1` ⇒ **谁都不接** ✓（落在空 bus 上 ✓，也不进 `EXPECT` ✓）
-#       ★ 绝不能接 GND ✗ —— D2 是 pin3(5V) → pin2 正向，一碰地就把 5 V 硬短到地 ✗
+# ── ④ `D4` = **SOT-23 转接小板**（`SOT23-Adapter-7510`，7.5×10mm，丝印 `2 3 1`）上焊 `BAT54S`（KL4）✓ 2026-11-27 ──
+#   最早是 SOD-323 / 1N5819（`pixel_nets.py` 的基表按 `anode`/`cathode` 写的 ✓）；
+#   然后换过 `BAT54`（KL1）→ `BAT54S`（KL4）→ 最后**按实物改成转接板** ✓（裸 SOT-23 插不进面包板 ✗）。
+#   转接板按**丝印编号**做连接器（`1` / `2` / `3`），板上焊 `BAT54S` ⇒ 电气身份：
+#     · 连接器 `connector0` = pad **1** = `BAT54S` 的 **A1** ← 接 `RC`（旧 `connector1`）
+#     · 连接器 `connector2` = pad **3** = **中点 K1+A2** ← 接 `5V`（旧 `connector0`）
+#     · 连接器 `connector1` = pad **2** = **K2** ⇒ **谁都不接** ✓（落在空 bus 上 ✓，也不进 `EXPECT` ✓）
+#       ★ 绝不能接 GND ✗ —— D2 是 pad3(5V) → pad2 正向，一碰地就把 5 V 硬短到地 ✗
 #   ⇒ 基表里的 `D4.connector1`（RC）与 `D4.connector0`（5V）要**换号** ✗ 不是删掉 ✓。
-#   落点（2026-11-27 定版 ✓）：A1=pin29E（跳线 pin29D → pin27D 回 col27 的 RC）、K2=pin30E、
-#   node=pin30F（bus30F-J = 5V ✓，联络线 pin30J → pin30Y）。
-#   ★ `node` 落 pin30F 就**只能**配 `A1=pin29E` ⇒ 必须先把 `bus29A-E` 让干净 ✗：`R5` 的右腿
-#     从 `pin29A` 挪到 `pin31A`、LED 数据线从 `pin29B` 挪到 `pin31B` ✓（见 `data-acquisition.md` §10.15）。
-#     否则 `RC` 与 `LED_DIN_L` 同一块铜片 ✗（`bb_probe` 会报 1 处短接 ✗）。
+#   落点（2026-11-27 定版 ✓）：pad1=pin31F（跳线 pin31G → pin27D 回 col27 的 RC）、
+#   pad2=pin29F（悬空）、pad3=pin30F（bus30F-J = 5V ✓，联络线 pin30J → pin30Y）。
+#   ★ 三脚在**同一行相邻三列** ✓（转接板口径 ✓），不是"裸 SOT-23 跨中缝"那种三角 ✗。
+#   ★ pad3 落 pin30F ⇒ pad1 必然落 pin31F ⇒ 必须先把 `bus29A-E` 让干净 ✗：`R5` 的右腿从
+#     `pin29A` 挪到 `pin31A`、LED 数据线从 `pin29B` 挪到 `pin31B` ✓（见 `data-acquisition.md` §10.15）。
 
 # ── 增量后的期望表（`check_netlist` / `bb_probe` 用 ✓）────────────────────────────
 EXPECT = {k: set(v) for k, v in _BOARD_EXPECT.items()}
