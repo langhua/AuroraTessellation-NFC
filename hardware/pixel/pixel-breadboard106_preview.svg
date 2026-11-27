@@ -7042,65 +7042,65 @@
   <text x="200.0" y="320.0" font-size="60" fill="#ffffff" text-anchor="middle" dominant-baseline="central" font-family="DroidSans" transform="rotate(-90 200.0 320.0)">2</text>
   <text x="300.0" y="320.0" font-size="60" fill="#ffffff" text-anchor="middle" dominant-baseline="central" font-family="DroidSans" transform="rotate(-90 300.0 320.0)">3</text>
  </g>
-</g><g transform="matrix(0.090000 0.000000 0.000000 0.090000 262.845000 94.500000)">
- <g id="breadboard">
-  <g id="icon">
-   <path fill="#1F7A34" stroke="none" stroke-width="0" d="M0,0L0,170A30,30 0 0 1 0,230L0,400L259,400L259,0L0,0z"/>
-   <g transform="translate(70.5,129.134)">
-    <g transform="matrix(1.0, 0, 0, 0.5, 0, 35.4331)">
-     <rect width="39.3701" x="39.315" y="0" fill="#8c8c8c" connectorname="3" height="55.118" stroke="none" stroke-linecap="round" stroke-width="0"/>
-     <rect width="39.3701" x="76.7165" y="86.614" fill="#8c8c8c" connectorname="2" height="55.118" stroke="none" stroke-linecap="round" stroke-width="0"/>
-     <rect width="39.3701" x="1.91339" y="86.614" fill="#8c8c8c" connectorname="1" height="55.118" stroke="none" stroke-linecap="round" stroke-width="0"/>
-     <rect width="118" x="0" y="19.8661" fill="#303030" height="102" stroke="none" stroke-width="0"/>
-     <polygon fill="#1f1f1f" points="0,19.8661 118,19.8661 108,29.8661 10,29.8661"/>
-     <polygon fill="#1f1f1f" points="0,121.866 118,121.866 108,111.866 10,111.866"/>
-     <polygon fill="#000000" points="0,19.8661 0,121.866 10,111.866 10,29.8661"/>
-     <polygon fill="#3d3d3d" points="118,19.8661 118,121.866 108,111.866 108,29.8661"/>
-    </g>
-   </g>
-   <text x="129.5" y="285" font-family="OCRA" fill="white" text-anchor="middle" stroke="none" id="label" stroke-width="0" font-size="50">KL1</text>
-   <circle fill="#c0c0c0" cx="92.1" cy="200" r="10" stroke="none" stroke-width="0"/>
-   <g transform="translate(93,326.05)">
-    <g transform="rotate(-90)">
-     <text x="0" y="0" font-family="OCRA" fill="white" text-anchor="start" stroke="none" stroke-width="0" font-size="45">1</text>
-    </g>
-   </g>
-   <g transform="translate(193,326.05)">
-    <g transform="rotate(-90)">
-     <text x="0" y="0" font-family="OCRA" fill="white" text-anchor="start" stroke="none" stroke-width="0" font-size="45">2</text>
-    </g>
-   </g>
-   <g transform="translate(193,73.95)">
-    <g transform="rotate(-90)">
-     <text x="0" y="0" font-family="OCRA" fill="white" text-anchor="end" stroke="none" stroke-width="0" font-size="45">3</text>
-    </g>
-   </g>
-  </g>
-  <g transform="translate(63.535,334.05)">
-   <rect width="31.93" x="0" y="0" fill="#8D8C8C" height="31.9" id="connector0pin"/>
-   <rect width="16.4442" x="7.79153" y="7.73544" fill="#8C8663" height="16.4152"/>
-   <polygon fill="#B8AF82" points="0,31.9,7.79153,24.1368,7.79153,6.97162,0,0"/>
-   <polygon fill="#80795B" points="24.2079,7.76321,7.90264,7.76321,0,0,31.93,0"/>
-   <polygon fill="#5E5B43" points="24.2079,24.1368,24.2079,7.76321,31.93,0,31.93,31.9"/>
-   <polygon fill="#9A916C" points="0,31.9,7.87486,24.1368,24.2079,24.1368,31.93,31.9"/>
-  </g>
-  <g transform="translate(163.535,334.05)">
-   <rect width="31.93" x="0" y="0" fill="#8D8C8C" height="31.9" id="connector1pin"/>
-   <rect width="16.4442" x="7.79153" y="7.73544" fill="#8C8663" height="16.4152"/>
-   <polygon fill="#B8AF82" points="0,31.9,7.79153,24.1368,7.79153,6.97162,0,0"/>
-   <polygon fill="#80795B" points="24.2079,7.76321,7.90264,7.76321,0,0,31.93,0"/>
-   <polygon fill="#5E5B43" points="24.2079,24.1368,24.2079,7.76321,31.93,0,31.93,31.9"/>
-   <polygon fill="#9A916C" points="0,31.9,7.87486,24.1368,24.2079,24.1368,31.93,31.9"/>
-  </g>
-  <g transform="translate(163.535,34.05)">
-   <rect width="31.93" x="0" y="0" fill="#8D8C8C" height="31.9" id="connector2pin"/>
-   <rect width="16.4442" x="7.79153" y="7.73544" fill="#8C8663" height="16.4152"/>
-   <polygon fill="#B8AF82" points="0,31.9,7.79153,24.1368,7.79153,6.97162,0,0"/>
-   <polygon fill="#80795B" points="24.2079,7.76321,7.90264,7.76321,0,0,31.93,0"/>
-   <polygon fill="#5E5B43" points="24.2079,24.1368,24.2079,7.76321,31.93,0,31.93,31.9"/>
-   <polygon fill="#9A916C" points="0,31.9,7.87486,24.1368,24.2079,24.1368,31.93,31.9"/>
-  </g>
- </g>
+</g><g transform="matrix(0.090000 0.000000 0.000000 0.090000 262.845000 94.500000)">
+ <g id="breadboard">
+  <g id="icon">
+   <path fill="#1F7A34" stroke="none" stroke-width="0" d="M0,0L0,170A30,30 0 0 1 0,230L0,400L259,400L259,0L0,0z"/>
+   <g transform="translate(70.5,129.134)">
+    <g transform="matrix(1.0, 0, 0, 0.5, 0, 35.4331)">
+     <rect width="39.3701" x="39.315" y="0" fill="#8c8c8c" connectorname="3" height="55.118" stroke="none" stroke-linecap="round" stroke-width="0"/>
+     <rect width="39.3701" x="76.7165" y="86.614" fill="#8c8c8c" connectorname="2" height="55.118" stroke="none" stroke-linecap="round" stroke-width="0"/>
+     <rect width="39.3701" x="1.91339" y="86.614" fill="#8c8c8c" connectorname="1" height="55.118" stroke="none" stroke-linecap="round" stroke-width="0"/>
+     <rect width="118" x="0" y="19.8661" fill="#303030" height="102" stroke="none" stroke-width="0"/>
+     <polygon fill="#1f1f1f" points="0,19.8661 118,19.8661 108,29.8661 10,29.8661"/>
+     <polygon fill="#1f1f1f" points="0,121.866 118,121.866 108,111.866 10,111.866"/>
+     <polygon fill="#000000" points="0,19.8661 0,121.866 10,111.866 10,29.8661"/>
+     <polygon fill="#3d3d3d" points="118,19.8661 118,121.866 108,111.866 108,29.8661"/>
+    </g>
+   </g>
+   <circle fill="#c0c0c0" cx="92.1" cy="200" r="10" stroke="none" stroke-width="0"/>
+   <text x="129.5" y="285" font-family="OCRA" fill="white" text-anchor="middle" stroke="none" id="label" stroke-width="0" font-size="50">KL4</text>
+   <g transform="translate(93,326.05)">
+    <g transform="rotate(-90)">
+     <text x="0" y="0" font-family="OCRA" fill="white" text-anchor="start" stroke="none" stroke-width="0" font-size="45">1</text>
+    </g>
+   </g>
+   <g transform="translate(193,326.05)">
+    <g transform="rotate(-90)">
+     <text x="0" y="0" font-family="OCRA" fill="white" text-anchor="start" stroke="none" stroke-width="0" font-size="45">2</text>
+    </g>
+   </g>
+   <g transform="translate(193,73.95)">
+    <g transform="rotate(-90)">
+     <text x="0" y="0" font-family="OCRA" fill="white" text-anchor="end" stroke="none" stroke-width="0" font-size="45">3</text>
+    </g>
+   </g>
+  </g>
+  <g transform="translate(63.535,334.05)">
+   <rect width="31.93" x="0" y="0" fill="#8D8C8C" height="31.9" id="connector0pin"/>
+   <rect width="16.4442" x="7.79153" y="7.73544" fill="#8C8663" height="16.4152"/>
+   <polygon fill="#B8AF82" points="0,31.9,7.79153,24.1368,7.79153,6.97162,0,0"/>
+   <polygon fill="#80795B" points="24.2079,7.76321,7.90264,7.76321,0,0,31.93,0"/>
+   <polygon fill="#5E5B43" points="24.2079,24.1368,24.2079,7.76321,31.93,0,31.93,31.9"/>
+   <polygon fill="#9A916C" points="0,31.9,7.87486,24.1368,24.2079,24.1368,31.93,31.9"/>
+  </g>
+  <g transform="translate(163.535,334.05)">
+   <rect width="31.93" x="0" y="0" fill="#8D8C8C" height="31.9" id="connector1pin"/>
+   <rect width="16.4442" x="7.79153" y="7.73544" fill="#8C8663" height="16.4152"/>
+   <polygon fill="#B8AF82" points="0,31.9,7.79153,24.1368,7.79153,6.97162,0,0"/>
+   <polygon fill="#80795B" points="24.2079,7.76321,7.90264,7.76321,0,0,31.93,0"/>
+   <polygon fill="#5E5B43" points="24.2079,24.1368,24.2079,7.76321,31.93,0,31.93,31.9"/>
+   <polygon fill="#9A916C" points="0,31.9,7.87486,24.1368,24.2079,24.1368,31.93,31.9"/>
+  </g>
+  <g transform="translate(163.535,34.05)">
+   <rect width="31.93" x="0" y="0" fill="#8D8C8C" height="31.9" id="connector2pin"/>
+   <rect width="16.4442" x="7.79153" y="7.73544" fill="#8C8663" height="16.4152"/>
+   <polygon fill="#B8AF82" points="0,31.9,7.79153,24.1368,7.79153,6.97162,0,0"/>
+   <polygon fill="#80795B" points="24.2079,7.76321,7.90264,7.76321,0,0,31.93,0"/>
+   <polygon fill="#5E5B43" points="24.2079,24.1368,24.2079,7.76321,31.93,0,31.93,31.9"/>
+   <polygon fill="#9A916C" points="0,31.9,7.87486,24.1368,24.2079,24.1368,31.93,31.9"/>
+  </g>
+ </g>
 </g><g transform="matrix(0.090000 0.000000 0.000000 0.090000 241.667000 67.459500)">
     <defs id="defs1938" />
     <desc id="desc1914" >

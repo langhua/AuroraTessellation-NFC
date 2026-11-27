@@ -50,16 +50,18 @@ NETS["GND"].append(("C3", "-"))
 NETS["BR+"].append(("R6", "#1"))
 NETS["GND"].append(("R6", "#2"))
 
-# ── ④ `D4` 换成 **BAT54**（SOT-23 单肖特基，丝印 KL1）✓ 2026-11-27 ──
-#   旧的 `D4` 是 SOD-323 / 1N5819（`pixel_nets.py` 的基表按 `anode`/`cathode` 写的 ✓）；
-#   新件的连接器名是 **`A`（pin1）/ `NC`（pin2）/ `K`（pin3）** ✓ ⇒ 引脚编号也变了：
-#     · `A` = `connector0` ← 原来接 `RC` 的那一头（旧 `connector1`）
-#     · `K` = `connector2` ← 原来接 `5V` 的那一头（旧 `connector0`）
-#     · `NC` = `connector1` ⇒ **谁都不接** ✓（落在空 bus 上 ✓，也不进 `EXPECT` ✓）
+# ── ④ `D4` 换成 **BAT54S**（SOT-23 双串联单肖特基，丝印 KL4）✓ 2026-11-27 ──
+#   更早的 `D4` 是 SOD-323 / 1N5819（`pixel_nets.py` 的基表按 `anode`/`cathode` 写的 ✓）；
+#   先换过 `BAT54`（KL1，单管），用户手边只有 `BAT54S`（KL4）⇒ **接线不变直接替** ✓；
+#   新件的连接器名是 **`A1`（pin1）/ `K2`（pin2）/ `node`（pin3 = D1 阴极 + D2 阳极 ✓）**：
+#     · `A1`   = `connector0` ← 接 `RC`（旧 `connector1`）
+#     · `node` = `connector2` ← 接 `5V`（旧 `connector0`）
+#     · `K2`   = `connector1` ⇒ **谁都不接** ✓（落在空 bus 上 ✓，也不进 `EXPECT` ✓）
+#       ★ 绝不能接 GND ✗ —— D2 是 pin3(5V) → pin2 正向，一碰地就把 5 V 硬短到地 ✗
 #   ⇒ 基表里的 `D4.connector1`（RC）与 `D4.connector0`（5V）要**换号** ✗ 不是删掉 ✓。
-#   落点（2026-11-27 定版 ✓）：A=pin29E（跳线 pin29D → pin27D 回 col27 的 RC）、NC=pin30E、
-#   K=pin30F（bus30F-J = 5V ✓，联络线 pin30J → pin30Y）。
-#   ★ `K` 落 pin30F 就**只能**配 `A=pin29E` ⇒ 必须先把 `bus29A-E` 让干净 ✗：`R5` 的右腿
+#   落点（2026-11-27 定版 ✓）：A1=pin29E（跳线 pin29D → pin27D 回 col27 的 RC）、K2=pin30E、
+#   node=pin30F（bus30F-J = 5V ✓，联络线 pin30J → pin30Y）。
+#   ★ `node` 落 pin30F 就**只能**配 `A1=pin29E` ⇒ 必须先把 `bus29A-E` 让干净 ✗：`R5` 的右腿
 #     从 `pin29A` 挪到 `pin31A`、LED 数据线从 `pin29B` 挪到 `pin31B` ✓（见 `data-acquisition.md` §10.15）。
 #     否则 `RC` 与 `LED_DIN_L` 同一块铜片 ✗（`bb_probe` 会报 1 处短接 ✗）。
 
