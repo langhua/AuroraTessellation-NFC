@@ -293,11 +293,24 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
 
 | 项 | 设置 |
 |---|---|
-| 通道 | **CH0 = `PC6`**（`LED_DIN`）、GND |
-| 阈值 | **2.5 V** |
+| 通道 | **CH0 = `PC6`**（`LED_DIN`，接 `pin20A`）、GND 接 Z 轨 |
+| 阈值 | **2.5 V**（3.3 V 逻辑）|
 | 采样率 | **8–12 MS/s**（WS2812 位 0.375/0.75 µs ⇒ 3/6 个样点，够解码 ✓）|
-| 时长 | **每次 2 s**（8 MS/s × 2 s = 16 M 采样，24 M 缓冲能装下 ✓）；静止时每 10 s 抓一次、共 7 次 |
-| 解码 | PulseView 的 **`ws2812`**（按 24 位输出）；导出 CSV |
+| 时长 | **每次 2 s**（8 MS/s × 2 s = 16 M 采样）；静止时每 10 s 抓一次、共 7 次 |
+| 导出 | **原始电平 CSV**（时间 + CH0）⇒ `bench_decode.py --raw` 自己解 ✓ |
+
+#### D2a. 用什么软件（2026-11-29 用户换成 nanoDLA ✓）
+
+| 软件 | 适配 | 说明 |
+|---|---|---|
+| **DSView**（DreamSourceLab 官方）| nanoDLA / DSLogic 开箱即用 ✓ | 插上就认，不需要 Zadig ✓ 优先用它 |
+| **PulseView**（sigrok）| FX2 类棒子 | 需要 **Zadig** 把驱动换成 WinUSB；安装包 `D:\Downloads\pulseview-NIGHTLY-x86_64-release-installer.exe` ✓ |
+
+★ **两条路都行** ✓：只要**导出"时间 + CH0 电平"的 CSV**（不要依赖协议解码器），
+  `bench_decode.py --raw` 会自己解 WS2812 位流 ✓ —— 换什么软件、有没有 `ws2812` 解码器都不影响 ✓
+★ 想用协议解码器也支持 ✓：PulseView/DSView 里挂 `ws2812`、导出 RGB 帧 CSV，
+  脚本按列名自动识别（有 `ch0` 走原始、有 `r/g/b` 走帧 ✓）。
+
 
 #### D2b. ★ 没有逻辑分析仪时（2026-11-27 用户 LA 丢失 ✓）—— 示波器直接量，判据一条不少 ✓
 
@@ -336,7 +349,11 @@ LA 只提供"长时间自动序列"这一项便利 ✗；**Phase D 的全部判�
 
 ```bat
 py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.csv --out decoded.csv
+py -3.13 -X utf8 hardware\pixel\bench_decode.py raw_capture.csv --raw --out decoded.csv
 ```
+
+★ 第二种是「原始电平」输入：脚本自己解 WS2812 位流（高 ≥ 0.6 µs = 1；低 > 280 µs = 复位），
+不依赖任何协议解码器 ✓ —— **换软件就靠它** ✓（1600 万采样约 14 s 跑完，内存 O(1) ✓）。
 
 输出里重点看（★ `stream` 模式**没有**零点/档位，`exc` 列就是**原始电平** ✓）：
 

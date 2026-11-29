@@ -18,16 +18,26 @@
     T0: R=0x5A  G=code>>4       B=((code&0xF)<<4)
     DISP: 暗蓝 (0,0,8)
 
-输入（逻辑分析仪导出 CSV）
-  需要表头；列名不区分大小写，支持：
-    · 时间：`time` / `Time [s]` / `timestamp` / `t`
-    · 颜色：`r,g,b` 三列；或一列 `rgb` / `value`（`0xRRGGBB`、`#RRGGBB`、十进制 0...16777215）
-  用 PulseView 的 `ws2812` 解码器导出即可（它按每 24 位输出一条）✓
+输入（两种格式都吃 ✓ 自动识别，`--raw` 可强制）
+  ① **解码后的 RGB 帧**（推荐：PulseView / DSView 里挂 `ws2812` 协议解码器再导出）
+     需要表头；列名不区分大小写：
+       · 时间：`time` / `Time [s]` / `timestamp` / `t`
+       · 颜色：`r,g,b` 三列；或一列 `rgb` / `value`（`0xRRGGBB`、`#RRGGBB`、十进制）
+  ② **原始电平采样**（不装协议解码器也能用 ✓ 见 §"为什么加这条路"）
+     表头：时间列（同 ①）＋ 电平列（`ch0` / `d0` / `logic` / `level` / `value` / `data`）
+     值可以是 `0`/`1`，也可以是电压（`0.02`/`3.28`）⇒ 用 (min+max)/2 自动定阈值 ✓
+     本脚本**自己解 WS2812 位流**：高电平 ≥ 0.6 µs 记 1、否则记 0；低电平 > 280 µs = 复位；
+     每 24 位一帧，线上顺序 **G→R→B** ✓
+
+  ★ 为什么加 ②：2026-11-29 用户换了 nanoDLA，DSView / 各家软件的解码器导出格式各不相同 ✗，
+    而"原始电平 CSV"是**所有**逻辑分析仪都能导的 ✓ ⇒ 走 ② 就再也不依赖具体软件 ✓
 
 用法
   py -3.13 bench_decode.py capture.csv
   py -3.13 bench_decode.py capture.csv --out decoded.csv
-  py -3.13 bench_decode.py capture.csv --swap-rg     # 解码器把 G/R 报反了时用
+  py -3.13 bench_decode.py capture.csv --raw             # 强制按原始电平解
+  py -3.13 bench_decode.py capture.csv --thresh-us 0.55  # 位阈值微调
+  py -3.13 bench_decode.py capture.csv --swap-rg         # 解码器把 G/R 报反了时用
 """
 from __future__ import annotations
 
@@ -130,6 +140,116 @@ def load_frames(path: str) -> list[tuple[float, int, int, int]]:
     if not out:
         raise SystemExit("没有解析出任何帧；请检查 CSV 表头/列名（见 --help）")
     return out
+
+
+def _bits_to_byte(bits) -> int:
+    v = 0
+    for b in bits:
+        v = (v << 1) | b
+    return v
+
+
+def load_raw_edges(path: str) -> list[tuple[float, int]]:
+    """读「原始采样」CSV（时间 + 电平），只保留**跳变点** ⇒ 1600 万采样也不占内存 ✓
+
+    两遍流式扫描（第一遍求 min/max 定阈值，第二遍产边沿），全程 O(1) 内存 ✓。
+
+    支持的表头（列名不区分大小写，容忍括号/单位）：
+      · 时间：`time` / `Time [s]` / `timestamp` / `t` / `Time(s)` / `采样时间`
+      · 电平：`ch0` / `d0` / `logic` / `level` / `value` / `data` / `CH0` / `通道0`
+        （值可以是 0/1，也可以是电压 —— 用 (min+max)/2 自动定阈值 ✓）
+    无表头时按 `时间, 电平` 两列处理 ✓
+    """
+    with open(path, "r", encoding="utf-8-sig") as f:
+        head = f.readline()
+    if not head:
+        raise SystemExit("空文件")
+    try:
+        delim = csv.Sniffer().sniff(head, delimiters=",;\t").delimiter
+    except csv.Error:
+        delim = ","
+    cols = next(csv.reader([head]), [])
+    ti = _find(cols, ("time", "timestamp", "t", "采样时间"))
+    li = _find(cols, ("ch0", "d0", "logic", "level", "value", "data", "通道0"))
+    has_header = ti is not None and li is not None
+    if not has_header:
+        ti, li = 0, 1
+    need = max(ti, li)
+
+    lo = hi = None
+    with open(path, "r", encoding="utf-8-sig") as f:
+        if has_header:
+            f.readline()
+        for line in f:
+            p = line.split(delim)
+            if len(p) <= need:
+                continue
+            try:
+                v = float(p[li])
+            except ValueError:
+                continue
+            if lo is None:
+                lo = hi = v
+            elif v < lo:
+                lo = v
+            elif v > hi:
+                hi = v
+
+    if lo is None:
+        raise SystemExit("没有解析出任何采样；请检查 CSV 列名（见 --help）")
+    mid = (lo + hi) / 2.0
+
+    edges: list[tuple[float, int]] = []
+    last = None
+    with open(path, "r", encoding="utf-8-sig") as f:
+        if has_header:
+            f.readline()
+        for line in f:
+            p = line.split(delim)
+            if len(p) <= need:
+                continue
+            try:
+                t = float(p[ti])
+                v = float(p[li])
+            except ValueError:
+                continue
+            lv = 1 if v > mid else 0
+            if lv != last:
+                edges.append((t, lv))
+                last = lv
+    return edges
+
+
+def decode_ws2812_edges(edges, thresh_us: float = 0.6, reset_us: float = 280.0):
+    """原始电平边沿 → WS2812 帧 `(t_end, r, g, b)`
+
+    位判定：高电平宽度 ≥ `thresh_us` 记 1，否则记 0 ✓
+      （本固件 1 位 = '1' 高 0.83 µs / '0' 高 0.33 µs ⇒ 0.6 µs 正好在中间 ✓）
+    复位：低电平持续 > `reset_us` ⇒ 丢弃半帧 ✓
+    帧格式：WS2812 发送顺序 **G→R→B** ⇒ 前 8 位是 G、接着 8 位是 R、最后 8 位是 B ✓
+    """
+    frames = []
+    bits = []
+    rise = None
+    low_start = None
+    for t, lv in edges:
+        if lv:
+            if low_start is not None and (t - low_start) * 1e6 > reset_us:
+                bits = []                      # 复位 ⇒ 不完整的帧作废 ✓
+            low_start = None
+            rise = t
+        else:
+            if rise is not None:
+                dur = (t - rise) * 1e6
+                bits.append(1 if dur >= thresh_us else 0)
+                rise = None
+                if len(bits) == 24:
+                    frames.append((t, _bits_to_byte(bits[8:16]),
+                                   _bits_to_byte(bits[0:8]),
+                                   _bits_to_byte(bits[16:24])))
+                    bits = []
+            low_start = t
+    return frames
 
 
 def decode(frames, swap_rg: bool):
@@ -257,15 +377,52 @@ def write_out(path, samples):
     print(f"已写入 {path}")
 
 
+def _sniff_kind(path: str) -> str:
+    """看表头猜这是「解码后的 RGB 帧」还是「原始电平采样」"""
+    with open(path, "r", encoding="utf-8-sig", newline="") as f:
+        line = f.readline()
+    cols = next(csv.reader([line]), [])
+    if _find(cols, ("ch0", "d0", "logic", "level", "通道0")) is not None:
+        return "raw"
+    if _find(cols, ("rgb", "color")) is not None:
+        return "frames"
+    if (_find(cols, ("r", "red")) is not None
+            and _find(cols, ("g", "green")) is not None
+            and _find(cols, ("b", "blue")) is not None):
+        return "frames"
+    return "raw"        # 两列 CSV（时间 + 值）最常见的是原始采样 ✓
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="WS2812 遥测帧 → 12-bit 读数")
+    ap = argparse.ArgumentParser(
+        description="WS2812 遥测帧 → 12-bit 读数",
+        epilog="两种输入都吃：(1) 解码器导出的 RGB 帧 CSV；"
+               "(2) 原始电平采样 CSV（自行解 WS2812 位流，--raw 强制）")
     ap.add_argument("csv", help="逻辑分析仪导出的 CSV")
     ap.add_argument("--out", help="把解码后的样本写成 CSV")
     ap.add_argument("--swap-rg", action="store_true",
-                    help="解码器把 G/R 报反时用（WS2812 实际顺序是 G→R→B）")
+                    help="解码器把 G/R 报反时用（只对「解码后的帧」输入有效）")
+    ap.add_argument("--raw", action="store_true",
+                    help="强制按「原始电平采样」解析（DSView/PulseView 的 Logic 导出）")
+    ap.add_argument("--thresh-us", type=float, default=0.6,
+                    help="原始解码的位阈值（µs），默认 0.6")
     args = ap.parse_args(argv)
 
-    frames = load_frames(args.csv)
+    kind = "raw" if args.raw else _sniff_kind(args.csv)
+    if kind == "raw":
+        edges = load_raw_edges(args.csv)
+        print(f"原始采样      : {len(edges)} 个跳变沿（按 WS2812 位流自行解码）")
+        frames = decode_ws2812_edges(edges, thresh_us=args.thresh_us)
+        print(f"解出 WS2812 帧: {len(frames)} 帧")
+        if not frames:
+            print("没有解出任何帧。检查：\n"
+                  "  · 是不是抓到了 `PC6`（`pin20A`）而不是别的脚\n"
+                  "  · 采样率是否 ≥ 4 MS/s（位宽 0.33/0.83 µs）\n"
+                  "  · 试 `--thresh-us 0.5` 或 `--thresh-us 0.7`", file=sys.stderr)
+            return 1
+    else:
+        frames = load_frames(args.csv)
+
     samples, unknown = decode(frames, args.swap_rg)
     if unknown:
         print(f"WARN: 有 {unknown} 个 0xA6/0x5A 找不到配对帧（可能有丢帧）", file=sys.stderr)
