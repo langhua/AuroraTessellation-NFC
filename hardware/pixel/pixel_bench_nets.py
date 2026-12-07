@@ -76,6 +76,14 @@ EXPECT["BR+"] = EXPECT["BR+"] | {"R6.connector0"}
 EXPECT["RC"] = (EXPECT["RC"] - {"D4.connector1"}) | {"D4.connector0"}
 EXPECT["5V"] = (EXPECT["5V"] - {"D4.connector0"}) | {"D4.connector2"}
 
+# ── ⑤ 逻辑分析仪 `LA0`（nanoDLA，2026-12-08 ✓）只量 `PC6` 与共地 —— 见 `bench-instruments.md` §D2 ──
+#   · `connector0` = **CH0** ⇒ 挂 `LED_DIN`（`pin49F`，经 `pin49G ↔ pin20E` 接进 `bus20A-E` ✓）
+#   · `connector4` = **GND** ⇒ 挂 `GND`（`pin53F`，经 `pin53G ↔ pin53Z` 接 Z 轨 ✓）
+#   · 其余 8 只脚（CH1..CH7 + 下排 GND）**悬空是设计如此** ✓（下排插不进面包板 ✓）
+#   ★ 它只出现在台架图里 ⇒ 加进本文件的 `EXPECT` 不会影响 `pixel_nets.py`（板子网表 ✓）。
+EXPECT["LED_DIN"] = EXPECT["LED_DIN"] | {"LA0.connector0"}
+EXPECT["GND"] = EXPECT["GND"] | {"LA0.connector4"}
+
 # ── 颜色 ✓（只能取官方配色表 ✓，`breadboardView` 那节 ✓；见 `pixel_nets.py` 的说明 ✓）──
 #   ★ `LED_DIN_L` 与 `LED_DIN` **同色** ✓：它们是**同一根信号**、只隔一个串阻 ✓
 #     （AGENTS §11：13 色只能用 11 个 ⇒ 共用要挑语义成对的 ✓；剩下两色是黄/白，

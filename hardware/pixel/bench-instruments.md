@@ -300,6 +300,32 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
 | 文件大小 | 24 MHz × 2.08 s × ≤8ch = **50 MB** `.sr` ✓（**别导 CSV** ✗ 要 ~900 MB，PulseView 会卡死 ✗）|
 | 保存 | **`File → Save As` ⇒ `.sr`** ✓ |
 
+#### D2-0. 图上怎么画的（`nanoDLA` 元件 ＋ `LA0`，2026-12-08 用户提 ✓）
+
+台架图 `pixel-breadboard106.fzz` 上现在有 **`LA0`**（新元件 `nanoDLA`，元件库 `svg/nanoDLA/` ✓）：
+
+```
+        pin49F  pin50F  pin51F  pin52F  pin53F      ← 上排：**插进面包板**
+         CH0     CH2     CH4     CH6    GND
+          ○       ○       ○       ○      ○
+          ○       ○       ○       ○      ○          ← 下排：**悬在中缝里**（实物就是插不进 ✓）
+         CH1     CH3     CH5     CH7    GND
+```
+
+| 线 | 从 | 到 | 颜色（官方表 ✓）|
+|---|---|---|---|
+| `CH0` | `pin49F`（焊盘）→ 同一块铜片 `bus49F-J` 上的 `pin49J` | `pin20E`（`bus20A-E` = **`LED_DIN`** ✓，`R5` 在 `pin20A`、`PC6` 在 `pin20C`）| green `#25cc35` ✓ |
+| `GND` | `pin53F` → 同一块铜片上的 `pin53J` | **`pin53Z`**（Z 轨 = `GND` ✓）| black `#404040` ✓ |
+
+- ★ **一个孔只能有一只脚** ⇒ 跳线接在**同一块铜片上的邻孔**（`pin49J` / `pin53J`）✓
+  —— 和 `WCH-LinkE` 的 `DIO` 一个套路（`pin42F` ← `col42` 上半 bus ← `pin22A` ✓）
+- ★ 跳线从 **`J` 行**出（不是紧贴焊盘的 `G` 行 ✓）：`J` 行在板体**上面**、看得见 ✓；
+  `G` 行会被 `nanoDLA` 的板体盖住 ⇒ 线头看起来"插进零件里" ✗
+- ★ 其余 8 只脚（`CH1`~`CH7` ＋ 下排 `GND`）**悬空是设计如此** ✓（`bb_precheck` 会列在
+  "悬空 5 只（网表里没有它 ⇒ 设计如此 ✓ 不算错）"里 ✓）
+- ★ 尺寸：用户**没量** ⇒ 先按 **32 × 16 mm**；量好后改 `svg/nanoDLA/gen_part.py` 里
+  `BODY_W_MM` / `BODY_H_MM` 重跑即可（落点不受影响 ✓）
+
 ★ 为什么 24 MHz 而不是 8 MHz（两者都**能**解 ✓，只是余量差很多 ✗）：
 
 | 采样率 | `'0'` 高 0.375 µs | 判定阈值 0.6 µs | `'1'` 高 0.75 µs | 余量 |
