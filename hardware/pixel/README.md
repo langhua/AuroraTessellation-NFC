@@ -8568,6 +8568,10 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py pixel-flash-
 但 `pin6F` 那条 bus（6F…6J）**整条都在圈线板底下**，板外没有空孔可挪 ⇒ 保留这一处
 （当作“线焊在焊盘上”）。
 
+★ 台架图 **`pixel-breadboard106.fzz` 里已经修好**（2026-12-08 ✓，用户提「`Wire90015711` 的端点 `pin6F`→`pin6G`」）：
+线的起点挪到**同一条 `bus6F-J` 的空孔 `pin6G`** ⇒ `pin6F` 只剩线圈的腿 ✓、线也变成沿 `G` 行**水平**走 ✓
+（电气不变：还是 `COIL_A`）。细节见 [`data-acquisition.md`](data-acquisition.md) §10.19。
+
 ### 清理（2026-11-06 ✓）
 
 手改版里 `L1` 的 `schematicView` 还留着 **v94 的两条旧插接 `pin1E` / `pin8E`**（面包板上也各有一条反向记录），
