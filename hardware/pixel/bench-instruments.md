@@ -296,8 +296,8 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
 | 通道 | **只开 CH0 = `PC6`**（`LED_DIN`，接 `pin20A`）、GND 接 Z 轨 —— 少开通道 ⇒ 文件更小 ✓ |
 | 阈值 | PulseView/fx2lafw 不开放阈值（FX2 固定 ≈1.4 V）⇒ 不用管 ✓ |
 | 采样率 | **24 MHz**（= nanoDLA/fx2lafw 上限，也是固件标定时用的速率 ✓ 余量最大 ✓）|
-| 采样点数 | **48 M**（= 24 MHz × 2 s ⇒ 约 300 个读数 ✓）；抓不动就降到 **24 M（1 s）** ✓ |
-| 文件大小 | 24 MHz × 2 s × ≤8ch = **48 MB** `.sr` ✓（**别导 CSV** ✗ 要 ~900 MB，PulseView 会卡死 ✗）|
+| 采样点数 | **50 M samples**（下拉只有固定档：1M/2M/5M/10M/20M/50M/100M… ⇒ 选 **50 M** = 2.08 s ≈ 320 个读数 ✓）；抓不动就 **20 M**（0.83 s ≈ 128 个）✓ |
+| 文件大小 | 24 MHz × 2.08 s × ≤8ch = **50 MB** `.sr` ✓（**别导 CSV** ✗ 要 ~900 MB，PulseView 会卡死 ✗）|
 | 保存 | **`File → Save As` ⇒ `.sr`** ✓ |
 
 ★ 为什么 24 MHz 而不是 8 MHz（两者都**能**解 ✓，只是余量差很多 ✗）：
@@ -325,7 +325,7 @@ py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.sr --out decoded.csv
 ```
 
 `.sr` 是 sigrok 会话 zip（`version` / `metadata` / `logic-1-1`），脚本**自己解 WS2812 位流** ✓
-—— 48 M 样点 × 8 通道（48 MB）约 **1 s** 跑完 ✓（16 M 只要 0.6 s ✓；CSV 那条路 900 MB、几十秒，只作备选 ✓）。
+—— 50 M 样点 × 8 通道（50 MB）约 **1 s** 跑完 ✓（16 M 只要 0.6 s ✓；CSV 那条路 900 MB、几十秒，只作备选 ✓）。
 脚本按扩展名/文件头自动识别三种输入：`.sr` / 原始电平 CSV / 解码后的 RGB 帧 CSV ✓
 （`.sr` 里用第几个通道由 `--channel` 指定，默认 0 = `D0` ✓）。
 
@@ -374,7 +374,7 @@ py -3.13 -X utf8 hardware\pixel\bench_decode.py frames.csv --out decoded.csv   :
 ```
 
 ★ 脚本**自己解 WS2812 位流**（高 ≥ 0.6 µs 记 1；低 > 280 µs = 复位；线上顺序 G→R→B ✓），
-所以不依赖任何协议解码器 ✓。实测：48 M 样点的 `.sr`（8 通道、48 MB）约 **1 s** ✓；
+所以不依赖任何协议解码器 ✓。实测：50 M 样点的 `.sr`（8 通道、50 MB）约 **1 s** ✓；
 同规模原始 CSV 要 900 MB、几十秒 ✗（只作备选）。
 
 输出里重点看（★ `stream` 模式**没有**零点/档位，`exc` 列就是**原始电平** ✓）：

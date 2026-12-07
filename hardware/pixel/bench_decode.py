@@ -23,8 +23,8 @@
      不用碰"导出"对话框、不用挂协议解码器 ✓
      · `.sr` = zip：`version`（"2"）、`metadata`（INI：采样率 / 通道数）、`logic-1-1`（分块样点）
      · 载荷口径：**每样点 `unitsize = ceil(通道数/8)` 字节**，该字节 bit0 = 该组里最小的通道
-       ⇒ 24 MS/s × 2 s × 8ch ≈ **48 MB** ✓（导 CSV 要 ~900 MB ✗）
-     · 实测 48 M 样点 **~2 s** 解完；8 MS/s × 2 s（16 M）**0.6 s** ✓
+       ⇒ 24 MS/s × 2.08 s × 8ch ≈ **50 MB** ✓（导 CSV 要 ~900 MB ✗）
+     · 实测 50 M 样点约 **1 s** 解完；8 MS/s × 2 s（16 M）**0.6 s** ✓
   ① **解码后的 RGB 帧**（PulseView / DSView 里挂 `ws2812` 协议解码器再导出）
      需要表头；列名不区分大小写：
        · 时间：`time` / `Time [s]` / `timestamp` / `t`
@@ -291,7 +291,7 @@ def load_sr_edges(path: str, channel: int = 0):
     ★ 载荷口径（别搞错 ✗）：**每个样点占 `unitsize` 字节**（`unitsize = ceil(通道数/8)`），
       该字节的 bit0 是这一组里最小的那个通道 ⇒ 8 通道时 1 样点 = 1 字节，1 通道时也是 1 字节
       （**不是**"1 字节装 8 个样点" ✗ —— 那样会差 8 倍）。
-    ⇒ 24 MS/s × 2 s × 8ch 的抓包 ~48 MB ✓（导 CSV 要 ~900 MB ✗，PulseView 会卡死 ✗）
+    ⇒ 24 MS/s × 2.08 s × 8ch 的抓包 ~50 MB ✓（导 CSV 要 ~900 MB ✗，PulseView 会卡死 ✗）
     PulseView 里 `File → Save As` 一步就有，不用碰"导出"对话框 ✓
     """
     with zipfile.ZipFile(path) as z:
