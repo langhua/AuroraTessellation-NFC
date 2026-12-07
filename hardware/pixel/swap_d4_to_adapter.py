@@ -43,8 +43,8 @@ RX = RY = 9.0                                   # 1 列 / 1 行 = 9 单位 = 2.5
 ROW_Y = {"Z": 9, "Y": 18, "J": 45, "I": 54, "H": 63, "G": 72, "F": 81,
          "E": 108, "D": 117, "C": 126, "B": 135, "A": 144, "X": 171, "W": 180}
 S2S = 0.09                                      # svg 单位 → sketch 单位
-W_RC = "90018122"                               # RC 跳线：pin29D ↔ pin27D → 改成 pin31G ↔ pin27D
-RC_NEW = ("pin31G", "pin27D")
+W_RC = "90018122"                               # RC 跳线：pin29D ↔ pin27D → 改成 pin31G ↔ pin27A
+RC_NEW = ("pin31G", "pin27A")
 
 
 def num(v):
@@ -153,7 +153,9 @@ def main(argv):
         b2 = board_add_hole(b2, new, dmi, cid)
     text = text.replace(bblk, b2)
 
-    # ⑤ RC 跳线：pin29D ↔ pin27D → pin31G ↔ pin27D（A1 在 31F，经 bus31F-J 过来 ✓）
+    # ⑤ RC 跳线：pin29D ↔ pin27D → pin31G ↔ pin27A（A1 在 31F，经 bus31F-J 过来 ✓）
+    #   ★ 落 **`pin27A`**（用户 2026-12-08 定 ✓）：与 `pin27D` 同一块铜片 `bus27A-E` ✓（`PD6` 在 `C`）
+    #     ⇒ 电气一样，但孔在最外侧、不跟 `pin27D` 那一片挤在一起 ✓
     wblk = instance(text, "<title>Wire%s</title>" % W_RC).group(0)
     wb = rename_holes(wblk, {"pin29D": RC_NEW[0], "pin27D": RC_NEW[1]})
     g = re.search(r'<geometry ([^/]*)/>', wb).group(1)

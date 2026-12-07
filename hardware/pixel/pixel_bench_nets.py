@@ -59,7 +59,7 @@ NETS["GND"].append(("R6", "#2"))
 #     · 连接器 `connector1` = pad **2** = **K2** ⇒ **谁都不接** ✓（落在空 bus 上 ✓，也不进 `EXPECT` ✓）
 #       ★ 绝不能接 GND ✗ —— D2 是 pad3(5V) → pad2 正向，一碰地就把 5 V 硬短到地 ✗
 #   ⇒ 基表里的 `D4.connector1`（RC）与 `D4.connector0`（5V）要**换号** ✗ 不是删掉 ✓。
-#   落点（2026-11-27 定版 ✓）：pad1=pin31F（跳线 pin31G → pin27D 回 col27 的 RC）、
+#   落点（2026-11-27 定版 ✓）：pad1=pin31F（跳线 pin31G → pin27A 回 col27 的 RC）、
 #   pad2=pin29F（悬空）、pad3=pin30F（bus30F-J = 5V ✓，联络线 pin30J → pin30Y）。
 #   ★ 三脚在**同一行相邻三列** ✓（转接板口径 ✓），不是"裸 SOT-23 跨中缝"那种三角 ✗。
 #   ★ pad3 落 pin30F ⇒ pad1 必然落 pin31F ⇒ 必须先把 `bus29A-E` 让干净 ✗：`R5` 的右腿从
@@ -77,7 +77,7 @@ EXPECT["RC"] = (EXPECT["RC"] - {"D4.connector1"}) | {"D4.connector0"}
 EXPECT["5V"] = (EXPECT["5V"] - {"D4.connector0"}) | {"D4.connector2"}
 
 # ── ⑤ 逻辑分析仪 `LA0`（nanoDLA，2026-12-08 ✓）只量 `PC6` 与共地 —— 见 `bench-instruments.md` §D2 ──
-#   · `connector0` = **CH0** ⇒ 挂 `LED_DIN`（`pin49F`，经 `pin49G ↔ pin20E` 接进 `bus20A-E` ✓）
+#   · `connector0` = **CH0** ⇒ 挂 `LED_DIN`（`pin49F`，经 `pin49J ↔ pin20B` 接进 `bus20A-E` ✓）
 #   · `connector4` = **GND** ⇒ 挂 `GND`（`pin53F`，经 `pin53G ↔ pin53Z` 接 Z 轨 ✓）
 #   · 其余 8 只脚（CH1..CH7 + 下排 GND）**悬空是设计如此** ✓（下排插不进面包板 ✓）
 #   ★ 它只出现在台架图里 ⇒ 加进本文件的 `EXPECT` 不会影响 `pixel_nets.py`（板子网表 ✓）。
