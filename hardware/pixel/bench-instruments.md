@@ -323,8 +323,10 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
   `G` 行会被 `nanoDLA` 的板体盖住 ⇒ 线头看起来"插进零件里" ✗
 - ★ 其余 8 只脚（`CH1`~`CH7` ＋ 下排 `GND`）**悬空是设计如此** ✓（`bb_precheck` 会列在
   "悬空 5 只（网表里没有它 ⇒ 设计如此 ✓ 不算错）"里 ✓）
-- ★ 尺寸：用户**没量** ⇒ 先按 **32 × 16 mm**；量好后改 `svg/nanoDLA/gen_part.py` 里
-  `BODY_W_MM` / `BODY_H_MM` 重跑即可（落点不受影响 ✓）
+- ★ 画法照抄 `WCH-LinkE` ✓（用户 2026-12-08 要求 ✓）：**2×5 过孔排针**（金环 r=0.95mm ＋ 暗孔
+  r=0.45mm、脚距 2.54mm，✗ 不是 SMD 方焊盘 ✗）＋ 丝印通道名**竖排 90°** ＋ 本体是**竖着的 USB 棒**
+- ★ 尺寸：用户**没量** ⇒ 先按 **18 × 48 mm**（含下端 USB-A 插头）；量好后改
+  `svg/nanoDLA/gen_part.py` 里 `BODY_W_MM` / `BODY_L_MM` 重跑即可（落点不受影响 ✓）
 
 ★ 为什么 24 MHz 而不是 8 MHz（两者都**能**解 ✓，只是余量差很多 ✗）：
 

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="173.19mm" height="70.83mm" viewBox="-12.00 -12.00 613.65 250.97"><rect x="-12.0" y="-12.0" width="613.6" height="251.0" fill="#f7f7f7"/><g transform="matrix(1.249997 0.000000 0.000000 1.249997 4.351600 18.000000)">
+<svg xmlns="http://www.w3.org/2000/svg" width="173.19mm" height="80.43mm" viewBox="-12.00 -12.00 613.65 284.97"><rect x="-12.0" y="-12.0" width="613.6" height="285.0" fill="#f7f7f7"/><g transform="matrix(1.249997 0.000000 0.000000 1.249997 4.351600 18.000000)">
 <g id="breadboard">
 	<g id="breadboardbreadboard">
 		<g id="background">
@@ -7306,32 +7306,43 @@
         <rect fill="#FFFF33" gorn="0.2.12" height="22.5" id="Reflex_gold" opacity="0.5" width="9.76" x="305.82"  y="5.88"/>
         <rect fill="#FFFFFF" gorn="0.2.13" height="10.4" id="Reflex_extra" opacity="0.5" width="9.76" x="305.82"  y="10.88"/>
     </g>
-</g><g transform="matrix(0.000000 -1.000000 1.000000 0.000000 121.460000 64.333400)"><polyline data-pd-leg="1" points="2.6317,4.5405 1.3334,4.5405" fill="none" stroke="#8C8C8C" stroke-width="2.6851" stroke-linecap="round"/><polyline data-pd-leg="1" points="36.0026,4.5405 37.3333,4.5405" fill="none" stroke="#8C8C8C" stroke-width="2.6851" stroke-linecap="round"/></g><g transform="matrix(0.089998 0.000000 0.000000 0.089998 433.800000 90.900000)">
- <g id="breadboard" transform="translate(180.0,90.0)">
-  <rect x="-180.0" y="-90.0" width="1259.8" height="629.9" rx="26" fill="#17803d" stroke="#0c5527" stroke-width="10"/>
-  <rect x="752.3" y="120.0" width="120" height="120" rx="12" fill="#1b1b1f" stroke="#000000" stroke-width="6"/>
-  <rect x="1079.8" y="86.4" width="236.2" height="277.2" fill="#c9ccd1" stroke="#8b9096" stroke-width="8"/>
-  <rect x="1087.8" y="117.9" width="70.9" height="214.2" fill="#e8e2d0" stroke="none"/>
-  <text x="198.0" y="240.0" font-family="OCRA" font-size="76" fill="#ffffff" text-anchor="middle" stroke="none">nanoDLA</text>
-  <text x="0.0" y="-46.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">CH0</text>
-  <text x="100.0" y="-46.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">CH2</text>
-  <text x="200.0" y="-46.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">CH4</text>
-  <text x="300.0" y="-46.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">CH6</text>
-  <text x="400.0" y="-46.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">GND</text>
-  <text x="0.0" y="171.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">CH1</text>
-  <text x="100.0" y="171.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">CH3</text>
-  <text x="200.0" y="171.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">CH5</text>
-  <text x="300.0" y="171.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">CH7</text>
-  <text x="400.0" y="171.0" font-family="OCRA" font-size="40" fill="#f0f0f0" text-anchor="middle" stroke="none">GND</text>
-  <rect id="connector0pin" connectorname="CH0" x="-31.0" y="-31.0" width="62.0" height="62.0" rx="8" fill="#f7bf13" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector1pin" connectorname="CH2" x="69.0" y="-31.0" width="62.0" height="62.0" rx="8" fill="#f7bf13" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector2pin" connectorname="CH4" x="169.0" y="-31.0" width="62.0" height="62.0" rx="8" fill="#f7bf13" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector3pin" connectorname="CH6" x="269.0" y="-31.0" width="62.0" height="62.0" rx="8" fill="#f7bf13" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector4pin" connectorname="GND" x="369.0" y="-31.0" width="62.0" height="62.0" rx="8" fill="#f7bf13" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector5pin" connectorname="CH1" x="-31.0" y="69.0" width="62.0" height="62.0" rx="8" fill="#d8a90f" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector6pin" connectorname="CH3" x="69.0" y="69.0" width="62.0" height="62.0" rx="8" fill="#d8a90f" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector7pin" connectorname="CH5" x="169.0" y="69.0" width="62.0" height="62.0" rx="8" fill="#d8a90f" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector8pin" connectorname="CH7" x="269.0" y="69.0" width="62.0" height="62.0" rx="8" fill="#d8a90f" stroke="#b98900" stroke-width="6"/>
-  <rect id="connector9pin" connectorname="GND" x="369.0" y="69.0" width="62.0" height="62.0" rx="8" fill="#d8a90f" stroke="#b98900" stroke-width="6"/>
+</g><g transform="matrix(0.000000 -1.000000 1.000000 0.000000 121.460000 64.333400)"><polyline data-pd-leg="1" points="2.6317,4.5405 1.3334,4.5405" fill="none" stroke="#8C8C8C" stroke-width="2.6851" stroke-linecap="round"/><polyline data-pd-leg="1" points="36.0026,4.5405 37.3333,4.5405" fill="none" stroke="#8C8C8C" stroke-width="2.6851" stroke-linecap="round"/></g><g transform="matrix(0.089996 0.000000 0.000000 0.089996 430.713898 80.100880)">
+ <g id="breadboard" transform="translate(214.3,210.0)">
+  <rect x="-154.3" y="-150.0" width="708.7" height="1653.5" rx="40" fill="#dfe6ea" fill-opacity="0.85" stroke="#b9c3c9" stroke-width="8"/>
+  <rect x="-99.3" y="300.0" width="598.7" height="873.5" rx="12" fill="#141419" stroke="none"/>
+  <rect x="-64.3" y="470.0" width="120" height="120" rx="10" fill="#2b2b33" stroke="#0a0a0f" stroke-width="5"/>
+  <rect x="-36.0" y="1473.5" width="472.0" height="266.2" fill="#cfd3d8" stroke="#9aa1a7" stroke-width="8"/>
+  <rect x="50.0" y="1523.5" width="300.0" height="196.2" fill="#e9e3d2" stroke="none"/>
+  <text x="0" y="0" transform="translate(200.0,820.0) rotate(90)" font-family="OCRA" font-size="72" fill="#f0f4f7" text-anchor="middle" stroke="none">nanoDLA</text>
+  <text x="0" y="0" transform="translate(0.0,-58) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="end" stroke="none">CH0</text>
+  <text x="0" y="0" transform="translate(100.0,-58) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="end" stroke="none">CH2</text>
+  <text x="0" y="0" transform="translate(200.0,-58) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="end" stroke="none">CH4</text>
+  <text x="0" y="0" transform="translate(300.0,-58) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="end" stroke="none">CH6</text>
+  <text x="0" y="0" transform="translate(400.0,-58) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="end" stroke="none">GND</text>
+  <text x="0" y="0" transform="translate(0.0,158) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="start" stroke="none">CH1</text>
+  <text x="0" y="0" transform="translate(100.0,158) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="start" stroke="none">CH3</text>
+  <text x="0" y="0" transform="translate(200.0,158) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="start" stroke="none">CH5</text>
+  <text x="0" y="0" transform="translate(300.0,158) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="start" stroke="none">CH7</text>
+  <text x="0" y="0" transform="translate(400.0,158) rotate(90)" font-family="OCRA" font-size="40" fill="#1c1c22" text-anchor="start" stroke="none">GND</text>
+  <circle cx="0.0" cy="0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector0pin" connectorname="CH0" cx="0.0" cy="0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="100.0" cy="0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector1pin" connectorname="CH2" cx="100.0" cy="0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="200.0" cy="0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector2pin" connectorname="CH4" cx="200.0" cy="0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="300.0" cy="0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector3pin" connectorname="CH6" cx="300.0" cy="0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="400.0" cy="0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector4pin" connectorname="GND" cx="400.0" cy="0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="0.0" cy="100.0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector5pin" connectorname="CH1" cx="0.0" cy="100.0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="100.0" cy="100.0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector6pin" connectorname="CH3" cx="100.0" cy="100.0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="200.0" cy="100.0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector7pin" connectorname="CH5" cx="200.0" cy="100.0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="300.0" cy="100.0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector8pin" connectorname="CH7" cx="300.0" cy="100.0" r="17.7" fill="#1a1a1a" stroke="none"/>
+  <circle cx="400.0" cy="100.0" r="37.4" fill="#f7bf13" stroke="none"/>
+  <circle id="connector9pin" connectorname="GND" cx="400.0" cy="100.0" r="17.7" fill="#1a1a1a" stroke="none"/>
  </g>
 </g><line x1="243.000" y1="162.003" x2="233.541" y2="157.716" stroke="#ef6100" stroke-width="2" stroke-linecap="round"/><line x1="153.001" y1="99.004" x2="153.001" y2="126.004" stroke="#ef6100" stroke-width="2" stroke-linecap="round"/><line x1="315.000" y1="72.000" x2="333.000" y2="72.000" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="126.001" y1="162.000" x2="126.018" y2="189.000" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="225.017" y1="27.004" x2="225.000" y2="63.004" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="63.001" y1="152.999" x2="135.001" y2="152.999" stroke="#fa50e6" stroke-width="2" stroke-linecap="round"/><line x1="333.000" y1="144.000" x2="305.518" y2="135.605" stroke="#cc1414" stroke-width="2" stroke-linecap="round"/><line x1="126.001" y1="144.000" x2="117.001" y2="144.000" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="225.001" y1="162.003" x2="242.978" y2="170.859" stroke="#33ffc5" stroke-width="2" stroke-linecap="round"/><line x1="243.000" y1="81.004" x2="260.838" y2="80.880" stroke="#999999" stroke-width="2" stroke-linecap="round"/><line x1="126.001" y1="90.000" x2="135.001" y2="90.000" stroke="#ab58a2" stroke-width="2" stroke-linecap="round"/><line x1="63.000" y1="99.000" x2="117.001" y2="90.000" stroke="#8c3b00" stroke-width="2" stroke-linecap="round"/><line x1="306.017" y1="189.000" x2="305.995" y2="162.097" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="333.000" y1="72.000" x2="333.017" y2="27.000" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="207.017" y1="36.004" x2="207.001" y2="63.004" stroke="#cc1414" stroke-width="2" stroke-linecap="round"/><line x1="162.001" y1="99.004" x2="161.760" y2="111.884" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="170.185" y1="60.997" x2="171.018" y2="27.004" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="315.158" y1="131.363" x2="315.000" y2="99.000" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="324.001" y1="134.999" x2="315.158" y2="131.363" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="162.001" y1="72.004" x2="170.185" y2="60.997" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="305.995" y1="162.097" x2="324.001" y2="152.999" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="279.000" y1="81.000" x2="306.000" y2="81.000" stroke="#cc1414" stroke-width="2" stroke-linecap="round"/><line x1="279.016" y1="36.000" x2="279.000" y2="63.000" stroke="#cc1414" stroke-width="2" stroke-linecap="round"/><line x1="305.518" y1="135.605" x2="306.000" y2="99.000" stroke="#cc1414" stroke-width="2" stroke-linecap="round"/><line x1="233.541" y1="157.716" x2="161.086" y2="157.716" stroke="#ef6100" stroke-width="2" stroke-linecap="round"/><line x1="161.086" y1="157.716" x2="153.001" y2="153.003" stroke="#ef6100" stroke-width="2" stroke-linecap="round"/><line x1="243.000" y1="153.003" x2="252.001" y2="153.003" stroke="#ef6100" stroke-width="2" stroke-linecap="round"/><line x1="161.760" y1="111.884" x2="166.500" y2="117.000" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="342.016" y1="36.000" x2="342.000" y2="63.000" stroke="#cc1414" stroke-width="2" stroke-linecap="round"/><line x1="396.016" y1="27.000" x2="396.000" y2="63.000" stroke="#404040" stroke-width="2" stroke-linecap="round"/><line x1="207.001" y1="162.003" x2="206.917" y2="206.917" stroke="#418dd9" stroke-width="2" stroke-linecap="round"/><line x1="359.915" y1="72.118" x2="386.998" y2="72.000" stroke="#418dd9" stroke-width="2" stroke-linecap="round"/><line x1="359.915" y1="206.918" x2="359.915" y2="72.118" stroke="#418dd9" stroke-width="2" stroke-linecap="round"/><line x1="414.016" y1="36.000" x2="414.000" y2="63.000" stroke="#cc1414" stroke-width="2" stroke-linecap="round"/><line x1="216.001" y1="153.003" x2="225.000" y2="153.003" stroke="#33ffc5" stroke-width="2" stroke-linecap="round"/><line x1="279.035" y1="89.979" x2="324.001" y2="90.000" stroke="#999999" stroke-width="2" stroke-linecap="round"/><line x1="260.837" y1="80.880" x2="279.035" y2="89.979" stroke="#999999" stroke-width="2" stroke-linecap="round"/><line x1="206.918" y1="206.918" x2="359.916" y2="206.918" stroke="#418dd9" stroke-width="2" stroke-linecap="round"/><line x1="242.977" y1="170.859" x2="261.000" y2="162.003" stroke="#33ffc5" stroke-width="2" stroke-linecap="round"/><line x1="288.000" y1="152.999" x2="342.000" y2="152.999" stroke="#25cc35" stroke-width="2" stroke-linecap="round"/><line x1="288.000" y1="90.000" x2="252.000" y2="135.000" stroke="#ef6100" stroke-width="2" stroke-linecap="round"/><line x1="450.000" y1="63.000" x2="189.000" y2="126.000" stroke="#25cc35" stroke-width="2" stroke-linecap="round"/><line x1="486.000" y1="63.000" x2="486.000" y2="27.000" stroke="#404040" stroke-width="2" stroke-linecap="round"/></svg>

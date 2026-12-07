@@ -35,6 +35,11 @@ PART_ID = "nanoDLA"
 FZP_PATH = "C:/Users/huaru/Documents/Fritzing/parts/user/nanoDLA.fzp"
 TITLE = "LA0"
 
+# CH0 的焊盘中心用**闸门自己的实现**算（`bb_precheck.anchors`，与 Fritzing 的
+# `calcTerminalPoint` 同口径 ✓）—— ✗ 别手算 svg 偏移 ✗（画布一改就错 ✓）
+sys.path.insert(0, r"F:\git\fritzing-parts-langhua\tools")
+import bb_precheck as BPC                                          # noqa: E402
+
 # 上排 5 只脚（丝印顺序）与它们的落孔
 TOP = [("connector0", "CH0", "pin49F"), ("connector1", "CH2", "pin50F"),
        ("connector2", "CH4", "pin51F"), ("connector3", "CH6", "pin52F"),
@@ -50,8 +55,6 @@ WIRES = [("pin49J", "pin20E", "#25cc35"),      # CH0 → LED_DIN（官方色 gre
 ROW_Y = {"Z": 9, "Y": 18, "J": 45, "I": 54, "H": 63, "G": 72, "F": 81,
          "E": 108, "D": 117, "C": 126, "B": 135, "A": 144, "X": 171, "W": 180}
 BOARD_MI = "5785"
-S2S = 0.09                     # 1 svg 单位（0.001in）= 0.09 sketch 单位
-PAD_OFFSET = (180.0, 90.0)     # CH0 焊盘在元件 svg 里的坐标（= 画布原点平移量 ✓）
 
 
 def num(v):
@@ -161,10 +164,10 @@ def main(argv):
     mi0 = max(int(x) for x in re.findall(r'modelIndex="(\d{6,})"', text)) + 1
     hole = dict((cid, h) for cid, _n, h in TOP)
 
-    # ① 几何：connector0（CH0）落在 pin49F —— ★ 元件 svg 里 CH0 的焊盘中心在 **(180, 90)** ✓
-    #   （`viewBox` 从 `0 0` 起算 ＋ `<g transform>` 平移 ⇒ 盘心 = 本地 (0,0) + (180,90) ✓）
+    # ① 几何：connector0（CH0）落在 pin49F —— 焊盘中心用 `anchors()` 现算 ✓
     hx, hy = hole_xy(hole["connector0"])
-    gx, gy = hx - PAD_OFFSET[0] * S2S, hy - PAD_OFFSET[1] * S2S
+    anc = BPC.anchors(FZP_PATH)["connector0"]
+    gx, gy = hx - anc[0], hy - anc[1]
 
     # ② 板件：5 个孔都要声明"里面接了 LA" ✓
     bblk = board_block(text).group(0)
