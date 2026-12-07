@@ -18,21 +18,30 @@
     T0: R=0x5A  G=code>>4       B=((code&0xF)<<4)
     DISP: 暗蓝 (0,0,8)
 
-输入（两种格式都吃 ✓ 自动识别，`--raw` 可强制）
-  ① **解码后的 RGB 帧**（推荐：PulseView / DSView 里挂 `ws2812` 协议解码器再导出）
+输入（**三种都吃** ✓ 自动识别，`--raw` 可强制）
+  ⓪ **`.sr` 会话文件**（★ 首选 ✓ 2026-12-08 加）：PulseView / DSView 抓完 `File → Save As` 一步即可，
+     不用碰"导出"对话框、不用挂协议解码器 ✓
+     · `.sr` = zip：`version`（"2"）、`metadata`（INI：采样率 / 通道数）、`logic-1-1`（分块样点）
+     · 载荷口径：**每样点 `unitsize = ceil(通道数/8)` 字节**，该字节 bit0 = 该组里最小的通道
+       ⇒ 8 MS/s × 2 s × 8ch ≈ **16 MB** ✓（导 CSV 要 ~300 MB ✗）
+     · 实测 16 M 样点 **0.6 s** 解完 ✓
+  ① **解码后的 RGB 帧**（PulseView / DSView 里挂 `ws2812` 协议解码器再导出）
      需要表头；列名不区分大小写：
        · 时间：`time` / `Time [s]` / `timestamp` / `t`
        · 颜色：`r,g,b` 三列；或一列 `rgb` / `value`（`0xRRGGBB`、`#RRGGBB`、十进制）
-  ② **原始电平采样**（不装协议解码器也能用 ✓ 见 §"为什么加这条路"）
+  ② **原始电平采样**（不装协议解码器也能用 ✓）
      表头：时间列（同 ①）＋ 电平列（`ch0` / `d0` / `logic` / `level` / `value` / `data`）
      值可以是 `0`/`1`，也可以是电压（`0.02`/`3.28`）⇒ 用 (min+max)/2 自动定阈值 ✓
-     本脚本**自己解 WS2812 位流**：高电平 ≥ 0.6 µs 记 1、否则记 0；低电平 > 280 µs = 复位；
-     每 24 位一帧，线上顺序 **G→R→B** ✓
 
-  ★ 为什么加 ②：2026-11-29 用户换了 nanoDLA，DSView / 各家软件的解码器导出格式各不相同 ✗，
-    而"原始电平 CSV"是**所有**逻辑分析仪都能导的 ✓ ⇒ 走 ② 就再也不依赖具体软件 ✓
+  ①② 两种都由本脚本**自己解 WS2812 位流**：高电平 ≥ 0.6 µs 记 1、否则记 0；低电平 > 280 µs = 复位；
+  每 24 位一帧，线上顺序 **G→R→B** ✓
+
+  ★ 为什么要"自己解"：各家软件的解码器导出格式各不相同 ✗，而"原始数据"是**所有**逻辑分析仪
+    都能给的 ✓ ⇒ 换设备（2026-11-29 nanoDLA、2026-12-08 PulseView+fx2lafw）都不用改脚本 ✓
 
 用法
+  py -3.13 bench_decode.py capture.sr              # ★ PulseView「另存为」的会话文件（首选 ✓）
+  py -3.13 bench_decode.py capture.sr --channel 1  # .sr 里用 D1 那一路
   py -3.13 bench_decode.py capture.csv
   py -3.13 bench_decode.py capture.csv --out decoded.csv
   py -3.13 bench_decode.py capture.csv --raw             # 强制按原始电平解
@@ -42,11 +51,13 @@
 from __future__ import annotations
 
 import argparse
+import configparser
 import csv
 import math
 import re
 import statistics
 import sys
+import zipfile
 
 MARK_TELEM0 = 0xA5
 MARK_TELEM1 = 0xA6
@@ -220,6 +231,132 @@ def load_raw_edges(path: str) -> list[tuple[float, int]]:
     return edges
 
 
+def _parse_rate(txt: str) -> float:
+    t = txt.strip().lower().replace(" ", "")
+    m = re.match(r"^([0-9]*\.?[0-9]+)([kmg]?)h?z?$", t)
+    if not m:
+        try:
+            return float(t)
+        except ValueError:
+            raise SystemExit("看不懂采样率：%r" % txt)
+    return float(m.group(1)) * {"": 1.0, "k": 1e3, "m": 1e6, "g": 1e9}[m.group(2)]
+
+
+def _bit_tab(bit: int) -> bytes:
+    """字节 → 该字节第 `bit` 位的取值（0x00/0x01）；给 `bytes.translate` 用（C 速度 ✓）"""
+    return bytes.maketrans(bytes(range(256)), bytes([(b >> bit) & 1 for b in range(256)]))
+
+
+_FLIP = {0: b"\x01", 1: b"\x00"}
+
+
+def _edges_from_mapped(mapped: bytes, idx0: int, dt: float, prev, edges) -> int:
+    """一维 0/1 序列（每字节 1 个样点）→ 跳变沿；返回处理掉的样点数
+
+    ★ 用 `bytes.find` 找**下一个不同的值**（C 速度 ✓）：总扫描量 O(n)，
+      迭代次数 = 跳变数（16 M 样点也就 ~50 万次）✓
+      ✗ 别用"大整数异或 + 逐位清除" —— 那是 O(跳变 × n)，实测 35 s ✗
+    """
+    n = len(mapped)
+    if n == 0:
+        return 0
+    cur = mapped[0]
+    if cur != prev:
+        edges.append((idx0 * dt, cur))
+    pos = 0
+    ap = edges.append
+    find = mapped.find
+    flip = _FLIP
+    while True:
+        nxt = find(flip[cur], pos + 1)
+        if nxt < 0:
+            break
+        cur = mapped[nxt]
+        ap(((idx0 + nxt) * dt, cur))
+        pos = nxt
+    return n
+
+
+def load_sr_edges(path: str, channel: int = 0):
+    """读 sigrok / PulseView 的 `.sr` 会话文件（格式 v2）⇒ (跳变沿, 采样率)
+
+    `.sr` 就是个 zip ✓：
+
+    | 条目 | 内容 |
+    |---|---|
+    | `version` | 文本 `2` |
+    | `metadata` | INI：`samplerate`、`total probes`、`capturefile=logic-1` |
+    | `logic-1-1` | 分块：**8 字节小端样点数** ＋ `样点数 × unitsize` 字节载荷 |
+
+    ★ 载荷口径（别搞错 ✗）：**每个样点占 `unitsize` 字节**（`unitsize = ceil(通道数/8)`），
+      该字节的 bit0 是这一组里最小的那个通道 ⇒ 8 通道时 1 样点 = 1 字节，1 通道时也是 1 字节
+      （**不是**"1 字节装 8 个样点" ✗ —— 那样会差 8 倍）。
+    ⇒ 8 MS/s × 2 s × 8ch 的抓包 ~16 MB ✓（导 CSV 要 ~300 MB ✗，PulseView 会卡死 ✗）
+    PulseView 里 `File → Save As` 一步就有，不用碰"导出"对话框 ✓
+    """
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        if "version" not in names or "metadata" not in names:
+            raise SystemExit("不是 .sr 会话文件（缺 version/metadata）：%s" % path)
+        ver = z.read("version").decode("utf-8", "replace").strip()
+        if not ver.startswith("2"):
+            raise SystemExit("只支持 .sr 格式 v2（这个文件的 version=%r）" % ver)
+        cfg = configparser.ConfigParser(strict=False, interpolation=None)
+        cfg.read_string(z.read("metadata").decode("utf-8-sig", "replace"))
+
+        dev = None
+        for sec in cfg.sections():
+            if sec.lower().startswith("device"):
+                dev = cfg[sec]
+                break
+        if dev is None:
+            raise SystemExit("metadata 里没有 [device ...] 段")
+        keymap = {k.lower(): v for k, v in dev.items()}
+        base = keymap.get("capturefile", "logic-1")
+        nprobes = int(keymap.get("total probes", "1"))
+        rate = _parse_rate(keymap.get("samplerate", "0"))
+        if rate <= 0:
+            raise SystemExit("metadata 里没有 samplerate")
+        if channel >= nprobes:
+            raise SystemExit("这个抓包只有 %d 个通道，没有 D%d" % (nprobes, channel))
+
+        cand = [n for n in names if n.startswith(base)]
+        if not cand:
+            raise SystemExit("找不到数据条目（capturefile=%s）" % base)
+        fname = max(cand, key=lambda n: z.getinfo(n).file_size)
+
+        unitsize = max(1, (nprobes + 7) // 8)
+        byte_of_ch = channel // 8
+        tab = _bit_tab(channel % 8)
+        dt = 1.0 / rate
+
+        edges: list[tuple[float, int]] = []
+        prev = None
+        idx = 0                     # 全局样点下标
+        with z.open(fname) as fh:
+            while True:
+                head = fh.read(8)
+                if len(head) < 8:
+                    break
+                n = int.from_bytes(head, "little")
+                if n == 0:
+                    continue
+                block = fh.read(n * unitsize)
+                if not block:
+                    break
+                n = len(block) // unitsize
+                if n == 0:
+                    continue
+                # 只取我们这个通道所在的那一字节，再翻成 0/1（都是 C 速度 ✓）
+                mapped = block[byte_of_ch::unitsize][:n].translate(tab)
+                used = _edges_from_mapped(mapped, idx, dt, prev, edges)
+                if used:
+                    prev = mapped[used - 1]
+                idx += used
+
+    return edges, rate
+
+
 def decode_ws2812_edges(edges, thresh_us: float = 0.6, reset_us: float = 280.0):
     """原始电平边沿 → WS2812 帧 `(t_end, r, g, b)`
 
@@ -378,7 +515,9 @@ def write_out(path, samples):
 
 
 def _sniff_kind(path: str) -> str:
-    """看表头猜这是「解码后的 RGB 帧」还是「原始电平采样」"""
+    """猜输入类型：`sr`（PulseView 会话）／`raw`（原始电平）／`frames`（解码后的 RGB 帧）"""
+    if zipfile.is_zipfile(path):
+        return "sr"
     with open(path, "r", encoding="utf-8-sig", newline="") as f:
         line = f.readline()
     cols = next(csv.reader([line]), [])
@@ -396,9 +535,9 @@ def _sniff_kind(path: str) -> str:
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="WS2812 遥测帧 → 12-bit 读数",
-        epilog="两种输入都吃：(1) 解码器导出的 RGB 帧 CSV；"
-               "(2) 原始电平采样 CSV（自行解 WS2812 位流，--raw 强制）")
-    ap.add_argument("csv", help="逻辑分析仪导出的 CSV")
+        epilog="三种输入都吃：(1) PulseView 的 .sr 会话文件（首选 ✓）；"
+               "(2) 原始电平采样 CSV；(3) 解码器导出的 RGB 帧 CSV")
+    ap.add_argument("src", help=".sr 会话文件 或 CSV（自动识别；--raw 可强制按原始电平解）")
     ap.add_argument("--out", help="把解码后的样本写成 CSV")
     ap.add_argument("--swap-rg", action="store_true",
                     help="解码器把 G/R 报反时用（只对「解码后的帧」输入有效）")
@@ -406,11 +545,25 @@ def main(argv=None):
                     help="强制按「原始电平采样」解析（DSView/PulseView 的 Logic 导出）")
     ap.add_argument("--thresh-us", type=float, default=0.6,
                     help="原始解码的位阈值（µs），默认 0.6")
+    ap.add_argument("--channel", type=int, default=0,
+                    help=".sr 里用第几个通道（0 = D0，默认）")
     args = ap.parse_args(argv)
 
-    kind = "raw" if args.raw else _sniff_kind(args.csv)
-    if kind == "raw":
-        edges = load_raw_edges(args.csv)
+    kind = "raw" if args.raw else _sniff_kind(args.src)
+    if kind == "sr":
+        edges, rate = load_sr_edges(args.src, channel=args.channel)
+        print(f"会话文件      : {rate / 1e6:.3f} MS/s、通道 D{args.channel}、"
+              f"{len(edges)} 个跳变沿")
+        frames = decode_ws2812_edges(edges, thresh_us=args.thresh_us)
+        print(f"解出 WS2812 帧: {len(frames)} 帧")
+        if not frames:
+            print("没有解出任何帧。检查：\n"
+                  "  · 是不是抓到了 `PC6`（`pin20A`）而不是别的脚（`--channel`）\n"
+                  "  · 采样率是否 ≥ 4 MS/s（位宽 0.33/0.83 µs）\n"
+                  "  · 试 `--thresh-us 0.5` 或 `--thresh-us 0.7`", file=sys.stderr)
+            return 1
+    elif kind == "raw":
+        edges = load_raw_edges(args.src)
         print(f"原始采样      : {len(edges)} 个跳变沿（按 WS2812 位流自行解码）")
         frames = decode_ws2812_edges(edges, thresh_us=args.thresh_us)
         print(f"解出 WS2812 帧: {len(frames)} 帧")
@@ -421,7 +574,7 @@ def main(argv=None):
                   "  · 试 `--thresh-us 0.5` 或 `--thresh-us 0.7`", file=sys.stderr)
             return 1
     else:
-        frames = load_frames(args.csv)
+        frames = load_frames(args.src)
 
     samples, unknown = decode(frames, args.swap_rg)
     if unknown:

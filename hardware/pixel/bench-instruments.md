@@ -293,24 +293,32 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
 
 | 项 | 设置 |
 |---|---|
-| 通道 | **CH0 = `PC6`**（`LED_DIN`，接 `pin20A`）、GND 接 Z 轨 |
+| 通道 | **只开 CH0 = `PC6`**（`LED_DIN`，接 `pin20A`）、GND 接 Z 轨 —— 少开通道 ⇒ 文件小 8 倍 ✓ |
 | 阈值 | **2.5 V**（3.3 V 逻辑）|
-| 采样率 | **8–12 MS/s**（WS2812 位 0.375/0.75 µs ⇒ 3/6 个样点，够解码 ✓）|
-| 时长 | **每次 2 s**（8 MS/s × 2 s = 16 M 采样）；静止时每 10 s 抓一次、共 7 次 |
-| 导出 | **原始电平 CSV**（时间 + CH0）⇒ `bench_decode.py --raw` 自己解 ✓ |
+| 采样率 | **8 MS/s**（WS2812 位 0.33/0.83 µs ⇒ 2.6/6.6 个样点，够解码 ✓）|
+| 时长 | **每次 2 s**（8 MS/s × 2 s = 16 M 样点 ≈ 16 MB `.sr`）；静止时每 10 s 抓一次、共 7 次 |
+| 保存 | **`File → Save As` ⇒ `.sr`** ✓（**不要**导 CSV ✗ —— 1600 万行 ≈ 300 MB，PulseView 会卡死 ✗）|
 
-#### D2a. 用什么软件（2026-11-29 用户换成 nanoDLA ✓）
+#### D2a. 用什么软件（2026-11-29 ✓ 已实测连接成功）
 
 | 软件 | 适配 | 说明 |
 |---|---|---|
-| **DSView**（DreamSourceLab 官方）| nanoDLA / DSLogic 开箱即用 ✓ | 插上就认，不需要 Zadig ✓ 优先用它 |
-| **PulseView**（sigrok）| FX2 类棒子 | 需要 **Zadig** 把驱动换成 WinUSB；安装包 `D:\Downloads\pulseview-NIGHTLY-x86_64-release-installer.exe` ✓ |
+| **PulseView**（sigrok）| nanoDLA ✓ **用户已连通** | 驱动选 **`fx2lafw`**、接口 **USB**、扫描后出现 **`sigrok FX2 LA (8ch)`** ⇒ OK ✓（nanoDLA 就是 Cypress FX2，被认成这个型号是**正常**的 ✓）|
+| DSView（DreamSourceLab 官方）| nanoDLA / DSLogic | 要装它自己的 USB 驱动；既然 PulseView 通了就不必折腾 ✓ |
 
-★ **两条路都行** ✓：只要**导出"时间 + CH0 电平"的 CSV**（不要依赖协议解码器），
-  `bench_decode.py --raw` 会自己解 WS2812 位流 ✓ —— 换什么软件、有没有 `ws2812` 解码器都不影响 ✓
-★ 想用协议解码器也支持 ✓：PulseView/DSView 里挂 `ws2812`、导出 RGB 帧 CSV，
+★ **抓完直接「另存为 `.sr`」** ✓，不用碰"导出"对话框、不用挂协议解码器 ✓：
+
+```bat
+py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.sr --out decoded.csv
+```
+
+`.sr` 是 sigrok 会话 zip（`version` / `metadata` / `logic-1-1`），脚本**自己解 WS2812 位流** ✓
+—— 16 M 样点 × 8 通道（16 MB）**0.6 s** 跑完 ✓（CSV 那条路 300 MB、十几秒，只作备选 ✓）。
+脚本按扩展名/文件头自动识别三种输入：`.sr` / 原始电平 CSV / 解码后的 RGB 帧 CSV ✓
+（`.sr` 里用第几个通道由 `--channel` 指定，默认 0 = `D0` ✓）。
+
+★ 备选：想用协议解码器也行 ✓ —— PulseView/DSView 里挂 `ws2812`、导出 RGB 帧 CSV，
   脚本按列名自动识别（有 `ch0` 走原始、有 `r/g/b` 走帧 ✓）。
-
 
 #### D2b. ★ 没有逻辑分析仪时（2026-11-27 用户 LA 丢失 ✓）—— 示波器直接量，判据一条不少 ✓
 
@@ -348,12 +356,14 @@ LA 只提供"长时间自动序列"这一项便利 ✗；**Phase D 的全部判�
 ### D3. 解成 mV
 
 ```bat
-py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.csv --out decoded.csv
+py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.sr --out decoded.csv   :: ★ 首选（PulseView 另存为）
 py -3.13 -X utf8 hardware\pixel\bench_decode.py raw_capture.csv --raw --out decoded.csv
+py -3.13 -X utf8 hardware\pixel\bench_decode.py frames.csv --out decoded.csv   :: 解码器导出的 RGB 帧
 ```
 
-★ 第二种是「原始电平」输入：脚本自己解 WS2812 位流（高 ≥ 0.6 µs = 1；低 > 280 µs = 复位），
-不依赖任何协议解码器 ✓ —— **换软件就靠它** ✓（1600 万采样约 14 s 跑完，内存 O(1) ✓）。
+★ 脚本**自己解 WS2812 位流**（高 ≥ 0.6 µs 记 1；低 > 280 µs = 复位；线上顺序 G→R→B ✓），
+所以不依赖任何协议解码器 ✓。实测：16 M 样点的 `.sr`（8 通道、16 MB）**0.6 s** ✓；
+同规模原始 CSV 约 14 s（300 MB）✓。
 
 输出里重点看（★ `stream` 模式**没有**零点/档位，`exc` 列就是**原始电平** ✓）：
 
