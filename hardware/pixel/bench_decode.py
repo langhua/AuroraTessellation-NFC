@@ -23,8 +23,8 @@
      不用碰"导出"对话框、不用挂协议解码器 ✓
      · `.sr` = zip：`version`（"2"）、`metadata`（INI：采样率 / 通道数）、`logic-1-1`（分块样点）
      · 载荷口径：**每样点 `unitsize = ceil(通道数/8)` 字节**，该字节 bit0 = 该组里最小的通道
-       ⇒ 8 MS/s × 2 s × 8ch ≈ **16 MB** ✓（导 CSV 要 ~300 MB ✗）
-     · 实测 16 M 样点 **0.6 s** 解完 ✓
+       ⇒ 24 MS/s × 2 s × 8ch ≈ **48 MB** ✓（导 CSV 要 ~900 MB ✗）
+     · 实测 48 M 样点 **~2 s** 解完；8 MS/s × 2 s（16 M）**0.6 s** ✓
   ① **解码后的 RGB 帧**（PulseView / DSView 里挂 `ws2812` 协议解码器再导出）
      需要表头；列名不区分大小写：
        · 时间：`time` / `Time [s]` / `timestamp` / `t`
@@ -254,7 +254,7 @@ def _edges_from_mapped(mapped: bytes, idx0: int, dt: float, prev, edges) -> int:
     """一维 0/1 序列（每字节 1 个样点）→ 跳变沿；返回处理掉的样点数
 
     ★ 用 `bytes.find` 找**下一个不同的值**（C 速度 ✓）：总扫描量 O(n)，
-      迭代次数 = 跳变数（16 M 样点也就 ~50 万次）✓
+      迭代次数 = 跳变数（24 M 样点也就 ~80 万次）✓
       ✗ 别用"大整数异或 + 逐位清除" —— 那是 O(跳变 × n)，实测 35 s ✗
     """
     n = len(mapped)
@@ -291,7 +291,7 @@ def load_sr_edges(path: str, channel: int = 0):
     ★ 载荷口径（别搞错 ✗）：**每个样点占 `unitsize` 字节**（`unitsize = ceil(通道数/8)`），
       该字节的 bit0 是这一组里最小的那个通道 ⇒ 8 通道时 1 样点 = 1 字节，1 通道时也是 1 字节
       （**不是**"1 字节装 8 个样点" ✗ —— 那样会差 8 倍）。
-    ⇒ 8 MS/s × 2 s × 8ch 的抓包 ~16 MB ✓（导 CSV 要 ~300 MB ✗，PulseView 会卡死 ✗）
+    ⇒ 24 MS/s × 2 s × 8ch 的抓包 ~48 MB ✓（导 CSV 要 ~900 MB ✗，PulseView 会卡死 ✗）
     PulseView 里 `File → Save As` 一步就有，不用碰"导出"对话框 ✓
     """
     with zipfile.ZipFile(path) as z:
@@ -361,7 +361,10 @@ def decode_ws2812_edges(edges, thresh_us: float = 0.6, reset_us: float = 280.0):
     """原始电平边沿 → WS2812 帧 `(t_end, r, g, b)`
 
     位判定：高电平宽度 ≥ `thresh_us` 记 1，否则记 0 ✓
-      （本固件 1 位 = '1' 高 0.83 µs / '0' 高 0.33 µs ⇒ 0.6 µs 正好在中间 ✓）
+      ★ 本固件**实测**位宽（`ws2812_gpio.c` 的标定注：24 MHz 逐样点统计）：
+        `'0'` 高 **0.375 µs**、`'1'` 高 **0.75 µs**、位周期 ≈1.65 µs
+        ⇒ 阈值 0.6 µs 落在两者之间 ✓（24 MHz 下是 9 / 14.4 / 18 个样点，余量很大 ✓；
+           8 MHz 下是 3 / 4.8 / 6，也够但余量小 ✗ 优先用 24 MHz ✓）
     复位：低电平持续 > `reset_us` ⇒ 丢弃半帧 ✓
     帧格式：WS2812 发送顺序 **G→R→B** ⇒ 前 8 位是 G、接着 8 位是 R、最后 8 位是 B ✓
     """
@@ -559,7 +562,7 @@ def main(argv=None):
         if not frames:
             print("没有解出任何帧。检查：\n"
                   "  · 是不是抓到了 `PC6`（`pin20A`）而不是别的脚（`--channel`）\n"
-                  "  · 采样率是否 ≥ 4 MS/s（位宽 0.33/0.83 µs）\n"
+                  "  · 采样率是否 ≥ 8 MS/s（位宽 0.375/0.75 µs，24 MHz 最稳）\n"
                   "  · 试 `--thresh-us 0.5` 或 `--thresh-us 0.7`", file=sys.stderr)
             return 1
     elif kind == "raw":
@@ -570,7 +573,7 @@ def main(argv=None):
         if not frames:
             print("没有解出任何帧。检查：\n"
                   "  · 是不是抓到了 `PC6`（`pin20A`）而不是别的脚\n"
-                  "  · 采样率是否 ≥ 4 MS/s（位宽 0.33/0.83 µs）\n"
+                  "  · 采样率是否 ≥ 8 MS/s（位宽 0.375/0.75 µs，24 MHz 最稳）\n"
                   "  · 试 `--thresh-us 0.5` 或 `--thresh-us 0.7`", file=sys.stderr)
             return 1
     else:
