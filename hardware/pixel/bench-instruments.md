@@ -159,7 +159,7 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_probe.py ^
   （`D4` 挪到 `E`/`F` 行 + `R5` 右腿 → `pin31A`）→ `swap_d4_bat54s.py`（换 KL4）→
   **`swap_d4_to_adapter.py`**（换成转接板）→ **`fix_d4_mirror.py`**（2026-12-08 按实物纠正 1/2 镜像 ✓），
   `.fzz` 与 `pixel-breadboard106_preview.png` 已同步 ✓；
-  `bb_probe` 12/13 张网 ✓、`bb_precheck` ①–⑦ ✓、`render_bb` 27 零件 / 43 段导线 ✓
+  `bb_probe` 12/13 张网 ✓、`bb_precheck` ①–⑧ ✓、`render_bb` 27 零件 / 43 段导线 ✓
 
 ### A5. 5 V 轨（上电，LED 全白/全黑切换）
 
