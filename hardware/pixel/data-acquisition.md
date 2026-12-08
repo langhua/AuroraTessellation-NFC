@@ -704,7 +704,8 @@ Phase D/E 全靠它抓 `PC6` 的 WS2812 遥测，但图上只有 `WCH-LinkE` ✗
 
 ★ 解码器两个坑（都在 `bench_decode.py` 里修好了 ✓）：
 ① `logic-1-*` **必须按序号全部拼上** ✗ —— 只读"最大那块"就只剩 0.17 s；
-② PulseView 0.6.0 存的块**没有** 8 字节长度前缀 ⚠ —— 把前 8 个样点当长度会得到 1.8e19
+② 用户这版（**PulseView 0.4.2**）存的块**没有** 8 字节长度前缀 ⚠ —— 把前 8 个样点当长度会得到 1.8e19
+   （`metadata` 自报 `sigrok version=0.6.0-git-883c2ac`，但块就是裸样点；别的版本可能带前缀 ⇒ 两种都认）
    ⇒ `OverflowError: Python int too large to convert to C ssize_t` ✗（判据：`8 + n×unitsize == 块字节数`）。
 
 **根因**：`rc.c` 的 `adc_once()` 等 `EOC` 的上限是 **200000 圈**，而这块板子上 `EOC` **从来没置位**

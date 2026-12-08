@@ -351,6 +351,10 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
 
 #### D2a. 用什么软件（2026-11-29 ✓ 已实测连接成功）
 
+★ **版本：用户装的是 PulseView 0.4.2（正式版 64bit，不是 nightly）** ✓ —— 0.4.x 与 nightly 的
+`File → Save As` 都是 `.sr` ✓；`_work/la/capture.sr` 的 `metadata` 里写着 `sigrok version=0.6.0-git-883c2ac`
+（文件里自报的版本号，**别拿它反推装了哪个版本** ✗）。
+
 | 软件 | 适配 | 说明 |
 |---|---|---|
 | **PulseView**（sigrok）| nanoDLA ✓ **用户已连通** | 驱动选 **`fx2lafw`**、接口 **USB**、扫描后出现 **`sigrok FX2 LA (8ch)`** ⇒ OK ✓（nanoDLA 就是 Cypress FX2，被认成这个型号是**正常**的 ✓）|

@@ -297,10 +297,10 @@ def load_sr_edges(path: str, channel: int = 0):
     ★★ 两个坑（2026-12-08 实测踩到 ✗）：
       ① **必须把所有分块按序号拼起来** ✗ 不能只读最大那块 —— 50 M 样点 = 12 块，
          只读一块就只剩 0.17 s，读数会莫名其妙地少 ✗；
-      ② **分块头不一定有那 8 字节** ⚠ —— PulseView 0.6.0 存出来的 `logic-1-*`
+      ② **分块头不一定有那 8 字节** ⚠ —— PulseView 0.4.2（用户这版）存出来的 `logic-1-*`
          是**纯样点、没有长度前缀**（整块就是 `n × unitsize` 字节）⇒ 把前 8 个样点当成长度，
          会得到 0xFEFE… = 1.8e19 ⇒ `OverflowError: Python int too large to convert to C ssize_t` ✗。
-         ⇒ 判据：`8 + n × unitsize == 块字节数` 才算有头，否则整块都是数据 ✓
+         ⇒ 判据：`8 + n × unitsize == 块字节数` 才算有头，否则整块都是数据 ✓（两种写法都认 ✓）
     """
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
