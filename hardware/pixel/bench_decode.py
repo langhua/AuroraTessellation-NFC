@@ -286,13 +286,21 @@ def load_sr_edges(path: str, channel: int = 0):
     |---|---|
     | `version` | 文本 `2` |
     | `metadata` | INI：`samplerate`、`total probes`、`capturefile=logic-1` |
-    | `logic-1-1` | 分块：**8 字节小端样点数** ＋ `样点数 × unitsize` 字节载荷 |
+    | `logic-1-1` … `logic-1-N` | **分块**（每块 ≤ 4 MiB）：**8 字节小端样点数** ＋ `样点数 × unitsize` 字节载荷 |
 
     ★ 载荷口径（别搞错 ✗）：**每个样点占 `unitsize` 字节**（`unitsize = ceil(通道数/8)`），
       该字节的 bit0 是这一组里最小的那个通道 ⇒ 8 通道时 1 样点 = 1 字节，1 通道时也是 1 字节
       （**不是**"1 字节装 8 个样点" ✗ —— 那样会差 8 倍）。
     ⇒ 24 MS/s × 2.08 s × 8ch 的抓包 ~50 MB ✓（导 CSV 要 ~900 MB ✗，PulseView 会卡死 ✗）
     PulseView 里 `File → Save As` 一步就有，不用碰"导出"对话框 ✓
+
+    ★★ 两个坑（2026-12-08 实测踩到 ✗）：
+      ① **必须把所有分块按序号拼起来** ✗ 不能只读最大那块 —— 50 M 样点 = 12 块，
+         只读一块就只剩 0.17 s，读数会莫名其妙地少 ✗；
+      ② **分块头不一定有那 8 字节** ⚠ —— PulseView 0.6.0 存出来的 `logic-1-*`
+         是**纯样点、没有长度前缀**（整块就是 `n × unitsize` 字节）⇒ 把前 8 个样点当成长度，
+         会得到 0xFEFE… = 1.8e19 ⇒ `OverflowError: Python int too large to convert to C ssize_t` ✗。
+         ⇒ 判据：`8 + n × unitsize == 块字节数` 才算有头，否则整块都是数据 ✓
     """
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
@@ -320,10 +328,10 @@ def load_sr_edges(path: str, channel: int = 0):
         if channel >= nprobes:
             raise SystemExit("这个抓包只有 %d 个通道，没有 D%d" % (nprobes, channel))
 
-        cand = [n for n in names if n.startswith(base)]
+        cand = [n for n in names if re.fullmatch(re.escape(base) + r"-\d+", n)]
         if not cand:
             raise SystemExit("找不到数据条目（capturefile=%s）" % base)
-        fname = max(cand, key=lambda n: z.getinfo(n).file_size)
+        chunks = sorted(cand, key=lambda n: int(n.rsplit("-", 1)[1]))
 
         unitsize = max(1, (nprobes + 7) // 8)
         byte_of_ch = channel // 8
@@ -333,26 +341,21 @@ def load_sr_edges(path: str, channel: int = 0):
         edges: list[tuple[float, int]] = []
         prev = None
         idx = 0                     # 全局样点下标
-        with z.open(fname) as fh:
-            while True:
-                head = fh.read(8)
-                if len(head) < 8:
-                    break
-                n = int.from_bytes(head, "little")
-                if n == 0:
-                    continue
-                block = fh.read(n * unitsize)
-                if not block:
-                    break
-                n = len(block) // unitsize
-                if n == 0:
-                    continue
-                # 只取我们这个通道所在的那一字节，再翻成 0/1（都是 C 速度 ✓）
-                mapped = block[byte_of_ch::unitsize][:n].translate(tab)
-                used = _edges_from_mapped(mapped, idx, dt, prev, edges)
-                if used:
-                    prev = mapped[used - 1]
-                idx += used
+        for name in chunks:
+            raw = z.read(name)
+            data = raw
+            if len(raw) >= 8:       # 有的存法带 8 字节长度前缀，有的不带 ⇒ 用字节数对账 ✓
+                n0 = int.from_bytes(raw[:8], "little")
+                if n0 and n0 * unitsize + 8 == len(raw):
+                    data = raw[8:8 + n0 * unitsize]
+            if not data:
+                continue
+            # 只取我们这个通道所在的那一字节，再翻成 0/1（都是 C 速度 ✓）
+            mapped = data[byte_of_ch::unitsize].translate(tab)
+            used = _edges_from_mapped(mapped, idx, dt, prev, edges)
+            if used:
+                prev = mapped[used - 1]
+            idx += used
 
     return edges, rate
 

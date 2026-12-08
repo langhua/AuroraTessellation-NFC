@@ -29,8 +29,15 @@ void rc_release(void)
 static uint16_t adc_once(void)
 {
     ADC1_CTLR2 |= ADC_CTLR2_SWSTART;
-    /* ★ 等 EOC 也**带上限**（≈30 ms），不允许死等 */
-    for (uint32_t t = 0; t < 200000u; t++) {
+    /* ★★ 2026-12-08 修 ✗：等 `EOC` 的窗口从 **200000 圈**缩到 **800 圈**（≈0.2 ms），
+     *   并且**超时就直接读 `RDATAR`** ✓ —— 转换本身只要 `(241 + 12.5) / 12 MHz ≈ 21 µs` ✓，
+     *   等 0.2 ms 已有 10 倍余量，读到的一定是这次的结果 ✓。
+     *   ✗ 原来 200000 圈 ≈ 50 ms，而 `EOC` 在这块板子上**一直没看见置位** ⇒ 每次采样白烧 50 ms
+     *     × 16 次过采样 = **0.8 s/次** ⇒ `stream` 固件实测 **2.08 s 只发出 1 帧** ✗
+     *     （`_work/la/capture.sr`，见 `data-acquisition.md` §10.20）。
+     *   ★ 教训同 §「死等外设状态位」：**超时要短到"最坏情况也能接受"，而且超时后要有能用的退路** ✓。
+     */
+    for (uint32_t t = 0; t < 800u; t++) {
         if (ADC1_STATR & ADC_STATR_EOC) {
             break;
         }
@@ -67,12 +74,14 @@ void rc_init(void)
     ADC1_CTLR2 |= ADC_CTLR2_ADON;
     delay_ms(1);
 
-    /* 上电校准（照 EVT：先 RSTCAL 等清零，再 CAL 等清零）—— ★ 两个等待都**带上限** */
+    /* 上电校准（照 EVT：先 RSTCAL 等清零，再 CAL 等清零）—— ★ 两个等待都**带上限**
+     * ★★ 2026-12-08：上限从 200000 圈（≈50 ms 各一次）缩到 **20000 圈 ≈ 5 ms** ——
+     *    校准只要几十~几百个 ADC 周期（<0.1 ms）⇒ 5 ms 已是 50 倍余量 ✓，开机不再白等 0.1 s ✓ */
     ADC1_CTLR2 |= ADC_CTLR2_RSTCAL;
-    for (uint32_t t = 0; t < 200000u && (ADC1_CTLR2 & ADC_CTLR2_RSTCAL); t++) {
+    for (uint32_t t = 0; t < 20000u && (ADC1_CTLR2 & ADC_CTLR2_RSTCAL); t++) {
     }
     ADC1_CTLR2 |= ADC_CTLR2_CAL;
-    for (uint32_t t = 0; t < 200000u && (ADC1_CTLR2 & ADC_CTLR2_CAL); t++) {
+    for (uint32_t t = 0; t < 20000u && (ADC1_CTLR2 & ADC_CTLR2_CAL); t++) {
     }
 
     (void)adc_once();  /* 使能后的第一次转换丢掉 */

@@ -232,17 +232,23 @@ WS2812 的移位寄存器只有 24 位 ⇒ **连送多帧、最后锁存，灯�
 
 ⇒ 逻辑分析仪就是一台**带时间戳的 12-bit 数据记录仪**（≈154 Hz，不占额外引脚 ✓）。
 
+> ★★ 2026-12-08 实测**打脸** ✗：第一次真抓包（`_work/la/capture.sr`，2.083 s）里只有 **1 对帧** ⇒
+> 实际速率 **0.93 Hz**，不是 154 Hz。根因是 `adc_once()` 等 `EOC` 给了 **200000 圈**上限而 `EOC` 从不置位
+> （≈67 ms × 16 次 ≈ **1.07 s/次采样**）⇒ 已改成 **800 圈（≈0.27 ms）＋ 超时照读 `RDATAR`** ✓。
+> 修好后的判据：**帧间隔 ≈6.4 ms ⇒ `EOC` 是好的；≈10.4 ms ⇒ `EOC` 一直不置位（但能干活）** ✓。
+> 详情见 [`data-acquisition.md`](../../data-acquisition.md) §10.20。
+
 ### 怎么解 ✓
 
-1. 逻辑分析仪：**CH0 = `PC6`**、GND、阈值 2.5 V、采样 **8–12 MS/s**、抓 **1–2 s**；
-   （24 MS/s × 2 s = 48 M 采样，很多 24 MHz 8ch 棒的缓冲装不下 ✗；8 MS/s 对 WS2812 的
-   0.375/0.75 µs 仍有 3/6 个样点，够解码 ✓）
-2. 解码器选 **WS2812**（PulseView 的 `ws2812` 是**按 24 位输出**的 ✓）；导出 CSV；
+1. 逻辑分析仪：**CH0 = `PC6`**（图上 `pin20B`）、GND、**24 MHz**（fx2lafw 上限，位宽余量最大 ✓）、
+   **50 M samples = 2.08 s**（≈320 个读数 ✓；抓不动就 20 M）；
+2. **`File → Save As` ⇒ `.sr`** ✓（✗ 别"导出 CSV"，~900 MB 会卡死 ✗）；
 3. ```bat
-   py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.csv
-   py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.csv --out decoded.csv
+   py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.sr
+   py -3.13 -X utf8 hardware\pixel\bench_decode.py capture.sr --out decoded.csv
    ```
-   （解码器把 G/R 报反时加 `--swap-rg`）
+   （解码器直接把 WS2812 的**高电平宽度**判成 0/1：阈值 0.6 µs，`'0'`=0.375 / `'1'`=0.75 ✓；
+   还吃"原始电平 CSV"和"解码后的 RGB 帧 CSV"，加 `--raw` / `--swap-rg` 对应）
 
 ### ⚠ 万用表/示波器与 `raw` 的口径（★ 这次新出现，必须知道 ✓）
 
@@ -294,7 +300,7 @@ make clean
 | 文件 | 用途 |
 |---|---|
 | `min-bringup.hex` | **WCH-LinkUtility 直接烧这个** ✓ |
-| `min-bringup-stream.hex` | ★ 逻辑分析仪数据流（≈154 Hz 的 12-bit 码）—— 台架 Phase D 用 ✓ |
+| `min-bringup-stream.hex` | ★ 逻辑分析仪数据流（`R=0x5A` 标记 ＋ 暗蓝帧，**修好后 ≈96–155 Hz**）—— 台架 Phase D 用 ✓ |
 | `min-bringup-probe4.hex` | `PD5` 放电脚探针（`build.bat probes` 才编）—— 表笔搭 `PD6`，看 0 V ↔ 漂着的电平交替 ✓ |
 | `min-bringup.bin` / `.elf` / `.map` | 备份 / 看符号 |
 
