@@ -93,6 +93,11 @@ uint16_t rc_read12(void)
     delay_ms(2);            /* 把 C1 放净 ✓（PD5 开漏拉低，百 µs 就够，给 2 ms 保险 ✓）*/
     rc_release();           /* 高阻 ⇒ 节点经 R1 向 BR+ 充电 ✓ */
     delay_ms(3);            /* 3τ（τ = R1·C1 = 1 ms）✓ */
+    return rc_adc12();
+}
+
+uint16_t rc_adc12(void)
+{
     return adc_sample12();
 }
 

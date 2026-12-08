@@ -457,6 +457,25 @@ def decode(frames, swap_rg: bool):
     return samples, unknown
 
 
+def print_marks(frames):
+    """逐帧打印标记 ＋ 相邻间隔（`stream` 的相位标记 B1/B2/B3 ⇒ 一次采样拆成四段 ✓）
+
+    标记：`B1` = 周期起点、`B2` = 放完电、`B3` = 充完电、`5A` = ADC 之后（带数据）、`00` = 暗蓝显示帧。
+    期望间隔（设计值）：`B1→B2` 2 ms、`B2→B3` 3 ms、`B3→5A` 0.4 ms、`5A→B1` 1 ms ⇒ 合计 6.4 ms。
+    """
+    names = {0xB1: "B1 周期起点", 0xB2: "B2 放完电", 0xB3: "B3 充完电",
+             0x5A: "5A ADC(数据)", 0x00: "00 显示帧"}
+    print("　　#     t/s        R   标记            Δ前帧/ms  CODE")
+    prev = None
+    for i, (t, r, g, b) in enumerate(frames):
+        dt = "" if prev is None else "%9.3f" % ((t - prev) * 1e3)
+        code = "%4d" % ((g << 4) | (b >> 4)) if r == 0x5A else ""
+        print("%5d  %9.6f  %02X  %-14s %s  %s"
+              % (i, t, r, names.get(r, "?"), dt, code))
+        prev = t
+    print()
+
+
 def pct(vals, p):
     if not vals:
         return float("nan")
@@ -553,6 +572,8 @@ def main(argv=None):
                     help="原始解码的位阈值（µs），默认 0.6")
     ap.add_argument("--channel", type=int, default=0,
                     help=".sr 里用第几个通道（0 = D0，默认）")
+    ap.add_argument("--marks", action="store_true",
+                    help="打印每一帧的标记与相邻帧间隔（诊断 `stream` 的相位标记 B1/B2/B3 ✓）")
     args = ap.parse_args(argv)
 
     kind = "raw" if args.raw else _sniff_kind(args.src)
@@ -583,6 +604,8 @@ def main(argv=None):
         frames = load_frames(args.src)
 
     samples, unknown = decode(frames, args.swap_rg)
+    if args.marks:
+        print_marks(frames)
     if unknown:
         print(f"WARN: 有 {unknown} 个 0xA6/0x5A 找不到配对帧（可能有丢帧）", file=sys.stderr)
     if not samples:

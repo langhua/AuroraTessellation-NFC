@@ -26,6 +26,10 @@ void rc_release(void);
 /* 一次「放电 → 释放 → 等 3τ → 16 次过采样」；返回 12-bit（0…4092） */
 uint16_t rc_read12(void);
 
+/* ★ 2026-12-08：把「16 次过采样」单独暴露出来 —— 台架诊断版 `stream` 要**分段打时间戳**，
+ *   才能看出一次采样到底慢在「放电等待 / 充电等待 / ADC」哪一段 ✓（`rc_read12()` 内部就是这个顺序）*/
+uint16_t rc_adc12(void);
+
 /* 12-bit 码值 → mV（Vref = VDD = 5.00 V） */
 uint32_t rc_code_to_mv(uint16_t code);
 
