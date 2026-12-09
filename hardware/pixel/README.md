@@ -8572,6 +8572,12 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py pixel-flash-
 线的起点挪到**同一条 `bus6F-J` 的空孔 `pin6G`** ⇒ `pin6F` 只剩线圈的腿 ✓、线也变成沿 `G` 行**水平**走 ✓
 （电气不变：还是 `COIL_A`）。细节见 [`data-acquisition.md`](data-acquisition.md) §10.19。
 
+★★ **2026-12-09 起台架图里线圈已经不在第 6 列了** ✓：`C4`（254 pF 板）与线圈板**本体重叠** ✗
+⇒ 线圈**左移 4 列**到 `col2`（`pin2F`/`pin2E`），`C4` 落到 `col8/col11` 的下排 ✓ ——
+那两根挂圈的导线也跟着换列：`Wire90015711` → `pin2G`、`Wire90015714` → `pin2B`（并改成 3 段折线，
+从 `row A` 下面那条空带绕过 `C4` ✓）。详见 [`data-acquisition.md`](data-acquisition.md) §10.25 /
+[`bench-instruments.md`](bench-instruments.md) §B5。**下面 §「清理」与判据那几行是 v95 那一版的历史记录 ✓，别再拿它当现状** ✗。
+
 ### 清理（2026-11-06 ✓）
 
 手改版里 `L1` 的 `schematicView` 还留着 **v94 的两条旧插接 `pin1E` / `pin8E`**（面包板上也各有一条反向记录），

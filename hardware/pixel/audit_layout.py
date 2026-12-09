@@ -189,6 +189,13 @@ def check(path):
         for hid, _mi in lk.holes:
             ends.setdefault(hid, []).append("线:%s" % "+".join(lk.wids))
 
+    # ★★ 2026-12-09 修 ✗（用户"`C4` 和 `L1` 位置有重叠，没有检查出来吗？"顺出来的）：
+    #   `BC.hole_xy(hid)` **缺省 `off=(0,0)`** ✓ —— 那是"板子落在基准位"的假设 ✗，
+    #   而这张图的板子在 `(4.3516, 18)` ⇒ 孔位整体偏 **(+9, +18) 单位** ✗
+    #   ⇒ ②/④ 一直是拿**偏了 3.2/5.1 mm 的尺子**在量（假阳性 + 假阴性都有 ✗）。
+    #   ★ 别的工具（`bb_precheck` ②、`render_bb`、`bb_route4`）早就传 `off` ✓，只有这里漏了 ✗。
+    boff = BC.board_off(path)
+
     # ① 一个孔最多一个导线端点 ✓ / 端点不许落在插了脚的孔上 ✗
     v1 = []
     for hid, who in sorted(ends.items()):
@@ -205,7 +212,7 @@ def check(path):
     v2 = []
     segs = [(lk, a, b) for lk in real for a, b in lk.segs]
     for hid, who in sorted(ends.items()):
-        hp = BC.hole_xy(hid)
+        hp = BC.hole_xy(hid, boff)
         if hp is None:
             continue
         mine = {w.split(":", 1)[1] for w in who if w.startswith("线:")}
@@ -236,7 +243,7 @@ def check(path):
     v4 = []
     rects, missed = body_rects(path)
     for hid, who in sorted(ends.items()):
-        hp = BC.hole_xy(hid)
+        hp = BC.hole_xy(hid, boff)
         if hp is None:
             continue
         owners = {w.split(":", 1)[1].split(".")[0] for w in who if w.startswith("脚:")}
