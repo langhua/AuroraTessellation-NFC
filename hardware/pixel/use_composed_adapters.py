@@ -44,11 +44,14 @@ OLD_BAT_MODULE = "SOT23-Adapter-7510"
 
 W_A_MI, W_B_MI = 90018131, 90018132
 L1_MI = 86333565
+COIL0, COIL1 = (63.0, 99.0), (63.0, 126.0)      # `L1.0`（内圈）/ `L1.1`（外圈）✓
 
 CAP_LOC = (22.5, 58.5)                # 与原 `A1` 相同 ✓（换算后两只脚 = (27,99) / (54,99) ✓）
-# ★ 2026-12-09 用户定（A 方案 ✓）：件里 **10 只脚全是真的**（见库仓提交 ✓）
-#   ⇒ 图上要把 10 只脚都登记"插在哪个孔"，否则它们还会是金色 ✗（用户截图指的就是这个）
-WIRED = {"connector4": W_A_MI, "connector5": W_B_MI}     # 只有这两只接了导线 ✓
+# ★ 2026-12-09 用户定（A 方案 ✓）：件里 **10 只脚全是真的** ⇒ 图上要把 10 只脚都登记"插在哪个孔"，
+#   否则它们还会是金色 ✗（用户截图指的就是这个）。
+# ★★ 再纠正 ✗：板上**没有 bus** —— 电容是 `1–10`(160 pF)、`2–9`(47)、`3–8`(47)，
+#   `4/5/6/7` 是**空脚**（原来导线接的正是 `connector4`/`connector5` = 脚 `5`/`6` ✗ 得挪 ✓）。
+WIRED = {"connector2": W_A_MI, "connector7": W_B_MI}     # 脚 `3`（左）/ 脚 `8`（右）✓ 都真接在电容上
 BOARD_MI = 5785                                          # 面包板的 modelIndex
 ROW_Y = {27: "Z", 36: "Y", 63: "J", 72: "I", 81: "H", 90: "G", 99: "F",
          126: "E", 135: "D", 144: "C", 153: "B", 162: "A"}
@@ -101,7 +104,7 @@ def main(argv):
         raise SystemExit("合成件锚点数不对（%d ≠ 10）✗" % len(anc))
     ax, ay = CAP_LOC
     hole = {k: (ax + v[0], ay + v[1]) for k, v in anc.items()}
-    for cid, want in (("connector4", (27.0, 99.0)), ("connector5", (54.0, 99.0))):
+    for cid, want in (("connector2", (27.0, 81.0)), ("connector7", (54.0, 81.0))):
         got = hole[cid]
         if abs(got[0] - want[0]) > 0.01 or abs(got[1] - want[1]) > 0.01:
             raise SystemExit("%s 落在 (%.2f, %.2f)，导线端点在 %s ✗（板几何变了？）"
@@ -148,6 +151,26 @@ def main(argv):
     j = text.rindex("</instances>")
     text = text[:j] + cap + text[j:]
 
+    # ★ 两根导线要**挪起点 ＋ 改"接在 C4 哪只脚"** ✓（原来接脚 `5`/`6`，现在是空脚 ✗）：
+    #   `Wire90018131`：`C4.3`(27,81) → `L1.0`(63,99)；`Wire90018132`：`C4.8`(54,81) → `L1.1`(63,126) ✓
+    for mi, cid, start, end in ((W_A_MI, "connector2", hole["connector2"], COIL0),
+                                (W_B_MI, "connector7", hole["connector7"], COIL1)):
+        blk = [m.group(0) for m in re.finditer(r"[ \t]*<instance\b.*?</instance>", text, re.S)
+               if ("<title>Wire%d</title>" % mi) in m.group(0)]
+        if len(blk) != 1:
+            raise SystemExit("找不到唯一的 `Wire%d` 实例 ✗" % mi)
+        newgeo = ('<geometry z="3.6" x="%s" y="%s" x1="0" y1="0" x2="%s" y2="%s" '
+                  'wireFlags="64"/>'
+                  % (num(start[0]), num(start[1]),
+                     num(end[0] - start[0]), num(end[1] - start[1])))
+        nb = re.sub(r'<geometry z="[^"]*" x="[^"]*" y="[^"]*" x1="0" y1="0" '
+                    r'x2="[^"]*" y2="[^"]*" wireFlags="64"/>', newgeo, blk[0], count=1)
+        nb = re.sub(r'<connect connectorId="connector\d+" modelIndex="%d" layer="breadboard" ?/>'
+                    % CAP_MI,
+                    '<connect connectorId="%s" modelIndex="%d" layer="breadboard"/>'
+                    % (cid, CAP_MI), nb, count=1)
+        text = text.replace(blk[0], nb, 1)
+
     # ③ 两根导线"接到谁"的 connector 号**不用改** ✓ —— 裸转接板 `A1` 当时也是 `connector4`/`connector5`
     #    （= 丝印 `5`/`6`），与合成件的编号一致 ✓（换件后脚位、编号都没动 ✓）
 
@@ -172,10 +195,10 @@ def main(argv):
             zo.writestr(zi, data)
 
     print("%s = %s（%s）loc=(%s, %s)｜10 只脚 = (27…54, 63…99) 那两列 5 个孔 ✓"
-          "（接线的 `connector4`=(%.1f, %.1f)、`connector5`=(%.1f, %.1f) ✓）"
+          "（接线的 `connector2`=(%.1f, %.1f)、`connector7`=(%.1f, %.1f) ✓）"
           % (CAP_TITLE, CAP_MODULE, CAP_VALUE, num(ax), num(ay),
-             hole["connector4"][0], hole["connector4"][1],
-             hole["connector5"][0], hole["connector5"][1]))
+             hole["connector2"][0], hole["connector2"][1],
+             hole["connector7"][0], hole["connector7"][1]))
     print("D4 = %s（原来 %s）—— 3 只脚编号不变 ✓" % (BAT_MODULE, OLD_BAT_MODULE))
     print("⇒ 写出 %s" % out)
     return 0

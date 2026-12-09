@@ -47,8 +47,8 @@ L1_MI = 86333565
 CAP_LOC = (22.5, 58.5)                # 板子左上角（sketch 单位）—— 落在线圈板上 ✓
 #   ★ 取 (22.5, 58.5) ⇒ 两列过孔落在 `col2` / `col5` 的 `pin?J`…`pin?F` 上 ✓
 #     件里 **10 只脚全是真的**（2026-12-09 用户定 ✓）⇒ **10 只都要登记插在哪个孔** ✓，
-#     其中接线的是最下一排那两只：`connector4`（丝印 `5`，`pin2F`）/ `connector5`（丝印 `6`，`pin5F`）✓
-WIRED = {"connector4": W_A_MI, "connector5": W_B_MI}
+#     其中接线的是**真接了电容**的两只：`connector2`（丝印 `3`，`pin2H`）/ `connector7`（丝印 `8`，`pin5H`）✓
+WIRED = {"connector2": W_A_MI, "connector7": W_B_MI}   # 脚 3(左) / 脚 8(右) ✓ 都真接了电容
 BOARD_MI = 5785
 ROW_Y = {27: "Z", 36: "Y", 63: "J", 72: "I", 81: "H", 90: "G", 99: "F",
          126: "E", 135: "D", 144: "C", 153: "B", 162: "A"}
@@ -151,7 +151,7 @@ def main(argv):
             '            </views>\n'
             '        </instance>\n'
             % (mi, mi, num(a[0]), num(a[1]), num(b[0] - a[0]), num(b[1] - a[1]), color,
-               {W_A_MI: 0, W_B_MI: 1}[mi], CAP_MI, {W_A_MI: 0, W_B_MI: 1}[mi], L1_MI))
+               {W_A_MI: 2, W_B_MI: 7}[mi], CAP_MI, {W_A_MI: 2, W_B_MI: 7}[mi], L1_MI))
 
     # ③ `L1` 反向登记这两根线（`connectorId` 写**导线那一端** = connector1 ✓）
     l1 = [m.group(0) for m in re.finditer(r"[ \t]*<instance\b.*?</instance>", text, re.S)
@@ -168,8 +168,8 @@ def main(argv):
 
     j = text.rindex("</instances>")
     text = (text[:j] + cap
-            + wire(W_A_MI, hole["connector4"], COIL0, C_A)
-            + wire(W_B_MI, hole["connector5"], COIL1, C_B)
+            + wire(W_A_MI, hole["connector2"], COIL0, C_A)
+            + wire(W_B_MI, hole["connector7"], COIL1, C_B)
             + text[j:])
 
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
@@ -182,13 +182,13 @@ def main(argv):
             zo.writestr(zi, data)
 
     print("%s = %s（%s）loc=(%s, %s)｜10 只脚插在 col2/col5 的 5 个孔里 ✓"
-          "（接线：`connector4`=(%.1f, %.1f)、`connector5`=(%.1f, %.1f)）"
+          "（接线：`connector2`=(%.1f, %.1f)、`connector7`=(%.1f, %.1f)）"
           % (CAP_TITLE, CAP_MODULE, CAP_VALUE, num(ax), num(ay),
-             hole["connector4"][0], hole["connector4"][1],
-             hole["connector5"][0], hole["connector5"][1]))
+             hole["connector2"][0], hole["connector2"][1],
+             hole["connector7"][0], hole["connector7"][1]))
     print("Wire%d：(%.0f, %.0f) → L1.0 (%.0f, %.0f)｜Wire%d：(%.0f, %.0f) → L1.1 (%.0f, %.0f)"
-          % (W_A_MI, hole["connector4"][0], hole["connector4"][1], COIL0[0], COIL0[1],
-             W_B_MI, hole["connector5"][0], hole["connector5"][1], COIL1[0], COIL1[1]))
+          % (W_A_MI, hole["connector2"][0], hole["connector2"][1], COIL0[0], COIL0[1],
+             W_B_MI, hole["connector7"][0], hole["connector7"][1], COIL1[0], COIL1[1]))
     print("⇒ 写出 %s" % out)
     return 0
 
