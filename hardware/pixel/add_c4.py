@@ -1,33 +1,32 @@
 # -*- coding: utf-8 -*-
-r"""把 **`C4`（并联谐振电容，Phase B）**画进台架图 —— 焊在**线圈板自己的两个焊盘**之间
+r"""把 **`C4`（并联谐振电容 250 pF）画在 `SOT23-10` 转接板上**，再由两根短线接到线圈焊盘
 
-用法: py -3.13 -u add_c4.py <in.fzz> <out.fzz>
+用法: py -3.13 -u add_c4.py <in.fzz> <out.fzz>     （`in.fzz` = **还没加 C4** 的台架图 ✓）
 
-**为什么这样画** ✓（2026-12-09 ✓）：`C4` 实物是**直接焊在 `L1` 的两个通孔焊盘上**（引线最短 ✓），
-不是插面包板 ✗ —— 因为 `COIL_A` 那条 `bus6F-J`（`pin6F`…`pin6J`）**整条都在线圈板底下**，
-板外没有空孔可插 ✓（`COIL_B` 的 `bus6A-E` 倒是有空孔，但两端总得有一端在板下 ⇒ 不如直接焊 ✓）。
-
-⇒ 图上就按"焊上去"画：
+**为什么改成这样** ✓（2026-12-09 用户定 ✓）：`0603` 直接悬在两根线上太脆 ✗ —— 改用转接板当**载体**：
+`0603` 焊在板上 `1` / `10` 两个 SMD 焊盘之间（同一排、隔着芯片本体，中心距 ≈1.9 mm ✓），
+再从 `1` / `10` 两个过孔各引一根短线焊到线圈的两个焊盘 ✓（板子用双面胶粘在线圈板上 ✓）。
 
 ```
-                     ┌─ 线圈板（绿色 PCB）──────────┐
-   (63, 99)  ●───────┤  pin6F = COIL_A（内圈焊盘） │
-              ╎      │                              │
-   (63,108)  ●      │   ┌── C4 ──┐   ← 0603 本体   │
-              ╎      │   └────────┘      ＋两根短线 │
-   (63,117)  ●      │                              │
-              ╎      │                              │
-   (63,126)  ●───────┤  pin6E = COIL_B（外圈焊盘） │
-                     └──────────────────────────────┘
+        线圈板（绿色 PCB）
+   (63, 99) ●──── L1.0 = pin6F = COIL_A（内圈焊盘）
+              ╎  ← Wire90018131（棕 #8c3b00）
+     ┌────────● pin1                 ┐
+     │  ▮▮  ▮ C4 ▮  ▮▮     ● pin10   │  ← SOT23-10 转接板（9.5×12.7 mm）
+     │  1 2 3 4 5        10 9 8 7 6  │     脚序照实物丝印 ✓
+     └────────● pin5                 ┘
+              ╎  ← Wire90018132（品红 #fa50e6）
+   (63,126) ●──── L1.1 = pin6E = COIL_B（外圈焊盘）
 ```
 
-- 两根线：`C4.0 → L1.0`（`COIL_A`，棕 `#8c3b00`）、`C4.1 → L1.1`（`COIL_B`，品红 `#fa50e6`）✓
-- `C4` 本体放在**线圈板右半边**（旋转 90°，两只脚朝左、朝下），引线朝左伸到 `(63,108)`/`(63,117)`
-  —— 那两个点在**中缝里**（`y = 108…117` 没有孔 ✓），所以不会假装占了孔 ✓
+电气链 ✓：`C4.0 — 转接板 pin1 — Wire90018131 — L1.0`（`COIL_A`）
+            `C4.1 — 转接板 pin10 — Wire90018132 — L1.1`（`COIL_B`）
+⇒ `bb_probe` 的 `COIL_A` / `COIL_B` 各 **3 只**（`L1` + `D3` + `C4`）✓
 
-★ 落点用**闸门自己的实现**算（`bb_precheck.leg_tips` ＋ `part_box.apply`，与 `bb_precheck` ⑦ 同口径 ✓）
-  —— ✗ 别手算 svg 偏移 ✗。`⑦` 判的是"导线端点 vs 该脚的**接触点**"，而 `C0603` 的接触点是
-  `fzp` 里的**引线末端**（`leg_tips`），不是盘心 ⇒ 位置必须按 `leg_tips` 反解，否则差 7.5 mm ✗。
+★ 落点全部用**闸门自己的实现**算（`bb_precheck.anchors`，= Fritzing `calcTerminalPoint` 口径 ✓）
+  —— ✗ 别手算 svg 偏移 ✗（svg 单位 0.001 in 与 sketch 单位 1/90 in 差 0.09 倍，手算必错 ✗）。
+★ 转接板只是**载体**：另外 8 只脚**悬空是设计如此** ✓（`bb_precheck` 会列在
+  "悬空 N 只（网表里没有它 ⇒ 设计如此 ✓ 不算错）"里 ✓）。
 """
 import re
 import sys
@@ -37,30 +36,30 @@ sys.path.insert(0, r"F:\git\fritzing-parts-langhua\tools")
 import bb_precheck as BPC                                          # noqa: E402
 import part_box as pbox                                            # noqa: E402
 
-C4_MI = 90018130
+ADAPTER_MODULE = "SOT23-10-Adapter"
+ADAPTER_FZP = "C:/Users/huaru/Documents/Fritzing/parts/user/SOT23-10-Adapter.fzp"
+ADAPTER_MI, ADAPTER_TITLE = 90018140, "A1"
+
+C4_MODULE = "C0603_9f24e6d13a8b57c0e92d4f6a1b3c8e70_1-CapacitorModuleID"
+C4_FZP = ("C:/Users/huaru/Documents/Fritzing/parts/user/"
+          "C0603_9f24e6d13a8b57c0e92d4f6a1b3c8e70_1-CapacitorModuleID.fzp")
+C4_MI, C4_TITLE, C4_VALUE = 90018130, "C4", "250 pF"
+
 W_A_MI, W_B_MI = 90018131, 90018132
-TITLE = "C4"
-VALUE = "250 pF"                     # Phase B 目标值（`L ≈ 0.53 µH`，见 `bench-instruments.md` §B2b）
+L1_MI = 86333565
 
-MODULE = "C0603_9f24e6d13a8b57c0e92d4f6a1b3c8e70_1-CapacitorModuleID"
-FZP = ("C:/Users/huaru/Documents/Fritzing/parts/user/"
-       "C0603_9f24e6d13a8b57c0e92d4f6a1b3c8e70_1-CapacitorModuleID.fzp")
-
-L1_MI = 86333565                      # `L1`（线圈）
-PAD0 = (63.0, 108.0)                  # `C4.connector0` 的引线末端落在哪（中缝里，无孔 ✓）
-PAD1 = (63.0, 117.0)                  # `C4.connector1`
-COIL0 = (63.0, 99.0)                  # `L1.connector0` = `pin6F` = COIL_A
-COIL1 = (63.0, 126.0)                 # `L1.connector1` = `pin6E` = COIL_B
+ADAPTER_LOC = (24.0, 74.0)            # 转接板左上角（sketch 单位）—— 落在线圈板上 ✓
+ADAPTER_K = 0.09                      # svg 单位(0.001 in) → sketch 单位(1/90 in) ✓
+# `gen_part.py` 里的 SMD 焊盘坐标（svg 单位）—— 用来算 `C4` 该落在哪 ✓
+PAD_X = {"L": 129.0, "R": 245.0}
+PAD_Y = [185.2, 222.6, 260.0, 297.4, 334.8]
+USE = {"pin2": ("connector1", "L", 1), "pin9": ("connector8", "R", 1)}   # 用第 2 排那对 ✓
+COIL0, COIL1 = (63.0, 99.0), (63.0, 126.0)
 C_A, C_B = "#8c3b00", "#fa50e6"       # 官方配色：COIL_A 棕、COIL_B 品红 ✓
-M = (0.0, 1.0, -1.0, 0.0)             # 90° 旋转：(x, y) → (−y, x) ⇒ 两只脚竖排 ✓
 
 
 def num(v):
     return ("%.6f" % v).rstrip("0").rstrip(".")
-
-
-def rot(p):
-    return (M[0] * p[0] + M[2] * p[1], M[1] * p[0] + M[3] * p[1])
 
 
 def main(argv):
@@ -70,40 +69,78 @@ def main(argv):
     name = [n for n in z.namelist() if n.endswith(".fz")][0]
     text = z.read(name).decode("utf-8")
 
-    if "<title>%s</title>" % TITLE in text:
-        raise SystemExit("图里已经有 %s 了（改过了？）" % TITLE)
+    for t in (C4_TITLE, ADAPTER_TITLE):
+        if "<title>%s</title>" % t in text:
+            raise SystemExit("图里已经有 %s 了（输入应该是**还没加 C4** 的图 ✓）" % t)
 
-    tips = BPC.leg_tips(pbox.localize_fzp(FZP))
-    anch = BPC.anchors(pbox.localize_fzp(FZP))
-    if not tips or not anch:
-        raise SystemExit("拿不到 C0603 的引线末端/盘心 ✗")
-    # 用 connector0 的引线末端反解 loc ⇒ 再算出 connector1 实际落在哪 ✓
-    loc = (PAD0[0] - rot(tips["connector0"])[0], PAD0[1] - rot(tips["connector0"])[1])
-    p0 = (loc[0] + rot(tips["connector0"])[0], loc[1] + rot(tips["connector0"])[1])
-    p1 = (loc[0] + rot(tips["connector1"])[0], loc[1] + rot(tips["connector1"])[1])
+    a_anc = BPC.anchors(pbox.localize_fzp(ADAPTER_FZP))
+    c_anc = BPC.anchors(pbox.localize_fzp(C4_FZP))
+    if len(a_anc) != 10 or len(c_anc) != 2:
+        raise SystemExit("锚点数不对（转接板=%d、C4=%d）✗" % (len(a_anc), len(c_anc)))
 
-    # ① C4 本体（旋转 90°；引线 = `leg_tips − 盘心`，图上就看得出"从本体伸到接线点"）
+    ax, ay = ADAPTER_LOC
+    hole = {k: (ax + v[0], ay + v[1]) for k, v in a_anc.items()}
+    used = [(USE["pin2"], W_A_MI), (USE["pin9"], W_B_MI)]
+    h1, h10 = hole[used[0][0][0]], hole[used[1][0][0]]
+
+    # C4 落在 pin2/pin9 的两个 SMD 焊盘之间（自身脚距 8.1 单位 ⇒ 居中放 ✓）
+    def pad_world(side, idx):
+        return (ax + PAD_X[side] * ADAPTER_K, ay + PAD_Y[idx] * ADAPTER_K)
+
+    p_left, p_right = pad_world(USE["pin2"][1], USE["pin2"][2]), pad_world(USE["pin9"][1], USE["pin9"][2])
+    mid_x = (p_left[0] + p_right[0]) / 2.0
+    pad_y = p_left[1]
+    half = (c_anc["connector1"][0] - c_anc["connector0"][0]) / 2.0
+    c_loc = (mid_x - half - c_anc["connector0"][0], pad_y - c_anc["connector0"][1])
+
+    # ① 转接板：10 只脚 = 10 个过孔；只有 `pin2` / `pin9` 有连接 ✓
     cons = []
-    for cid, wire_mi in (("connector0", W_A_MI), ("connector1", W_B_MI)):
-        tip = tips[cid]
-        anc = anch[cid]
-        # ★ 盘心写**真盘心**、引线画到"接线点"（`leg_tips`）⇒ 图上那条腿才连得上导线 ✓
-        #   （⑦ 判的是 `loc + M·leg_tip`，所以引线末端必须正好落在导线起点上 ✓）
+    for i in range(10):
+        cid = "connector%d" % i
+        links = ""
+        if cid == USE["pin2"][0]:
+            links = ('<connect connectorId="connector0" modelIndex="%d" layer="breadboard"/>'
+                     '<connect connectorId="connector0" modelIndex="%d" layer="breadboardWire"/>'
+                     % (C4_MI, W_A_MI))
+        elif cid == USE["pin9"][0]:
+            links = ('<connect connectorId="connector1" modelIndex="%d" layer="breadboard"/>'
+                     '<connect connectorId="connector0" modelIndex="%d" layer="breadboardWire"/>'
+                     % (C4_MI, W_B_MI))
         cons.append(
             '                        <connector connectorId="%s" layer="breadboard">\n'
             '                            <geometry x="%s" y="%s"/>\n'
-            '                            <leg>\n'
-            '                                <point x="0" y="0"/>\n'
-            '                                <bezier/>\n'
-            '                                <point x="%s" y="%s"/>\n'
-            '                                <bezier/>\n'
-            '                            </leg>\n'
+            '                            <connects>%s</connects>\n'
+            '                        </connector>\n'
+            % (cid, num(a_anc[cid][0]), num(a_anc[cid][1]), links))
+    adapter = (
+        '        <instance moduleIdRef="%s" modelIndex="%d" path="%s">\n'
+        '            <property name="family" value="breakout board"/>\n'
+        '            <property name="part number" value="SOT23-10-Adapter"/>\n'
+        '            <title>%s</title>\n'
+        '            <views>\n'
+        '                <breadboardView layer="breadboard">\n'
+        '                    <geometry z="2.54" x="%s" y="%s"/>\n'
+        '                    <connectors>\n'
+        '%s'
+        '                    </connectors>\n'
+        '                </breadboardView>\n'
+        '            </views>\n'
+        '        </instance>\n'
+        % (ADAPTER_MODULE, ADAPTER_MI, ADAPTER_FZP, ADAPTER_TITLE,
+           num(ax), num(ay), "".join(cons)))
+
+    # ② C4：焊在转接板的两个 SMD 焊盘之间 ⇒ 直接 `<connect>`，不画线 ✓
+    c_cons = []
+    for cid, target in (("connector0", USE["pin2"][0]), ("connector1", USE["pin9"][0])):
+        c_cons.append(
+            '                        <connector connectorId="%s" layer="breadboard">\n'
+            '                            <geometry x="%s" y="%s"/>\n'
             '                            <connects>\n'
-            '                                <connect connectorId="connector0" '
-            'modelIndex="%d" layer="breadboardWire"/>\n'
+            '                                <connect connectorId="%s" '
+            'modelIndex="%d" layer="breadboard"/>\n'
             '                            </connects>\n'
             '                        </connector>\n'
-            % (cid, num(anc[0]), num(anc[1]), num(tip[0] - anc[0]), num(tip[1] - anc[1]), wire_mi))
+            % (cid, num(c_anc[cid][0]), num(c_anc[cid][1]), target, ADAPTER_MI))
     c4 = (
         '        <instance moduleIdRef="%s" modelIndex="%d" path="%s">\n'
         '            <property name="family" value="Capacitor"/>\n'
@@ -112,20 +149,18 @@ def main(argv):
         '            <title>%s</title>\n'
         '            <views>\n'
         '                <breadboardView layer="breadboard">\n'
-        '                    <geometry z="2.56" x="%s" y="%s">\n'
-        '                        <transform m11="0" m12="1" m13="0" m21="-1" m22="0" m23="0" '
-        'm31="0" m32="0" m33="1"/>\n'
-        '                    </geometry>\n'
+        '                    <geometry z="2.56" x="%s" y="%s"/>\n'
         '                    <connectors>\n'
         '%s'
         '                    </connectors>\n'
         '                </breadboardView>\n'
         '            </views>\n'
         '        </instance>\n'
-        % (MODULE, C4_MI, FZP, VALUE, TITLE, num(loc[0]), num(loc[1]), "".join(cons)))
+        % (C4_MODULE, C4_MI, C4_FZP, C4_VALUE, C4_TITLE,
+           num(c_loc[0]), num(c_loc[1]), "".join(c_cons)))
 
-    # ② 两根连线（`C4` ↔ `L1` 的焊盘）
-    def wire(mi, c4_cid, l1_cid, a, b, color):
+    # ③ 两根短线：转接板 pin1 / pin10 → 线圈的两个焊盘
+    def wire(mi, adapter_cid, a, b, color):
         return (
             '        <instance moduleIdRef="WireModuleID" modelIndex="%d" '
             'path=":/resources/parts/core/wire.fzp">\n'
@@ -146,7 +181,7 @@ def main(argv):
             '                        <connector connectorId="connector1" layer="breadboardWire">\n'
             '                            <geometry x="0" y="0"/>\n'
             '                            <connects>\n'
-            '                                <connect connectorId="%s" '
+            '                                <connect connectorId="connector%d" '
             'modelIndex="%d" layer="breadboard"/>\n'
             '                            </connects>\n'
             '                        </connector>\n'
@@ -155,10 +190,9 @@ def main(argv):
             '            </views>\n'
             '        </instance>\n'
             % (mi, mi, num(a[0]), num(a[1]), num(b[0] - a[0]), num(b[1] - a[1]), color,
-               c4_cid, C4_MI, l1_cid, L1_MI))
+               adapter_cid, ADAPTER_MI, {W_A_MI: 0, W_B_MI: 1}[mi], L1_MI))
 
-    # ③ `L1` 的两只脚要**反向登记**这两根线（Fritzing 两边都记 ✓）
-    #    这里写的 `connectorId` 是**导线那一端**的 id ⇒ 两根线的 `L1` 侧都是 `connector1` ✓
+    # ④ `L1` 反向登记这两根线（`connectorId` 写**导线那一端** = connector1 ✓）
     l1 = [m.group(0) for m in re.finditer(r"[ \t]*<instance\b.*?</instance>", text, re.S)
           if "<title>L1</title>" in m.group(0)][0]
     nl1 = l1
@@ -171,11 +205,10 @@ def main(argv):
         nl1 = nl1[:j] + add + nl1[j:]
     text = text.replace(l1, nl1, 1)
 
-    # ④ 插到 `</instances>` 前
     j = text.rindex("</instances>")
-    text = (text[:j] + c4
-            + wire(W_A_MI, "connector0", "connector0", p0, COIL0, C_A)
-            + wire(W_B_MI, "connector1", "connector1", p1, COIL1, C_B)
+    text = (text[:j] + adapter + c4
+            + wire(W_A_MI, USE["pin2"][0], h1, COIL0, C_A)
+            + wire(W_B_MI, USE["pin9"][0], h10, COIL1, C_B)
             + text[j:])
 
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
@@ -187,10 +220,12 @@ def main(argv):
             zi.external_attr = info.external_attr
             zo.writestr(zi, data)
 
-    print("%s（%s）：本体 loc = (%s, %s)，旋转 90°" % (TITLE, VALUE, num(loc[0]), num(loc[1])))
-    print("   引线末端 = (%s, %s) / (%s, %s)  ← ⑦ 就在这两点查" % (num(p0[0]), num(p0[1]), num(p1[0]), num(p1[1])))
-    print("   Wire%d：→ L1 焊盘 (%s, %s)（COIL_A）" % (W_A_MI, num(COIL0[0]), num(COIL0[1])))
-    print("   Wire%d：→ L1 焊盘 (%s, %s)（COIL_B）" % (W_B_MI, num(COIL1[0]), num(COIL1[1])))
+    print("%s（%s）loc=(%s, %s)，焊在 pin2/pin9 焊盘之间（y=%.2f）"
+          % (C4_TITLE, C4_VALUE, num(c_loc[0]), num(c_loc[1]), pad_y))
+    print("%s（SOT23-10 转接板）loc=(%s, %s)｜pin2=(%.2f, %.2f)、pin9=(%.2f, %.2f)"
+          % (ADAPTER_TITLE, num(ax), num(ay), h1[0], h1[1], h10[0], h10[1]))
+    print("Wire%d：pin2 → L1.0 (63, 99)｜Wire%d：pin9 → L1.1 (63, 126)"
+          % (W_A_MI, W_B_MI))
     print("⇒ 写出 %s" % out)
     return 0
 
