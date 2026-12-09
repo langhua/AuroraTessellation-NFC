@@ -7051,13 +7051,14 @@
   <rect x="88.3" y="267.0" width="44" height="46" rx="4" fill="#c9c9c9" stroke="#8c8c8c" stroke-width="2"/>
   <rect x="163.0" y="267.0" width="44" height="46" rx="4" fill="#c9c9c9" stroke="#8c8c8c" stroke-width="2"/>
   <rect x="125.6" y="189.0" width="44" height="46" rx="4" fill="#c9c9c9" stroke="#8c8c8c" stroke-width="2"/>
-  <rect x="108" y="228" width="80" height="76" rx="6" fill="#1b1b1b" stroke="#000000" stroke-width="3"/>
-  <line x1="112.0" y1="300.0" x2="104.0" y2="316.0" stroke="#c9c9c9" stroke-width="12" stroke-linecap="round"/>
-  <line x1="148.0" y1="190.0" x2="147.6" y2="206.0" stroke="#c9c9c9" stroke-width="12" stroke-linecap="round"/>
-  <line x1="184.0" y1="300.0" x2="192.0" y2="316.0" stroke="#c9c9c9" stroke-width="12" stroke-linecap="round"/>
-  <circle cx="118" cy="240" r="6" fill="#d8d8d8" stroke="none"/>
-  <text x="148" y="262" font-family="OCRA" font-size="26" fill="#e8e8e8" text-anchor="middle" stroke="none">BAT54S</text>
-  <text x="148" y="292" font-family="OCRA" font-size="22" fill="#9fd0a0" text-anchor="middle" stroke="none">KL4</text>
+  <g transform="translate(5.360,109.700) scale(8.8930)">
+   <rect x="8" y="11.8" width="16" height="7.2" rx="1" ry="1" fill="#303030" stroke="none"/>
+   <circle cx="11.8" cy="17.6" r="0.8" fill="#c0c0c0" stroke="none"/>
+   <text x="16.5" y="17.2" font-family="sans-serif" font-size="4.5" font-weight="bold" fill="#c0c0c0" text-anchor="middle">KL4</text>
+   <rect x="10.6" y="19.0" width="2.4" height="2.4" fill="#8d8c8c"/>
+   <rect x="19.0" y="19.0" width="2.4" height="2.4" fill="#8d8c8c"/>
+   <rect x="14.8" y="9.4" width="2.4" height="2.4" fill="#8d8c8c"/>
+  </g>
   <text x="47.6" y="132" font-family="OCRA" font-size="52" fill="#ffffff" text-anchor="middle" stroke="none">1</text>
   <circle id="connector0pin" connectorname="1" cx="47.6" cy="50.0" r="32.0" fill="#f7bf13" stroke="#b98900" stroke-width="4"/>
   <circle cx="47.6" cy="50.0" r="14.0" fill="#eeeeee" stroke="#b98900" stroke-width="2"/>
