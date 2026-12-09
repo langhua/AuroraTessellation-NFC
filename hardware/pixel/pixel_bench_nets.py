@@ -84,6 +84,16 @@ EXPECT["5V"] = (EXPECT["5V"] - {"D4.connector0"}) | {"D4.connector2"}
 EXPECT["LED_DIN"] = EXPECT["LED_DIN"] | {"LA0.connector0"}
 EXPECT["GND"] = EXPECT["GND"] | {"LA0.connector4"}
 
+# ── ⑥ 并联谐振电容 `C4`（2026-12-09 ✓ Phase B 实测后落地 —— 见 `bench-instruments.md` §B2b/§B3）──
+#   · `connector0` → `COIL_A`（`L1` 内圈焊盘）、`connector1` → `COIL_B`（外圈焊盘）✓
+#   · 值：nanoVNA 实测 `L ≈ 0.53 µH` ⇒ `C4 ≈ 250 pF`（`D3` 接回后含 ~10 pF 结电容）
+#   · 图上画成**焊在线圈板两个焊盘之间**（`add_c4.py`）—— `COIL_A` 的 `bus6F-J` 整条在板底下，
+#     板外没有空孔可插 ✗；`C4` 因此**不占任何孔**，两根短线直接接到 `L1` 的两只脚 ✓
+NETS["COIL_A"].append(("C4", "#1"))
+NETS["COIL_B"].append(("C4", "#2"))
+EXPECT["COIL_A"] = EXPECT["COIL_A"] | {"C4.connector0"}
+EXPECT["COIL_B"] = EXPECT["COIL_B"] | {"C4.connector1"}
+
 # ── 颜色 ✓（只能取官方配色表 ✓，`breadboardView` 那节 ✓；见 `pixel_nets.py` 的说明 ✓）──
 #   ★ `LED_DIN_L` 与 `LED_DIN` **同色** ✓：它们是**同一根信号**、只隔一个串阻 ✓
 #     （AGENTS §11：13 色只能用 11 个 ⇒ 共用要挑语义成对的 ✓；剩下两色是黄/白，
@@ -91,10 +101,9 @@ EXPECT["GND"] = EXPECT["GND"] | {"LA0.connector4"}
 COLOR = dict(_COLOR)
 COLOR["LED_DIN_L"] = COLOR["LED_DIN"]
 
-# ── 台架候选（2026-11-26 ✓，**先量后加** ✗ 现在不要进 `NETS`）────────────────────
+# ── 台架候选（**先量后加** ✗ 现在不要进 `NETS`）────────────────────
 # 见 `bench-instruments.md` §9：
-#   · `C4` = 并联谐振电容（C0G 50 V）跨 `COIL_A` ↔ `COIL_B`，值由 nanoVNA 实测 `L` 算
-#     （68 pF 对应 L≈2.0 µH；56/82/100 pF 备选）；
+#   · `C4` ⇒ **已落地** ✓（2026-12-09，见上面 ⑥）；
 #   · `D5` = 低漏电钳位（BAT54 / BAT85）阳极=`RC`、阴极=`5V`（就是 `D4` 的旧位置）；
-#   · 两者都**必须等 Phase B/D 的数字**出来再画 ✗ —— 先写进 NETS 会让
+#   · 剩下的候选都**必须等数字出来再画** ✗ —— 先写进 NETS 会让
 #     `bb_probe` 拿旧图去比，报一堆"缺件" ✗（这正是 2026-11-10 那条教训）。
