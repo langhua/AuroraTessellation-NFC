@@ -8573,11 +8573,13 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py pixel-flash-
 （电气不变：还是 `COIL_A`）。细节见 [`data-acquisition.md`](data-acquisition.md) §10.19。
 
 ★★ **2026-12-09 起台架图里线圈已经不在第 6 列了** ✓：`C4`（254 pF 板）与线圈板**本体重叠** ✗
-⇒ 线圈**左移 4 列**到 `col2`（`pin2F`/`pin2E`），`C4` 落到 `col8/col11` ✓；
-之后**用户自己重画了走线**（`COIL_A` 走 `col7` 上绕、`COIL_B` 走下排两条平行线），
-并且**只插 8 只脚**（中缝里挂 2 只 —— 他拿实物试过：10 只全插就没空孔给抽头线、中缝只容得下一排针 ✓）
+⇒ 线圈**左移 4 列**到 `col2`，`C4` 落到 `col11/col14` ✓；之后**用户自己重画了走线**
+（`COIL_A` 走 `col10` 上绕、`COIL_B` 走下排两条平行线），并且**只插 8 只脚**
+（中缝里挂 2 只 —— 他拿实物试过：10 只全插就没空孔给抽头线、中缝只容得下一排针 ✓）
 ⇒ 收口脚本 `fix_c4_straddle.py`（把 `C4` 转正、补回 10 只 connector、修回 `U1` EPAD 那根线 ✓）。
-详见 [`data-acquisition.md`](data-acquisition.md) §10.25/§10.26 /
+★★ **再后来面包板整体左移 3 列**（`shift_board_left3.py` ⇒ 各件坐标不动、**孔号整体 +3** ✓，
+这样 `L1` 的板子才整块落在板上 ✓）＋ **`D4` 换成 `BAT54-Ada7510`（KL1）** ✓。
+详见 [`data-acquisition.md`](data-acquisition.md) §10.25/§10.26/§10.27 /
 [`bench-instruments.md`](bench-instruments.md) §B5。**下面 §「清理」与判据那几行是 v95 那一版的历史记录 ✓，别再拿它当现状** ✗。
 
 ### 清理（2026-11-06 ✓）
