@@ -48,12 +48,13 @@ C4_MI, C4_TITLE, C4_VALUE = 90018130, "C4", "250 pF"
 W_A_MI, W_B_MI = 90018131, 90018132
 L1_MI = 86333565
 
-ADAPTER_LOC = (24.0, 74.0)            # 转接板左上角（sketch 单位）—— 落在线圈板上 ✓
+ADAPTER_LOC = (22.5, 58.5)            # 转接板左上角（sketch 单位）—— 落在线圈板上 ✓
+#   ★ 取 (22.5, 58.5) ⇒ 左列 5 个过孔正好落在 `col2` 的 `pin2J`…`pin2E` 上 ✓、右列在 `col5` ✓
 ADAPTER_K = 0.09                      # svg 单位(0.001 in) → sketch 单位(1/90 in) ✓
 # `gen_part.py` 里的 SMD 焊盘坐标（svg 单位）—— 用来算 `C4` 该落在哪 ✓
-PAD_X = {"L": 129.0, "R": 245.0}
-PAD_Y = [185.2, 222.6, 260.0, 297.4, 334.8]
-USE = {"pin2": ("connector1", "L", 1), "pin9": ("connector8", "R", 1)}   # 用第 2 排那对 ✓
+PAD_X = {"L": 141.0, "R": 259.0}
+PAD_Y = [175.2, 212.6, 250.0, 287.4, 324.8]
+USE = {"pin5": ("connector4", "L", 4), "pin6": ("connector5", "R", 4)}   # 用**最下一排**那对 ✓
 COIL0, COIL1 = (63.0, 99.0), (63.0, 126.0)
 C_A, C_B = "#8c3b00", "#fa50e6"       # 官方配色：COIL_A 棕、COIL_B 品红 ✓
 
@@ -80,14 +81,14 @@ def main(argv):
 
     ax, ay = ADAPTER_LOC
     hole = {k: (ax + v[0], ay + v[1]) for k, v in a_anc.items()}
-    used = [(USE["pin2"], W_A_MI), (USE["pin9"], W_B_MI)]
+    used = [(USE["pin5"], W_A_MI), (USE["pin6"], W_B_MI)]
     h1, h10 = hole[used[0][0][0]], hole[used[1][0][0]]
 
-    # C4 落在 pin2/pin9 的两个 SMD 焊盘之间（自身脚距 8.1 单位 ⇒ 居中放 ✓）
+    # C4 落在 pin5/pin6 的两个 SMD 焊盘之间（自身脚距 8.1 单位 ⇒ 居中放 ✓）
     def pad_world(side, idx):
         return (ax + PAD_X[side] * ADAPTER_K, ay + PAD_Y[idx] * ADAPTER_K)
 
-    p_left, p_right = pad_world(USE["pin2"][1], USE["pin2"][2]), pad_world(USE["pin9"][1], USE["pin9"][2])
+    p_left, p_right = pad_world(USE["pin5"][1], USE["pin5"][2]), pad_world(USE["pin6"][1], USE["pin6"][2])
     mid_x = (p_left[0] + p_right[0]) / 2.0
     pad_y = p_left[1]
     half = (c_anc["connector1"][0] - c_anc["connector0"][0]) / 2.0
@@ -98,11 +99,11 @@ def main(argv):
     for i in range(10):
         cid = "connector%d" % i
         links = ""
-        if cid == USE["pin2"][0]:
+        if cid == USE["pin5"][0]:
             links = ('<connect connectorId="connector0" modelIndex="%d" layer="breadboard"/>'
                      '<connect connectorId="connector0" modelIndex="%d" layer="breadboardWire"/>'
                      % (C4_MI, W_A_MI))
-        elif cid == USE["pin9"][0]:
+        elif cid == USE["pin6"][0]:
             links = ('<connect connectorId="connector1" modelIndex="%d" layer="breadboard"/>'
                      '<connect connectorId="connector0" modelIndex="%d" layer="breadboardWire"/>'
                      % (C4_MI, W_B_MI))
@@ -131,7 +132,7 @@ def main(argv):
 
     # ② C4：焊在转接板的两个 SMD 焊盘之间 ⇒ 直接 `<connect>`，不画线 ✓
     c_cons = []
-    for cid, target in (("connector0", USE["pin2"][0]), ("connector1", USE["pin9"][0])):
+    for cid, target in (("connector0", USE["pin5"][0]), ("connector1", USE["pin6"][0])):
         c_cons.append(
             '                        <connector connectorId="%s" layer="breadboard">\n'
             '                            <geometry x="%s" y="%s"/>\n'
@@ -207,8 +208,8 @@ def main(argv):
 
     j = text.rindex("</instances>")
     text = (text[:j] + adapter + c4
-            + wire(W_A_MI, USE["pin2"][0], h1, COIL0, C_A)
-            + wire(W_B_MI, USE["pin9"][0], h10, COIL1, C_B)
+            + wire(W_A_MI, USE["pin5"][0], h1, COIL0, C_A)
+            + wire(W_B_MI, USE["pin6"][0], h10, COIL1, C_B)
             + text[j:])
 
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
@@ -220,11 +221,11 @@ def main(argv):
             zi.external_attr = info.external_attr
             zo.writestr(zi, data)
 
-    print("%s（%s）loc=(%s, %s)，焊在 pin2/pin9 焊盘之间（y=%.2f）"
+    print("%s（%s）loc=(%s, %s)，焊在 pin5/pin6 焊盘之间（y=%.2f）"
           % (C4_TITLE, C4_VALUE, num(c_loc[0]), num(c_loc[1]), pad_y))
-    print("%s（SOT23-10 转接板）loc=(%s, %s)｜pin2=(%.2f, %.2f)、pin9=(%.2f, %.2f)"
+    print("%s（SOT23-10 转接板）loc=(%s, %s)｜pin5=(%.2f, %.2f)、pin6=(%.2f, %.2f)"
           % (ADAPTER_TITLE, num(ax), num(ay), h1[0], h1[1], h10[0], h10[1]))
-    print("Wire%d：pin2 → L1.0 (63, 99)｜Wire%d：pin9 → L1.1 (63, 126)"
+    print("Wire%d：pin5 → L1.0 (63, 99)｜Wire%d：pin6 → L1.1 (63, 126)"
           % (W_A_MI, W_B_MI))
     print("⇒ 写出 %s" % out)
     return 0
