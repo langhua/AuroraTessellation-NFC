@@ -2,6 +2,8 @@
 r"""把台架图里的**两块"裸转接板 + 板上贴片件"**换成**合成整体件**（2026-12-09 ✓）
 
 用法: py -3.13 -u use_composed_adapters.py <in.fzz> <out.fzz>
+      ★ 之后必须再跑一次 `sync_board_holes.py <out.fzz> <final.fzz>` ✓
+        —— `C4` 的 10 只脚都新插进了孔，板件那边的孔声明要跟着补 ✓（不然 `bb_precheck` ⑧ 会报 ✗）
 
 **为什么换** ✓（用户定，见 `data-acquisition.md` §10.24）：
 Fritzing 面包板视图**不能把 SMD 直接贴到转接板上** ✗（也许将来可以 ✓）。之前只能画成
@@ -16,7 +18,8 @@ Fritzing 面包板视图**不能把 SMD 直接贴到转接板上** ✗（也许�
 | `D4`（`SOT23-Adapter-7510`） | `D4` = **`BAT54S-Ada7510`** | `moduleIdRef`/`path` 换、落点/`modelIndex`/`connector0..2` 全不动 ✓ |
 
 ★ 两只新件的板尺寸与孔位 = 各自的裸转接板**完全一致** ✓ ⇒ 坐标、导线、网表**都不用改** ✓
-  （只改"接到谁"的 connector 号：`connector4`→`connector0`、`connector5`→`connector1`）。
+  （`C4` 的 **10 只脚**全登记插在 `pin2J..pin2F` / `pin5F..pin5J` ✓；接线的仍是
+  `connector4`(丝印 `5`)/`connector5`(丝印 `6`)，导线端点点位分毫不动 ✓）。
 """
 import re
 import sys
@@ -43,6 +46,21 @@ W_A_MI, W_B_MI = 90018131, 90018132
 L1_MI = 86333565
 
 CAP_LOC = (22.5, 58.5)                # 与原 `A1` 相同 ✓（换算后两只脚 = (27,99) / (54,99) ✓）
+# ★ 2026-12-09 用户定（A 方案 ✓）：件里 **10 只脚全是真的**（见库仓提交 ✓）
+#   ⇒ 图上要把 10 只脚都登记"插在哪个孔"，否则它们还会是金色 ✗（用户截图指的就是这个）
+WIRED = {"connector4": W_A_MI, "connector5": W_B_MI}     # 只有这两只接了导线 ✓
+BOARD_MI = 5785                                          # 面包板的 modelIndex
+ROW_Y = {27: "Z", 36: "Y", 63: "J", 72: "I", 81: "H", 90: "G", 99: "F",
+         126: "E", 135: "D", 144: "C", 153: "B", 162: "A"}
+
+
+def hole_name(x, y):
+    """sketch 坐标 → 面包板孔名（`pin<列><行>` ✓：x=9*col+9、y=ROW_Y[row]+18）"""
+    col = int(round((x - 9) / 9))
+    row = ROW_Y.get(int(round(y)))
+    if row is None:
+        raise SystemExit("(%.2f, %.2f) 不落在任何一行面包板孔上 ✗" % (x, y))
+    return "pin%d%s" % (col, row)
 
 
 def num(v):
@@ -79,11 +97,11 @@ def main(argv):
         raise SystemExit("图里已经是合成件了 ✓（不用再换）")
 
     anc = BPC.anchors(pbox.localize_fzp(CAP_FZP))
-    if len(anc) != 2:
-        raise SystemExit("合成件锚点数不对（%d ≠ 2）✗" % len(anc))
+    if len(anc) != 10:
+        raise SystemExit("合成件锚点数不对（%d ≠ 10）✗" % len(anc))
     ax, ay = CAP_LOC
     hole = {k: (ax + v[0], ay + v[1]) for k, v in anc.items()}
-    for cid, want in (("connector0", (27.0, 99.0)), ("connector1", (54.0, 99.0))):
+    for cid, want in (("connector4", (27.0, 99.0)), ("connector5", (54.0, 99.0))):
         got = hole[cid]
         if abs(got[0] - want[0]) > 0.01 or abs(got[1] - want[1]) > 0.01:
             raise SystemExit("%s 落在 (%.2f, %.2f)，导线端点在 %s ✗（板几何变了？）"
@@ -93,18 +111,21 @@ def main(argv):
     for title, mi, s, e, blk in sorted(a1 + c4, key=lambda x: -x[2]):
         text = text[:s] + text[e:]
 
-    # ② 插一个合成件 `C4`：两只脚 = 原来接线的两个过孔，各接一根已有的导线 ✓
+    # ② 插一个合成件 `C4`：**10 只脚全都登记插在哪个孔** ✓（只登记 2 只的话另外 8 只仍是金色 ✗），
+    #    其中 `connector4`/`connector5`（丝印 5/6）各再接一根已有的导线 ✓
     cons = []
-    for cid, wire_mi in (("connector0", W_A_MI), ("connector1", W_B_MI)):
+    for cid in sorted(anc):
+        links = ('<connect connectorId="%s" modelIndex="%d" layer="breadboardbreadboard" />'
+                 % (hole_name(*hole[cid]), BOARD_MI))
+        if cid in WIRED:
+            links += ('<connect connectorId="connector0" modelIndex="%d" '
+                      'layer="breadboardWire" />' % WIRED[cid])
         cons.append(
             '                        <connector connectorId="%s" layer="breadboard">\n'
             '                            <geometry x="%s" y="%s" />\n'
-            '                            <connects>\n'
-            '                                <connect connectorId="connector0" '
-            'modelIndex="%d" layer="breadboardWire" />\n'
-            '                            </connects>\n'
+            '                            <connects>%s</connects>\n'
             '                        </connector>\n'
-            % (cid, num(anc[cid][0]), num(anc[cid][1]), wire_mi))
+            % (cid, num(anc[cid][0]), num(anc[cid][1]), links))
     cap = (
         '        <instance moduleIdRef="%s" modelIndex="%d" path="%s">\n'
         '            <property name="family" value="Capacitor" />\n'
@@ -127,12 +148,8 @@ def main(argv):
     j = text.rindex("</instances>")
     text = text[:j] + cap + text[j:]
 
-    # ③ 两根导线"接到谁"的 connector 号换成合成件的 0 / 1 ✓（原先是转接板的 4 / 5）
-    for old, new in ((4, 0), (5, 1)):
-        text = text.replace('<connect connectorId="connector%d" modelIndex="%d" '
-                            'layer="breadboard"/>' % (old, CAP_MI),
-                            '<connect connectorId="connector%d" modelIndex="%d" '
-                            'layer="breadboard"/>' % (new, CAP_MI))
+    # ③ 两根导线"接到谁"的 connector 号**不用改** ✓ —— 裸转接板 `A1` 当时也是 `connector4`/`connector5`
+    #    （= 丝印 `5`/`6`），与合成件的编号一致 ✓（换件后脚位、编号都没动 ✓）
 
     # ④ `D4` 换件：moduleIdRef / path / 属性名，落点与 `modelIndex` 不动 ✓
     if text.count(OLD_BAT_MODULE) != 3:
@@ -154,10 +171,11 @@ def main(argv):
             zi.external_attr = info.external_attr
             zo.writestr(zi, data)
 
-    print("%s = %s（%s）loc=(%s, %s)｜两只脚 (%.1f, %.1f) / (%.1f, %.1f) —— 与原转接板过孔重合 ✓"
+    print("%s = %s（%s）loc=(%s, %s)｜10 只脚 = (27…54, 63…99) 那两列 5 个孔 ✓"
+          "（接线的 `connector4`=(%.1f, %.1f)、`connector5`=(%.1f, %.1f) ✓）"
           % (CAP_TITLE, CAP_MODULE, CAP_VALUE, num(ax), num(ay),
-             hole["connector0"][0], hole["connector0"][1],
-             hole["connector1"][0], hole["connector1"][1]))
+             hole["connector4"][0], hole["connector4"][1],
+             hole["connector5"][0], hole["connector5"][1]))
     print("D4 = %s（原来 %s）—— 3 只脚编号不变 ✓" % (BAT_MODULE, OLD_BAT_MODULE))
     print("⇒ 写出 %s" % out)
     return 0

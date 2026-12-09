@@ -2,6 +2,8 @@
 r"""往台架图里加 **`C4`（并联谐振电容板 254 pF）** —— 一个**整体件**，两根短线接到线圈焊盘
 
 用法: py -3.13 -u add_c4.py <in.fzz> <out.fzz>     （`in.fzz` = **还没加 C4** 的台架图 ✓）
+      ★ 之后必须再跑一次 `sync_board_holes.py <out.fzz> <final.fzz>` ✓
+        —— 10 只脚都新插进了孔，板件那边的孔声明要跟着补 ✓（不然 `bb_precheck` ⑧ 会报 ✗）
 
 ★ 2026-12-09 改口径 ✓（用户定，见 `data-acquisition.md` §10.24）：
   以前画成「`SOT23-10-Adapter`（转接板）＋ `C0603`（电容）＋ 两根线」✗ —— 面包板视图
@@ -44,13 +46,27 @@ L1_MI = 86333565
 
 CAP_LOC = (22.5, 58.5)                # 板子左上角（sketch 单位）—— 落在线圈板上 ✓
 #   ★ 取 (22.5, 58.5) ⇒ 两列过孔落在 `col2` / `col5` 的 `pin?J`…`pin?F` 上 ✓
-#     实际只用到**最下一排**（行 `F`，y=99）：`pin2F` → (27, 99)、`pin5F` → (54, 99) ✓
+#     件里 **10 只脚全是真的**（2026-12-09 用户定 ✓）⇒ **10 只都要登记插在哪个孔** ✓，
+#     其中接线的是最下一排那两只：`connector4`（丝印 `5`，`pin2F`）/ `connector5`（丝印 `6`，`pin5F`）✓
+WIRED = {"connector4": W_A_MI, "connector5": W_B_MI}
+BOARD_MI = 5785
+ROW_Y = {27: "Z", 36: "Y", 63: "J", 72: "I", 81: "H", 90: "G", 99: "F",
+         126: "E", 135: "D", 144: "C", 153: "B", 162: "A"}
 COIL0, COIL1 = (63.0, 99.0), (63.0, 126.0)
 C_A, C_B = "#8c3b00", "#fa50e6"       # 官方配色：COIL_A 棕、COIL_B 品红 ✓
 
 
 def num(v):
     return ("%.6f" % v).rstrip("0").rstrip(".")
+
+
+def hole_name(x, y):
+    """sketch 坐标 → 面包板孔名（`pin<列><行>` ✓：x=9*col+9、y=ROW_Y[row]+18）"""
+    col = int(round((x - 9) / 9))
+    row = ROW_Y.get(int(round(y)))
+    if row is None:
+        raise SystemExit("(%.2f, %.2f) 不落在任何一行面包板孔上 ✗" % (x, y))
+    return "pin%d%s" % (col, row)
 
 
 def main(argv):
@@ -64,24 +80,26 @@ def main(argv):
         raise SystemExit("图里已经有 `%s` 了（输入应该是**还没加 C4** 的图 ✓）" % CAP_TITLE)
 
     anc = BPC.anchors(pbox.localize_fzp(CAP_FZP))
-    if len(anc) != 2:
-        raise SystemExit("合成件锚点数不对（%d ≠ 2）✗" % len(anc))
+    if len(anc) != 10:
+        raise SystemExit("合成件锚点数不对（%d ≠ 10）✗" % len(anc))
 
     ax, ay = CAP_LOC
     hole = {k: (ax + v[0], ay + v[1]) for k, v in anc.items()}
 
-    # ① 合成件本身：两只脚各接一根导线 ✓
+    # ① 合成件本身：**10 只脚全登记插在哪个孔** ✓，其中两只再接一根导线 ✓
     cons = []
-    for cid, wire_mi in (("connector0", W_A_MI), ("connector1", W_B_MI)):
+    for cid in sorted(anc):
+        links = ('<connect connectorId="%s" modelIndex="%d" layer="breadboardbreadboard"/>'
+                 % (hole_name(*hole[cid]), BOARD_MI))
+        if cid in WIRED:
+            links += ('<connect connectorId="connector0" modelIndex="%d" '
+                      'layer="breadboardWire"/>' % WIRED[cid])
         cons.append(
             '                        <connector connectorId="%s" layer="breadboard">\n'
             '                            <geometry x="%s" y="%s"/>\n'
-            '                            <connects>\n'
-            '                                <connect connectorId="connector0" '
-            'modelIndex="%d" layer="breadboardWire"/>\n'
-            '                            </connects>\n'
+            '                            <connects>%s</connects>\n'
             '                        </connector>\n'
-            % (cid, num(anc[cid][0]), num(anc[cid][1]), wire_mi))
+            % (cid, num(anc[cid][0]), num(anc[cid][1]), links))
     cap = (
         '        <instance moduleIdRef="%s" modelIndex="%d" path="%s">\n'
         '            <property name="family" value="Capacitor"/>\n'
@@ -150,8 +168,8 @@ def main(argv):
 
     j = text.rindex("</instances>")
     text = (text[:j] + cap
-            + wire(W_A_MI, hole["connector0"], COIL0, C_A)
-            + wire(W_B_MI, hole["connector1"], COIL1, C_B)
+            + wire(W_A_MI, hole["connector4"], COIL0, C_A)
+            + wire(W_B_MI, hole["connector5"], COIL1, C_B)
             + text[j:])
 
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
@@ -163,13 +181,14 @@ def main(argv):
             zi.external_attr = info.external_attr
             zo.writestr(zi, data)
 
-    print("%s = %s（%s）loc=(%s, %s)｜两只脚 (%.1f, %.1f) / (%.1f, %.1f)"
+    print("%s = %s（%s）loc=(%s, %s)｜10 只脚插在 col2/col5 的 5 个孔里 ✓"
+          "（接线：`connector4`=(%.1f, %.1f)、`connector5`=(%.1f, %.1f)）"
           % (CAP_TITLE, CAP_MODULE, CAP_VALUE, num(ax), num(ay),
-             hole["connector0"][0], hole["connector0"][1],
-             hole["connector1"][0], hole["connector1"][1]))
+             hole["connector4"][0], hole["connector4"][1],
+             hole["connector5"][0], hole["connector5"][1]))
     print("Wire%d：(%.0f, %.0f) → L1.0 (%.0f, %.0f)｜Wire%d：(%.0f, %.0f) → L1.1 (%.0f, %.0f)"
-          % (W_A_MI, hole["connector0"][0], hole["connector0"][1], COIL0[0], COIL0[1],
-             W_B_MI, hole["connector1"][0], hole["connector1"][1], COIL1[0], COIL1[1]))
+          % (W_A_MI, hole["connector4"][0], hole["connector4"][1], COIL0[0], COIL0[1],
+             W_B_MI, hole["connector5"][0], hole["connector5"][1], COIL1[0], COIL1[1]))
     print("⇒ 写出 %s" % out)
     return 0
 

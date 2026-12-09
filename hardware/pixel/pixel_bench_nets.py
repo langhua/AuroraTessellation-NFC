@@ -85,14 +85,16 @@ EXPECT["LED_DIN"] = EXPECT["LED_DIN"] | {"LA0.connector0"}
 EXPECT["GND"] = EXPECT["GND"] | {"LA0.connector4"}
 
 # ── ⑥ 并联谐振电容 `C4`（2026-12-09 ✓ Phase B 实测后落地 —— 见 `bench-instruments.md` §B2b/§B3）──
-#   · `connector0` → `COIL_A`（`L1` 内圈焊盘）、`connector1` → `COIL_B`（外圈焊盘）✓
-#   · 值：nanoVNA 实测 `L ≈ 0.53 µH` ⇒ `C4 ≈ 250 pF`（`D3` 接回后含 ~10 pF 结电容）
-#   · 图上画成**焊在线圈板两个焊盘之间**（`add_c4.py`）—— `COIL_A` 的 `bus6F-J` 整条在板底下，
-#     板外没有空孔可插 ✗；`C4` 因此**不占任何孔**，两根短线直接接到 `L1` 的两只脚 ✓
-NETS["COIL_A"].append(("C4", "#1"))
-NETS["COIL_B"].append(("C4", "#2"))
-EXPECT["COIL_A"] = EXPECT["COIL_A"] | {"C4.connector0"}
-EXPECT["COIL_B"] = EXPECT["COIL_B"] | {"C4.connector1"}
+#   · ★ 2026-12-09 改成**整体件**后脚号跟着改 ✓：件里 10 个过孔**全是真脚**
+#     （`connector0..9` = 丝印 `1..10`），接线用的是**最下一排**那两只：
+#     `connector4`（丝印 `5`，落 `pin2F`）→ `COIL_A`、`connector5`（丝印 `6`，落 `pin5F`）→ `COIL_B` ✓
+#     （同侧另外 4 只脚插在**同一条面包板 bus** 上 ⇒ 电气上仍是一个节点 ✓，只是网表里不重复登记 ✓）
+#   · 值：nanoVNA 实测 `L ≈ 0.53 µH` ⇒ `C4 ≈ 254 pF`（`D3` 接回后含 ~10 pF 结电容）
+#     ＝ **160 pF ∥ 47 pF ∥ 47 pF** 三只 0603（没有 254 pF 单只 ✗）
+NETS["COIL_A"].append(("C4", "#5"))
+NETS["COIL_B"].append(("C4", "#6"))
+EXPECT["COIL_A"] = EXPECT["COIL_A"] | {"C4.connector4"}
+EXPECT["COIL_B"] = EXPECT["COIL_B"] | {"C4.connector5"}
 
 # ── 颜色 ✓（只能取官方配色表 ✓，`breadboardView` 那节 ✓；见 `pixel_nets.py` 的说明 ✓）──
 #   ★ `LED_DIN_L` 与 `LED_DIN` **同色** ✓：它们是**同一根信号**、只隔一个串阻 ✓
