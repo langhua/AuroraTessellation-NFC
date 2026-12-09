@@ -8578,8 +8578,11 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py pixel-flash-
 （中缝里挂 2 只 —— 他拿实物试过：10 只全插就没空孔给抽头线、中缝只容得下一排针 ✓）
 ⇒ 收口脚本 `fix_c4_straddle.py`（把 `C4` 转正、补回 10 只 connector、修回 `U1` EPAD 那根线 ✓）。
 ★★ **再后来面包板整体左移 3 列**（`shift_board_left3.py` ⇒ 各件坐标不动、**孔号整体 +3** ✓，
-这样 `L1` 的板子才整块落在板上 ✓）＋ **`D4` 换成 `BAT54-Ada7510`（KL1）** ✓。
-详见 [`data-acquisition.md`](data-acquisition.md) §10.25/§10.26/§10.27 /
+这样 `L1` 的板子才整块落在板上 ✓）＋ **`D4` 换成 `BAT54-Ada7510`（KL1）** ✓；
+**最后用户又把两根长斜线改成折线绕行**（`audit_layout` ② 5→1、④ 5→3 ✓，采用为交付件 ✓）。
+★ 攒下来的 Fritzing 改进意见（**Ctrl + 拖 = 只动本体、脚留在原孔** ✓）见
+[`fritzing-wishlist.md`](fritzing-wishlist.md)。
+详见 [`data-acquisition.md`](data-acquisition.md) §10.25/§10.26/§10.27/§10.28 /
 [`bench-instruments.md`](bench-instruments.md) §B5。**下面 §「清理」与判据那几行是 v95 那一版的历史记录 ✓，别再拿它当现状** ✗。
 
 ### 清理（2026-11-06 ✓）
