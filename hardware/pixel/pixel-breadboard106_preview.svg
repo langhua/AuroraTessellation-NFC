@@ -7354,7 +7354,9 @@
 </g><g transform="matrix(0.090000 0.000000 0.000000 0.090000 22.500000 58.500000)">
  <g id="breadboard">
   <rect x="0" y="0" width="400.0" height="500.0" fill="#00aa44" stroke="#00772f" stroke-width="3"/>
+  <line x1="141.0" y1="175.2" x2="141.0" y2="324.8" stroke="#0a9b46" stroke-width="12" stroke-linecap="round"/>
   <path d="M 141.0,324.8 L 80.0,324.8 L 50.0,450.0" fill="none" stroke="#0a9b46" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="259.0" y1="175.2" x2="259.0" y2="324.8" stroke="#0a9b46" stroke-width="12" stroke-linecap="round"/>
   <path d="M 259.0,324.8 L 320.0,324.8 L 350.0,450.0" fill="none" stroke="#0a9b46" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="130.0" y="152.2" width="22.0" height="46.0" rx="4" fill="#c9c9c9" stroke="#8c8c8c" stroke-width="2"/>
   <rect x="130.0" y="189.6" width="22.0" height="46.0" rx="4" fill="#c9c9c9" stroke="#8c8c8c" stroke-width="2"/>
@@ -7366,10 +7368,21 @@
   <rect x="248.0" y="227.0" width="22.0" height="46.0" rx="4" fill="#c9c9c9" stroke="#8c8c8c" stroke-width="2"/>
   <rect x="248.0" y="189.6" width="22.0" height="46.0" rx="4" fill="#c9c9c9" stroke="#8c8c8c" stroke-width="2"/>
   <rect x="248.0" y="152.2" width="22.0" height="46.0" rx="4" fill="#c9c9c9" stroke="#8c8c8c" stroke-width="2"/>
-  <line x1="141.0" y1="324.8" x2="259.0" y2="324.8" stroke="#b9b9b9" stroke-width="10"/>
-  <rect x="172.0" y="309.8" width="56" height="30" rx="3" fill="#c9a26b" stroke="#8c6b3c" stroke-width="2"/>
-  <rect x="172.0" y="309.8" width="13" height="30" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
-  <rect x="215.0" y="309.8" width="13" height="30" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
+  <line x1="141.0" y1="175.2" x2="172.0" y2="175.2" stroke="#b9b9b9" stroke-width="10"/>
+  <line x1="228.0" y1="175.2" x2="259.0" y2="175.2" stroke="#b9b9b9" stroke-width="10"/>
+  <rect x="172.0" y="161.2" width="56.0" height="28.0" rx="3" fill="#c9a26b" stroke="#8c6b3c" stroke-width="2"/>
+  <rect x="172.0" y="161.2" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
+  <rect x="215.0" y="161.2" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
+  <line x1="141.0" y1="212.6" x2="172.0" y2="212.6" stroke="#b9b9b9" stroke-width="10"/>
+  <line x1="228.0" y1="212.6" x2="259.0" y2="212.6" stroke="#b9b9b9" stroke-width="10"/>
+  <rect x="172.0" y="198.6" width="56.0" height="28.0" rx="3" fill="#c9a26b" stroke="#8c6b3c" stroke-width="2"/>
+  <rect x="172.0" y="198.6" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
+  <rect x="215.0" y="198.6" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
+  <line x1="141.0" y1="250.0" x2="172.0" y2="250.0" stroke="#b9b9b9" stroke-width="10"/>
+  <line x1="228.0" y1="250.0" x2="259.0" y2="250.0" stroke="#b9b9b9" stroke-width="10"/>
+  <rect x="172.0" y="236.0" width="56.0" height="28.0" rx="3" fill="#c9a26b" stroke="#8c6b3c" stroke-width="2"/>
+  <rect x="172.0" y="236.0" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
+  <rect x="215.0" y="236.0" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
   <circle cx="50.0" cy="50.0" r="32.0" fill="#f7bf13" stroke="#b98900" stroke-width="4"/>
   <circle cx="50.0" cy="50.0" r="14.0" fill="#eeeeee" stroke="#b98900" stroke-width="2"/>
   <circle cx="50.0" cy="150.0" r="32.0" fill="#f7bf13" stroke="#b98900" stroke-width="4"/>
@@ -7391,7 +7404,8 @@
   <circle cx="350.0" cy="50.0" r="32.0" fill="#f7bf13" stroke="#b98900" stroke-width="4"/>
   <circle cx="350.0" cy="50.0" r="14.0" fill="#eeeeee" stroke="#b98900" stroke-width="2"/>
   <text x="200.0" y="40" font-family="OCRA" font-size="24" fill="#ffffff" text-anchor="middle" stroke="none">SOT23-10</text>
-  <text x="200.0" y="130" font-family="OCRA" font-size="26" fill="#ffffff" text-anchor="middle" stroke="none">C4 254 pF</text>
+  <text x="200.0" y="112" font-family="OCRA" font-size="25" fill="#ffffff" text-anchor="middle" stroke="none">C4 160+47+47</text>
+  <text x="200.0" y="150" font-family="OCRA" font-size="25" fill="#ffffff" text-anchor="middle" stroke="none">= 254 pF</text>
   <circle cx="50.0" cy="26" r="7" fill="#ffffff" stroke="none"/>
   <text x="86.0" y="57.0" font-family="OCRA" font-size="20" fill="#ffffff" text-anchor="middle" stroke="none">1</text>
   <text x="86.0" y="157.0" font-family="OCRA" font-size="20" fill="#ffffff" text-anchor="middle" stroke="none">2</text>
