@@ -8582,7 +8582,7 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py pixel-flash-
 **最后用户又把两根长斜线改成折线绕行**（`audit_layout` ② 5→1、④ 5→3 ✓，采用为交付件 ✓）。
 ★ 攒下来的 Fritzing 改进意见（**Ctrl + 拖 = 只动本体、脚留在原孔** ✓）见
 [`fritzing-wishlist.md`](fritzing-wishlist.md)。
-详见 [`data-acquisition.md`](data-acquisition.md) §10.25/§10.26/§10.27/§10.28/§10.29 /
+详见 [`data-acquisition.md`](data-acquisition.md) §10.25/§10.26/§10.27/§10.28/§10.29/§10.30/§10.31 /
 [`bench-instruments.md`](bench-instruments.md) §B5。**下面 §「清理」与判据那几行是 v95 那一版的历史记录 ✓，别再拿它当现状** ✗。
 
 ★ **2026-12-10：`C4` 从 254 pF 换成 190 pF** ✓ —— nanoVNA 在台架上量准了 `L = 0.695 µH`
@@ -8594,6 +8594,11 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py pixel-flash-
 ⇒ 图上只剩 30 pF，跟实测（190 pF）矛盾 ⇒ 用户确认实物**把板子转了 180°** ✓
 ⇒ 图上跟着转（`rotate_c4_180.py` ＋ `sync_board_holes.py`）、`EXPECT` 的
 `connector2` ↔ `connector7` 对调 ⇒ 图与实物一致，抽头线一根没动 ✓（见 §10.30）。
+★★★ **2026-12-10 晚：无场基线 1.3 V 的真凶不是 `C4`，是 `R6` 另一端接在 5 V 轨上** ✗（用户自己发现的 ✓）
+⇒ `BR+` 被 100 k 拉向 5 V、永远回不到 0 ✗（漏电流 37 µA，`RC` 1.004 V 也正好对上 ✓）
+⇒ 接回 GND 轨后 **`BR+` = `RC` = 0.003 V** ✓✓（判据 < 0.15 V）。新增 **§A7「无场基线」闸门**，
+并记一条口径：**无场时 `254 pF` 与 `190 pF` 读数本来就该一样** ✓（`C4` 只在 13.56 MHz 上有作用）。
+见 [`data-acquisition.md`](data-acquisition.md) §10.31。
 
 ### 清理（2026-11-06 ✓）
 
