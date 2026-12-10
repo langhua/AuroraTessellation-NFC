@@ -6,7 +6,7 @@ r"""RC522 场源治具（13.56 MHz 定标台）—— Blender 5.x 参数化建�
 
 用法（后台跑，不需要开界面）：
     & "F:\Program Files\Blender Foundation\Blender 5.0\blender.exe" -b -P rc522_field_source.py
-输出：同目录下 base.stl / frame.stl（二进制 STL）；装了 Blender3mfFormat 时再各出一份 .3mf
+输出：同目录下 base.stl / frame.stl（二进制 STL，**只出 STL** —— 切片软件都吃，不必折腾 3MF ✓）
 
 两个零件：
   base   底板：RC522 用 4 颗 M3 自攻螺丝固定在 4 个支撑柱上（板下留 3 mm 空气），
@@ -180,15 +180,6 @@ def export_one(ob, stem):
     bpy.ops.wm.stl_export(filepath=stl, export_selected_objects=True,
                           ascii_format=False, apply_modifiers=True)
     print("wrote", stl)
-    if hasattr(bpy.ops.export_mesh, "threemf"):
-        try:
-            mf = os.path.join(OUT_DIR, stem + ".3mf")
-            bpy.ops.export_mesh.threemf(filepath=mf, use_selection=True)
-            print("wrote", mf)
-        except Exception as exc:                      # noqa: BLE001
-            print("3MF 导出跳过：", exc)
-    else:
-        print("（没装 Blender3mfFormat，只出 STL）")
 
 
 def main():

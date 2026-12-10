@@ -13,6 +13,8 @@
 | 产品外壳 | Blender → **blender2step（STEP）** → FreeCAD 验证 → 模具厂 | 量产 |
 | **台架治具（本件）** | **Blender → STL → 切片打印** | 自制工具，不需要模具 ✓ |
 
+> 只出 **STL** 就够 ✓（Bambu Studio / PrusaSlicer / Cura 都直接吃）；**不做 3MF**。
+
 ## 文件
 
 | 文件 | 说明 |
@@ -28,11 +30,8 @@
 ```
 
 > ★ 本机 Blender 在 `F:\Program Files\Blender Foundation\Blender 5.0`。
-> ★ **已知问题**：Blender 5.0 + `io_mesh_3mf` 1.0.2 导出 3MF 会报
-> `TypeError: Export3MF.__init__() takes 1 positional argument but 2 were given`
-> （算子初值签名变了；把 `export_3mf.py` 里 `def __init__(self)` 改成
-> `def __init__(self, *args, **kwargs)` 并 `super().__init__(*args, **kwargs)` 即可）
-> ⇒ 现在只出 **STL**；切片软件都吃 STL，不影响打印 ✓
+> ★ 输出**只有 STL**（二进制）。不需要 3MF ✓ —— 顺带记一笔：本机 `io_mesh_3mf` 1.0.2
+> 在 Blender 5.0 上导出会报 `TypeError: Export3MF.__init__() ...`，但既然不用 3MF，就不管它。
 
 ## 校验（已跑过 ✓）
 
