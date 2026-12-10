@@ -8590,6 +8590,10 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py pixel-flash-
 实测 `f0 = 13.48 MHz`（13.56 处只损 0.3 dB，相对旧的 254 pF 净得 **+16.4 dB / 电压 6.6×**）✓。
 库仓新增 `Cap-Adapter-SOT23-10-190pF`（几何/连接器与旧件逐字节相同 ⇒ `swap_c4_190p.py` 只换身份 ✓），
 闸门结果一字未变 ✓。
+★★ 随后用户在预览图上发现：**件正着放时 `1–10`（160 pF）那排正好落在面包板中缝里** ✗
+⇒ 图上只剩 30 pF，跟实测（190 pF）矛盾 ⇒ 用户确认实物**把板子转了 180°** ✓
+⇒ 图上跟着转（`rotate_c4_180.py` ＋ `sync_board_holes.py`）、`EXPECT` 的
+`connector2` ↔ `connector7` 对调 ⇒ 图与实物一致，抽头线一根没动 ✓（见 §10.30）。
 
 ### 清理（2026-11-06 ✓）
 

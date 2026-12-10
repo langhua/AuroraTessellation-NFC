@@ -84,17 +84,21 @@ EXPECT["5V"] = (EXPECT["5V"] - {"D4.connector0"}) | {"D4.connector2"}
 EXPECT["LED_DIN"] = EXPECT["LED_DIN"] | {"LA0.connector0"}
 EXPECT["GND"] = EXPECT["GND"] | {"LA0.connector4"}
 
-# ── ⑥ 并联谐振电容 `C4`（2026-12-09 ✓ Phase B 实测后落地 —— 见 `bench-instruments.md` §B2b/§B3）──
+# ── ⑥ 并联谐振电容 `C4`（2026-12-09 ✓ Phase B 实测后落地 / 2026-12-10 定值 190 pF ＋ 转 180° ✓）──
 #   · ★ 件里 10 个过孔**全是真脚**（`connector0..9` = 丝印 `1..10` ✓），但板上**没有 bus** ✗：
-#     三只电容各自接一对脚 —— `1–10` = 160 pF、`2–9` = 47 pF、`3–8` = 47 pF，`4/5/6/7` 是**空脚** ✓
-#   · 图上导线接在**真接了电容**的两只：`connector2`（脚 `3`，落 `pin2H`）→ `COIL_A`、
-#     `connector7`（脚 `8`，落 `pin5H`）→ `COIL_B` ✓
-#   · 三只并联成 254 pF 靠**面包板那两列 bus**（`col2` / `col5` 各把 5 个孔连成一串 ✓）
-#   · 值：nanoVNA 实测 `L ≈ 0.53 µH` ⇒ `C4 ≈ 254 pF`（`D3` 接回后含 ~10 pF 结电容）
-NETS["COIL_A"].append(("C4", "#3"))
-NETS["COIL_B"].append(("C4", "#8"))
-EXPECT["COIL_A"] = EXPECT["COIL_A"] | {"C4.connector2"}
-EXPECT["COIL_B"] = EXPECT["COIL_B"] | {"C4.connector7"}
+#     电容各自接一对脚 —— `1–10` = 160 pF、`2–9` = 30 pF（第 3 个焊位空着 ✓），`3/4/5/6/7/8` 是**空脚** ✓
+#   · 并联靠**面包板那两列 bus**（`col11` / `col14` 各把插进去的孔连成一串 ✓）
+#   · ★★ 2026-12-10 用户实物确认：**板子转了 180°**（`1–10` 朝下、`5/6` 挂中缝 ✓）
+#     ⇒ 图上 `connector0`/`connector9`（丝印 1/10）落 `pin14B`/`pin11B` ✓、
+#       `connector4`/`connector5`（丝印 5/6，**空脚**）落中缝 ✓ ⇒ `160 pF` 两端都在孔里 ✓
+#     ⇒ 转完 `connector2`（丝印 3）到 `col14`、`connector7`（丝印 8）到 `col11` ⇒ 下面两条对调 ✓
+#       （电容无极性 ⇒ 电气完全等价 ✓；`bb_precheck` ⑧ 的板侧声明用 `sync_board_holes.py` 对齐 ✓）
+#   · 值：nanoVNA 四种电容四次读数（`L = 0.695 µH`、`D3` ≈10.3 pF）⇒ `C4 ≈ 188 pF`
+#     手边 `160 ∥ 30 = 190 pF` 实测 `f0 = 13.48 MHz`（13.56 处 −0.3 dB）✓ 见 §B2c-7…§B2c-9
+NETS["COIL_A"].append(("C4", "#8"))
+NETS["COIL_B"].append(("C4", "#3"))
+EXPECT["COIL_A"] = EXPECT["COIL_A"] | {"C4.connector7"}
+EXPECT["COIL_B"] = EXPECT["COIL_B"] | {"C4.connector2"}
 
 # ── 颜色 ✓（只能取官方配色表 ✓，`breadboardView` 那节 ✓；见 `pixel_nets.py` 的说明 ✓）──
 #   ★ `LED_DIN_L` 与 `LED_DIN` **同色** ✓：它们是**同一根信号**、只隔一个串阻 ✓
