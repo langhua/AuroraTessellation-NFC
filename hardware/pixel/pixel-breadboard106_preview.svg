@@ -7378,13 +7378,7 @@
   <rect x="172.0" y="198.6" width="56.0" height="28.0" rx="3" fill="#c9a26b" stroke="#8c6b3c" stroke-width="2"/>
   <rect x="172.0" y="198.6" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
   <rect x="215.0" y="198.6" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
-  <text x="200.0" y="218.6" font-family="OCRA" font-size="17" fill="#4a3418" text-anchor="middle" stroke="none">47</text>
-  <line x1="141.0" y1="250.0" x2="172.0" y2="250.0" stroke="#b9b9b9" stroke-width="10"/>
-  <line x1="228.0" y1="250.0" x2="259.0" y2="250.0" stroke="#b9b9b9" stroke-width="10"/>
-  <rect x="172.0" y="236.0" width="56.0" height="28.0" rx="3" fill="#c9a26b" stroke="#8c6b3c" stroke-width="2"/>
-  <rect x="172.0" y="236.0" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
-  <rect x="215.0" y="236.0" width="13" height="28.0" rx="2" fill="#d8d8d8" stroke="#8c8c8c" stroke-width="2"/>
-  <text x="200.0" y="256.0" font-family="OCRA" font-size="17" fill="#4a3418" text-anchor="middle" stroke="none">47</text>
+  <text x="200.0" y="218.6" font-family="OCRA" font-size="17" fill="#4a3418" text-anchor="middle" stroke="none">30</text>
   <circle id="connector0pin" connectorname="1" cx="50.0" cy="50.0" r="32.0" fill="#f7bf13" stroke="#b98900" stroke-width="4"/>
   <circle cx="50.0" cy="50.0" r="14.0" fill="#eeeeee" stroke="#b98900" stroke-width="2"/>
   <circle id="connector1pin" connectorname="2" cx="50.0" cy="150.0" r="32.0" fill="#f7bf13" stroke="#b98900" stroke-width="4"/>
@@ -7406,8 +7400,8 @@
   <circle id="connector9pin" connectorname="10" cx="350.0" cy="50.0" r="32.0" fill="#f7bf13" stroke="#b98900" stroke-width="4"/>
   <circle cx="350.0" cy="50.0" r="14.0" fill="#eeeeee" stroke="#b98900" stroke-width="2"/>
   <text x="200.0" y="40" font-family="OCRA" font-size="24" fill="#ffffff" text-anchor="middle" stroke="none">SOT23-10</text>
-  <text x="200.0" y="112" font-family="OCRA" font-size="25" fill="#ffffff" text-anchor="middle" stroke="none">C4 160+47+47</text>
-  <text x="200.0" y="150" font-family="OCRA" font-size="25" fill="#ffffff" text-anchor="middle" stroke="none">= 254 pF</text>
+  <text x="200.0" y="112" font-family="OCRA" font-size="25" fill="#ffffff" text-anchor="middle" stroke="none">C4 160+30</text>
+  <text x="200.0" y="150" font-family="OCRA" font-size="25" fill="#ffffff" text-anchor="middle" stroke="none">= 190 pF</text>
   <circle cx="50.0" cy="26" r="7" fill="#ffffff" stroke="none"/>
   <text x="86.0" y="57.0" font-family="OCRA" font-size="20" fill="#ffffff" text-anchor="middle" stroke="none">1</text>
   <text x="86.0" y="157.0" font-family="OCRA" font-size="20" fill="#ffffff" text-anchor="middle" stroke="none">2</text>

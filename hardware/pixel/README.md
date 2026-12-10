@@ -8582,8 +8582,14 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py pixel-flash-
 **最后用户又把两根长斜线改成折线绕行**（`audit_layout` ② 5→1、④ 5→3 ✓，采用为交付件 ✓）。
 ★ 攒下来的 Fritzing 改进意见（**Ctrl + 拖 = 只动本体、脚留在原孔** ✓）见
 [`fritzing-wishlist.md`](fritzing-wishlist.md)。
-详见 [`data-acquisition.md`](data-acquisition.md) §10.25/§10.26/§10.27/§10.28 /
+详见 [`data-acquisition.md`](data-acquisition.md) §10.25/§10.26/§10.27/§10.28/§10.29 /
 [`bench-instruments.md`](bench-instruments.md) §B5。**下面 §「清理」与判据那几行是 v95 那一版的历史记录 ✓，别再拿它当现状** ✗。
+
+★ **2026-12-10：`C4` 从 254 pF 换成 190 pF** ✓ —— nanoVNA 在台架上量准了 `L = 0.695 µH`
+（四种电容、四次读数互差 1%），`D3` 结电容 ≈10.3 pF ⇒ 目标 ≈188 pF ⇒ 手上 `160 ∥ 30 = 190 pF`
+实测 `f0 = 13.48 MHz`（13.56 处只损 0.3 dB，相对旧的 254 pF 净得 **+16.4 dB / 电压 6.6×**）✓。
+库仓新增 `Cap-Adapter-SOT23-10-190pF`（几何/连接器与旧件逐字节相同 ⇒ `swap_c4_190p.py` 只换身份 ✓），
+闸门结果一字未变 ✓。
 
 ### 清理（2026-11-06 ✓）
 

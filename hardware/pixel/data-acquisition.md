@@ -1061,6 +1061,38 @@ Phase D/E 全靠它抓 `PC6` 的 WS2812 遥测，但图上只有 `WCH-LinkE` ✗
 > ★ 顺手记的**Fritzing 改进意见**：面包板上 **Ctrl + 拖 = 只动本体、脚留在原孔** ✓
 > —— 见 [`fritzing-wishlist.md`](fritzing-wishlist.md) §1（用户 2026-12-09 提 ✓）。
 
+### 10.29 ★★ `C4` 定值 190 pF ⇒ 新增库件 `Cap-Adapter-SOT23-10-190pF` ＋ 台架图换件（2026-12-10 ✓）
+
+nanoVNA 在台架上把值量准了（四次读数、四种电容，`L` 互差 1% ✓，见
+[`bench-instruments.md`](bench-instruments.md) §B2c-5…§B2c-9）⇒ **`C4` 从 `254 pF` 改成 `190 pF`**
+（`160 ∥ 30`，手边没有 `150 pF` ⇒ 用了 `160 ∥ 30 ∥ 10` 再摘掉那只 `10 pF` ✓）。
+
+**库仓**（`fritzing-parts-langhua` ✓）：
+
+| 项 | 做法 |
+|---|---|
+| 新件 | `svg/Cap-Adapter-SOT23-10-190pF/`（**从 254 pF 那件复制后改** `PART_ID` / `VALUE` / `CAPS` / `CAP_PAIRS` / `UNUSED` ＋ 文案 ✓）|
+| 板上 | 焊**两只** `0603`：`1–10` = 160 pF、`2–9` = 30 pF；**第 3 个焊位空着** ✓（`3–8` 那排只有焊盘、没有件 ✓）；`4/5/6/7` 仍是空脚 ✓ |
+| 几何 | **一个字节没动** ✓ —— 10.16 × 12.7 mm、两列过孔 7.62 mm、10 个连接器同号同序 ⇒ **两件可互换、落点不动** ✓ |
+| 差异 | 面包板丝印 `C4 160+30` / `190 pF` ✓；原理图 2 只电容 ＋ 注解 `190 pF = 160(1-10) + 30(2-9)` ✓；PCB 只剩 2 对焊盘、画布 **3.3 × 2.3 mm** ✓（原来是 3.3 × 3.3）|
+| 顺带修的 | `.fzp` 的 `part number` 原来写死成 `Cap-Adapter-SOT23-10` ✗ ⇒ 改成 `%s`（= `PART_ID`）✓ |
+| 登记 | `README` 表 ＋ `共 N 个元件`（139 → **140**）/`144 个 .fzpz` ✓、`make_preview.SHEETS` ✓、`make_fzb` 的「转接小板」小节 ✓、`docs/preview/*.svg` ＋ `fzb/*.fzb` 重生成 ✓ |
+| 部署 | `check_deploy.py <件> --fix` ✓（`parts/user` ＋ `svg/user/{icon,breadboard,schematic,pcb}` ✓）、`make_fzb.py` 重写 7 个箱 ✓ |
+| 闸门 | `run_checks.py` **6 过 / 0 不合格** ✓（G5 只跑了改动件 ✓；`schem_check` 对"非矩形符号"跳过 ✓）|
+
+**主仓**（本仓 ✓）：脚本 `swap_c4_190p.py` 只改实例身份
+（`moduleIdRef` / `path` / `capacitance` / `composition` / `part number` / `package`），
+**几何、孔名、导线、`EXPECT` 一个字没动** ✓。
+
+| 判据 | 换件前 | 换件后 |
+|---|---|---|
+| `bb_precheck` | ①–⑨ 全 ✓ | ①–⑨ 全 ✓ |
+| `bb_probe` | 13 张网 ✓ | 13 张网 ✓（12/13 连通成一片 ＋ `SWIO` 只 1 只脚不判 ✓）|
+| `audit_layout` ② / ④ / ⑥ | 1 / 3 / 5（共 9）| **1 / 3 / 5（共 9）** ✓ 一字不变 |
+| `render_bb` | 28 零件 / 57 段 | 28 零件 / 57 段 ✓（`C4` 的 svg 换成新的 ✓ 脚位自检 8/8 落孔 ✓）|
+
+> ★ 254 pF 那件**留着** ✓（`Cap-Adapter-SOT23-10` 仍在库里 ✓）—— §B4 的 A/B 还要拿它对照 ✓。
+
 
 
 ## 11. ★★ 台架仪器化：脉冲场 ＋ 五台仪器（2026-11-26 ✓）
