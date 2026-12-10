@@ -6,31 +6,55 @@
 > 为什么非要做治具 ✗：`C4` 换值后 `BR+` 要差 **6 倍**，而线圈与天线的**距离差 2 mm、或朝向翻个面**
 > 就能吃掉其中一大半 ⇒ A/B 两次的几何必须**机械保证一致**，靠手摆是做不到的 ✓
 
+## 归属：台架治具，不进量产链
+
+| 链路 | 出口 | 用途 |
+|---|---|---|
+| 产品外壳 | Blender → **blender2step（STEP）** → FreeCAD 验证 → 模具厂 | 量产 |
+| **台架治具（本件）** | **Blender → STL → 切片打印** | 自制工具，不需要模具 ✓ |
+
 ## 文件
 
 | 文件 | 说明 |
 |---|---|
-| `rc522_field_source.scad` | 参数化源文件（改尺寸/间隔都改这里）|
-| `part_base.scad` / `part_frame.scad` | 导出用（`use` 主文件、各调一个模块）|
-| `base.stl` / `frame.stl` | 已生成，可直接切片打印 |
+| `rc522_field_source.py` | **Blender 5.x 参数化建模脚本**（尺寸全部集中在文件顶部，一处定义 ✓）|
+| `base.stl` / `frame.stl` | 已生成，可直接切片 |
 | `base_iso.png` / `frame_iso.png` | 预览 |
+
+重新生成（后台跑，不用开界面）：
+
+```bat
+"C:\Program Files\Blender Foundation\Blender 5.0\blender.exe" -b -P rc522_field_source.py
+```
+
+> ★ 本机 Blender 在 `F:\Program Files\Blender Foundation\Blender 5.0`。
+> ★ **已知问题**：Blender 5.0 + `io_mesh_3mf` 1.0.2 导出 3MF 会报
+> `TypeError: Export3MF.__init__() takes 1 positional argument but 2 were given`
+> （算子初值签名变了；把 `export_3mf.py` 里 `def __init__(self)` 改成
+> `def __init__(self, *args, **kwargs)` 并 `super().__init__(*args, **kwargs)` 即可）
+> ⇒ 现在只出 **STL**；切片软件都吃 STL，不影响打印 ✓
+
+## 校验（已跑过 ✓）
+
+| 件 | 包围盒 | 非流形边 | 体积 |
+|---|---|---|---|
+| `base` | 84 × 92 × 6 mm | **0** ✓ 闭合 | 20.8 cm³ |
+| `frame` | 71 × 79 × 5.6 mm | **0** ✓ 闭合 | 8.5 cm³ |
 
 ## 零件清单
 
 | 件 | 数量 | 备注 |
 |---|---|---|
-| `base`（打印） | 1 | |
-| `frame`（打印） | 1 | |
-| **M3 尼龙柱**（M3×5/8/10/12）| 4 | ★ **必须尼龙/塑料**，别用黄铜柱 —— 金属靠近天线会失谐 ✗ |
+| `base`（打印）| 1 | 84×92×6 |
+| `frame`（打印）| 1 | 71×79×5.6 |
+| **M3 尼龙柱**（5/8/10/12 mm）| 4 | ★ **必须尼龙/塑料**，别用黄铜柱 —— 金属靠近天线会失谐 ✗ |
 | M3×6 自攻螺丝 | 4 | 把 RC522 固定到 4 个支撑柱上 |
-| M3×8 螺丝 | 4 | 从下面把底板拧到尼龙柱上 |
-| M3×8 螺丝 | 4 | 从上面把托框拧到尼龙柱上 |
+| M3×8 螺丝 | 8 | 4 颗从下面拧到底板、4 颗从上面拧到托框 |
 
 ## 打印
 
 - 材料 **PLA/PETG**，**不要**用导电耗材 ✗
 - 层高 0.2 mm、填充 20%、**不需要支撑**（两个件都是"面朝下"就能打）
-- 底板朝下放、托框朝下放（定位台朝上）
 
 ## 间隔怎么定
 
@@ -43,24 +67,17 @@ gap（天线面 → 线圈板底面）= 尼龙柱长 + 4.0（托框厚）−（3
 |---|---|---|---|---|
 | 间隔 `gap` | 4.4 mm | **7.4 mm** | 9.4 mm | 11.4 mm |
 
-A/B 时把高度调到 `BR+` 落在 **0.5–1.5 V**（太高就换更长的柱子，太低就换短的）。
+A/B 时把高度调到 `BR+` 落在 **0.5–1.5 V**（太高换更长的柱子，太低换短的）。
 
 ## 打之前先量这 5 个数（卡尺）
 
-`rc522_field_source.scad` 顶部「用户尺寸」：
+`rc522_field_source.py` 顶部的常量：
 
 | 变量 | 量什么 | 默认值 |
 |---|---|---|
-| `rcc_w` / `rcc_l` | RC522 板宽 / 板长 | 40 / 60 mm |
-| `rcc_hx` / `rcc_hy` | 4 个安装孔的横向 / 纵向孔距 | 32 / 52 mm |
-| `coil` | 被测线圈板 `L1` 的边长 | 24 mm |
-
-改完重新导出：
-
-```bat
-openscad -o base.stl  --export-format binstl part_base.scad
-openscad -o frame.stl --export-format binstl part_frame.scad
-```
+| `RCC_W` / `RCC_L` | RC522 板宽 / 板长 | 40 / 60 mm |
+| `RCC_HX` / `RCC_HY` | 4 个安装孔的横向 / 纵向孔距 | 32 / 52 mm |
+| `COIL` | 被测线圈板 `L1` 的边长 | 24 mm |
 
 ## 用法
 
