@@ -101,6 +101,38 @@
  */
 #define TICKS_PER_MS 1000u              /* ★ 实测 ≈1 MHz（不是 HCLK 的 24000 ✗）*/
 
+/* ── 微秒延时（2026-12-14 新增：WS2812 的**帧间复位**要用它 ✓）
+ *
+ * ★ 为什么需要：这颗 WS2812B 的复位门限 **> 280 µs**，而 `emit()` 连发 4 帧时帧间隔只有
+ *   53–56 µs（逻辑分析仪实测 `e1-nofield.sr` / `e2-2cm.sr`）⇒ 4 帧被灯当成**一串连续数据**，
+ *   唯一的像素只吃下**第一帧**（遥测标记 `R=0xA5`）⇒ 灯永远显示标记色（无场=刺眼红），
+ *   最后一帧（真正的显示色）**一次也没上过灯** ✗。
+ *   ⇒ 每帧之间插 **≥300 µs 低电平**，让每帧独立锁存，最后一帧才会留在灯上 ✓
+ *
+ * ★ 计数口径同 `delay_ms`：**1 µs = 1 个计数**（TICKS_PER_MS = 1000 ⇒ 1 MHz）✓
+ */
+static inline void delay_us(uint32_t us)
+{
+    uint32_t t0;
+    uint32_t guard = 4000u;
+
+    SYSTICK_CTLR = 1u;
+    t0 = SYSTICK_CNTL;
+    while (SYSTICK_CNTL == t0 && --guard) {
+        __asm__ volatile("nop");
+    }
+    if (guard == 0u) {              /* 计数不动 ⇒ 空循环兜底（≈6 周期/圈 @24 MHz ⇒ 4 圈/µs）*/
+        uint32_t n = us * 4u;
+        while (n--) {
+            __asm__ volatile("nop");
+        }
+        return;
+    }
+    t0 = SYSTICK_CNTL;
+    while ((uint32_t)(SYSTICK_CNTL - t0) < us) {
+    }
+}
+
 static inline void delay_ms(uint32_t ms)
 {
     uint32_t ticks = ms * TICKS_PER_MS;
