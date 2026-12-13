@@ -585,7 +585,7 @@ def main(argv=None):
         print(f"解出 WS2812 帧: {len(frames)} 帧")
         if not frames:
             print("没有解出任何帧。检查：\n"
-                  "  · 是不是抓到了 `PC6`（`pin20A`）而不是别的脚（`--channel`）\n"
+                  "  · 是不是抓到了 `PC6`（`pin23A`）而不是别的脚（`--channel`）\n"
                   "  · 采样率是否 ≥ 8 MS/s（位宽 0.375/0.75 µs，24 MHz 最稳）\n"
                   "  · 试 `--thresh-us 0.5` 或 `--thresh-us 0.7`", file=sys.stderr)
             return 1
@@ -596,7 +596,7 @@ def main(argv=None):
         print(f"解出 WS2812 帧: {len(frames)} 帧")
         if not frames:
             print("没有解出任何帧。检查：\n"
-                  "  · 是不是抓到了 `PC6`（`pin20A`）而不是别的脚\n"
+                  "  · 是不是抓到了 `PC6`（`pin23A`）而不是别的脚\n"
                   "  · 采样率是否 ≥ 8 MS/s（位宽 0.375/0.75 µs，24 MHz 最稳）\n"
                   "  · 试 `--thresh-us 0.5` 或 `--thresh-us 0.7`", file=sys.stderr)
             return 1
