@@ -34,24 +34,33 @@ def main(argv):
             break
     have = {n for n, _, _, _ in items}
 
-    # ① 补内嵌件
+    # ① 补 / 更新内嵌件（**以库里的 fzpz 为准**：缺的补上、旧的换成新的 ✓）
     refs = sorted(set(re.findall(r'path="[^"]*[/\\]([^/\\"]+)\.fzp"', text)))
     added = []
     for ref in refs:
         pz_path = os.path.join(LIB_FZPZ, ref + ".fzpz")
         if not os.path.isfile(pz_path):
             continue
-        if ("part.%s.fzp" % ref) in have:
-            continue
         pz = zipfile.ZipFile(pz_path)
-        k = 0
+        k = k2 = 0
         for n2 in pz.namelist():
-            if (n2.startswith("svg.") or n2.startswith("part.")) and n2 not in have:
-                items.append((n2, pz.read(n2), (2026, 12, 14, 0, 0, 0), zipfile.ZIP_DEFLATED))
+            if not (n2.startswith("svg.") or n2.startswith("part.")):
+                continue
+            data = pz.read(n2)
+            if n2 not in have:
+                items.append((n2, data, (2026, 12, 14, 0, 0, 0), zipfile.ZIP_DEFLATED))
                 have.add(n2)
                 added.append(n2)
                 k += 1
-        print("  ＋内嵌 %-24s (%d 个文件)" % (ref, k))
+            else:
+                for i, (n3, d3, dt3, ct3) in enumerate(items):
+                    if n3 == n2:
+                        if d3 != data:
+                            items[i] = (n3, data, dt3, ct3)
+                            k2 += 1
+                        break
+        if k or k2:
+            print("  ＋内嵌 %-24s (新增 %d 个 / 更新 %d 个)" % (ref, k, k2))
 
     # ② 改 .fz 名
     new_fz = stem + ".fz"
