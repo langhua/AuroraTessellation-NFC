@@ -8995,6 +8995,10 @@ python bench_decode.py capture.sr --out out.csv --marks
 **为什么不是"再加一颗转接板"** ✗：板面太密 —— `BR+` 的 `col16` 上半总线 `F/G/H/J` 全占，
 只剩 `pin16I` 且在 `R1` 本体框内（`audit_layout` ④：物理插不进）；强塞第二颗会多出 6 处违规 ✗。
 
+★ **元件库已补齐**（`fritzing-parts-langhua` 仓，2026-12-14）：`BAT54C-Ada7510`（双管共阴 KL3）、
+`AO3401-Ada7510`（P 沟道 MOS A19T）、`BS250`（TO-92 直插）⇒ `pixel-breadboard108.fzz` 里的 `D4`
+是**真正的 `BAT54C-Ada7510` 件**（原理图 = 两只二极管阴极都汇到脚 3 ✓），不再是贴标签。
+
 **装完必须复验三条**（`BAT54C` 的反向漏电会经 `R6` 抬高 `BR+`，理论上 <10 mV ✓ 但要量）：
 
 | # | 量什么 | 通过线 |
@@ -9075,6 +9079,11 @@ python bench_decode.py capture.sr --out out.csv --marks
 ★ 为什么**没有**做进 `.fzz`：元件库 `fritzing-parts-langhua` 里没有这颗 P-MOS 的面包板件
 （`AO3401`/`BS250` 都没有）⇒ 台架上按上面三条线**飞线搭一下**即可 ✓；
 要是想让图也一致，得先在元件库里新增这个件（另开工单）。
+
+> ★★ **2026-12-14 已补齐（本条作废 ✓）**：`fritzing-parts-langhua` 仓已新增并部署
+> **`AO3401-Ada7510`**（SOT-23 ＋ 7.5×10 转接板，丝印 `A19T`；`connector0`=G、`connector1`=S、
+> `connector2`=D）与 **`BS250`**（TO-92 直插，脚距 2.54 mm，连接器名 `1/2/3`）。
+> ⇒ 现在可以直接把 `AO3401-Ada7510` 拖进台架图摆位 ✓（`.fzz` 里还没画，需要的话下一轮补）。
 
 
 

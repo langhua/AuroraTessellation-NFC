@@ -128,10 +128,12 @@ def main(argv):
     if 'connectorId="pin34F"' not in blk:
         raise SystemExit("`D4` 的 `pad2` 不在 `pin34F` ✗（几何变了，脚本要重算）")
 
-    new = blk.replace('<property name="part number" value="BAT54-Ada7510" />',
+    new = blk.replace('moduleIdRef="BAT54-Ada7510"', 'moduleIdRef="%s"' % NEW_ID)
+    new = new.replace('/BAT54-Ada7510.fzp"', '/%s.fzp"' % NEW_ID)
+    new = new.replace('<property name="part number" value="BAT54-Ada7510" />',
                       '<property name="part number" value="%s" />' % NEW_ID)
-    if NEW_ID not in new:
-        raise SystemExit("`part number` 没换成功 ✗")
+    if NEW_ID not in new or "BAT54-Ada7510" in new:
+        raise SystemExit("换件没换干净 ✗（还残留旧 id）")
     text = text[:ms[0].start()] + new + text[ms[0].end():]
 
     k = text.rindex("</instances>")

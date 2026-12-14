@@ -2552,9 +2552,13 @@ rem 烧 build\min-bringup.hex
 ★ 台架图：`pixel-breadboard107.fzz`（`swap_d4_bat54c.py` 生成 ✓，`audit_layout` 违规数与 106 相同 = 9 ✓，
 `bb_probe` 网表 13 张全对 ✓）；跳线走 `pin34J` →（`y=45` 空档折线）→ `pin17J`，避开所有既有接线孔 ✓
 
-> ★ **诚实标注** ✗：图上 `D4` 的 `moduleIdRef` 仍是 `BAT54-Ada7510`（**封装一样**、三个焊盘一样），
-> 只把 `part number` 写成 `BAT54C-Ada7510`；**原理图符号仍是单管** ✗ ⇒ 台架图**只作摆位/接线依据** ✓，
-> 别拿它的原理图视图当电气依据 ✗（要正式图就得在 `fritzing-parts-langhua` 里新增 `BAT54C-Ada7510` 件）。
+> ★ **元件库已补齐**（2026-12-14 ✓，`fritzing-parts-langhua` 仓）：新增并已部署 3 件 ——
+> **`BAT54C-Ada7510`**（双管共阴，丝印 `KL3`；原理图 = 两只二极管**阴极都汇到脚 3** ✓）、
+> **`AO3401-Ada7510`**（P 沟道 MOS，丝印 `A19T`）、**`BS250`**（TO-92 直插 P-MOS）。
+> ⇒ 台架图 `pixel-breadboard108.fzz` 里的 `D4` **就是真正的 `BAT54C-Ada7510`** 了 ✓
+> （`moduleIdRef` / `path` / `part number` 全换掉，不再是"贴标签"✗）。
+> `BS250` 的连接器名只用 `1/2/3` —— TO-92 的 G/S/D 顺序各厂不同，**插前用万用表自检**：
+> `D→S` 通（体二极管 ≈0.5–0.7 V）、`S→D` 不通、`G` 与另两脚都不通 ✓
 
 ### 9.3 备选：把桥改成"单端二极管"（只在 C4 仍不够时 ✓）
 
