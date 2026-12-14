@@ -114,6 +114,24 @@ NETS["5V"] = [p for p in NETS["5V"]
 NETS["GND"].append(("U2", "GND"))
 NETS["5V_IN"] = [("J1", "#1"), ("J2", "#1"), ("U2", "VI+")]
 
+# ── ⑤e ★★ 2026-12-14：**ESD / 瞬态钳位 3 颗双向 TVS**（`add_esd_tvs.py` 生成 111）──
+#   背景 ✗：这块板子原来**一个 ESD 器件都没有**（只有 D3/D4/R5/R6 这些"顺带"的钳位，见 README §71.9）
+#   三处（都是"相邻两个孔" = 库里 `TVS-Ada2P` 的 100 mil 双孔）：
+#     · `D5`：`5V` 轨 ↔ `GND` 轨 —— `pin62J`(→Y 轨) ＋ `pin63J`(→Z 轨)
+#     · `D6`：`5V_IN` ↔ `GND`   —— `pin59H`(`U2.GND` bus) ＋ `pin60H`(`U2.VI+` = `5V_IN`)
+#              ★ 它同时**保住了 `CH213` 的 5.5 V 上限**（正向 ESD 打到进线端时先由它泄放 ✓）
+#     · `D7`：`SWIO` ↔ `GND`    —— `pin25B`(`U1.SWIO` 那条 bus) ＋ `pin24B`(→`pin24X` = X 轨 = GND)
+#              ★ 这是 MCU 上**唯一裸着的信号脚**（`TP1` 不在这张视图里 ⇒ 以前它连"看不出来"都算不上）
+#   ★ 件是**双向** TVS（`SMAJ5.0CA` 一类）⇒ 脚 1/2 不分极性，插反也不会把 5 V 短到地 ✓
+EXPECT["5V"] = EXPECT["5V"] | {"D5.connector0"}
+EXPECT["GND"] = EXPECT["GND"] | {"D5.connector1", "D6.connector0", "D7.connector0"}
+EXPECT["5V_IN"] = EXPECT["5V_IN"] | {"D6.connector1"}
+EXPECT["SWIO"] = EXPECT.get("SWIO", set()) | {"D7.connector1"}
+NETS["5V"].append(("D5", "1"))
+NETS["GND"].extend([("D5", "2"), ("D6", "1"), ("D7", "1")])
+NETS["5V_IN"].append(("D6", "2"))
+NETS.setdefault("SWIO", [("TP1", "#1"), ("U1", "SWIO")]).append(("D7", "2"))
+
 # ── ⑤ 逻辑分析仪 `LA0`（nanoDLA，2026-12-08 ✓）只量 `PC6` 与共地 —— 见 `bench-instruments.md` §D2 ──
 #   · `connector0` = **CH0** ⇒ 挂 `LED_DIN`（`pin49F`，经 `pin49J ↔ pin20B` 接进 `bus20A-E` ✓）
 #   · `connector4` = **GND** ⇒ 挂 `GND`（`pin53F`，经 `pin53G ↔ pin53Z` 接 Z 轨 ✓）
