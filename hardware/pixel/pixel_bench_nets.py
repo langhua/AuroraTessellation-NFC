@@ -89,7 +89,7 @@ EXPECT["5V"] = (EXPECT["5V"] - {"D4.connector0"}) | {"D4.connector2"}
 #   ```
 #   · pad1 = `A1` → `RC`（`pin32F`，不动 ✓）
 #   · pad3 = `K`  → `5V`（`pin33F`，不动 ✓）
-#   · pad2 = `A2` → **`BR+`**（`pin34F` 原来空着 ⇒ 现在用它 ✓，跳线 `pin34G`→`pin17H`）
+#   · pad2 = `A2` → **`BR+`**（`pin34F` 原来空着 ⇒ 现在用它 ✓，跳线 `pin34F` → `pin17J`）
 #   ⇒ `BR+` 从"只靠器件耐压兜着"变成"钉在 5 V+Vf ≈ 5.3 V" ✓（见 `README.md` §七十一.7）
 #   ★ 反向漏电方向 5 V → `BR+`，经 `R6`(100 kΩ) 抬高 <10 mV ✓ 对 500 mV 门限无影响 ✓
 #   ★ 无源（未上电）时贴近强场会被这只二极管"寄生供电" ⇒ 灯可能微亮/闪一下，不是故障 ✓
@@ -120,16 +120,10 @@ NETS["COIL_B"].append(("C4", "#3"))
 EXPECT["COIL_A"] = EXPECT["COIL_A"] | {"C4.connector7"}
 EXPECT["COIL_B"] = EXPECT["COIL_B"] | {"C4.connector2"}
 
-# ── ⑤b `D5` = **`BR+` 过压钳位**（`BAT54-Ada7510`，2026-12-14 加 ✓）──
-#   为什么 ✗：`D4` 只钳 `RC`（保 MCU ✓），**`BR+` 本身没有钳位** ✗ ⇒ 只靠 `C1/C2` 16 V、
-#   `C4` 50 V、`D3` 70 V 的器件耐压兜着。实测 ~100 mW 级源（手机/RC522）贴死只有 5.8 V ✓，
-#   但 1 W 级读头（+10 dB）估算 ⇒ 18 V ⇒ **超 `C3` 的 16 V 档** ✗ ⇒ 加这只把 `BR+` 钉在 ≈5.3 V。
-#   接法：`BR+` ──|>|── `5V`（pad1=A → `pin11F`；pad3=K → `pin12F`；pad2=nc → `pin13F` 悬空）
-#   跳线：`pin11F`→`pin16I`（`bus16F-J` = `BR+`）、`pin12F`→`pin12Y`（Y 轨 = `5V`）
-#   ★ 反向漏电方向是 **5 V → `BR+`** ⇒ 给 `BR+` 注入 <0.1 µA ⇒ 经 `R6`(100 kΩ) 抬高 <10 mV ✓
-#     （`BAT54` 在 5 V 反偏下典型漏电远小于 30 V 时的 2 µA ✓，对 500 mV 门限无影响 ✓）
-NETS["BR+"].append(("D5", "anode"))
-NETS["5V"].append(("D5", "cathode"))
+# ── ⑤b ~~`D5` = `BR+` 过压钳位~~ **作废 ✗**（2026-12-14 用户否掉，见 ⑤c）──
+#   原计划再塞一颗 `BAT54-Ada7510`（pad1=A → `pin11F`、pad3=K → `pin12F`、跳线回 `bus16F-J` 与 Y 轨），
+#   但台架太密：多这一颗会让 `audit_layout` ①/②/④ 各多几处违规 ✗
+#   ⇒ 改成 **`D4` 换 `BAT54C`（双管共阴）一颗同钳 `RC` 与 `BR+`** ✓（上面 ⑤c）
 
 # ── 颜色 ✓（只能取官方配色表 ✓，`breadboardView` 那节 ✓；见 `pixel_nets.py` 的说明 ✓）──
 #   ★ `LED_DIN_L` 与 `LED_DIN` **同色** ✓：它们是**同一根信号**、只隔一个串阻 ✓

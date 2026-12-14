@@ -21,28 +21,38 @@ BAT54C（KL3）：1=A1     2=A2          3=K（共阴）
 | `pin34F`（`connector1`）| n.c. | **A2** | ← **新用途：钳 `BR+`** ✓ |
 
 ⇒ 一颗双管同时钳 `RC` 和 `BR+` 到 5 V ✓；封装/引脚间距/转接板完全一样 ✓
-⇒ 只多一根跳线：`pin34I`（`bus34F-J` = `pad2` = `A2`）→ `pin17H`（`bus17F-J` = **`BR+`** ✓）
+⇒ 只多一根跳线：`pin34F`（pad2 = `A2`）→ `pin17J`（`bus17F-J` = **`BR+`** ✓）
 
-★ 为什么跳线从 `pin34I` 起、不从 `pin34F` 起 ✗：
-  ① 一个孔只能有**一个**端点（`audit_layout` ① 会报"插脚＋导线端点"）⇒ 走同一 bus 的相邻空孔 ✓
-  ② `pin34G` 虽空，但**已被三根既有导线盖住 78%**（`audit_layout` ② 实测）⇒ 会误判遮挡 ✗
-  ⇒ 取 `pin34I`（同 bus、空、且不在任何本体框内 ✓）
-★ `pin17H` 是 `col17` 上半总线上离 `pad2` 最近、且**不在任何本体框内**的空孔
-  （`R1` 框到 `x=153.9`、`C1` 框到 `x=166` ⇒ `pin17H` 的 `x=162, y=81` 落在两框之外 ✓）
+★ 跳线**必须从 `pin34F`（pad2 自己的孔）起** ✓ —— 用户 2026-12-14 直接指出
+  "`D4.2` 物理上没有连线" ✗（旧版从同一 `bus34F-J` 的 `pin34J` 起，图上看着像没接线 ✗）。
+★ 走向：`pin34F` →（竖）`y=49.5` 空档 →（横）→（竖）`pin17J`（3 段折线 ✓）
+  · `y=49.5` 落在 `Y` 轨(36) 与 `J` 行(63) 之间，**这一带没有孔** ⇒ 横穿不遮任何接线孔 ✓
+  · 竖段在 `col34`、`col17` 上，两列的 `G/H/I` 都没接线 ⇒ 遮挡 0 ✓
+  · 代价：① 会报 1 处"插脚＋导线端点同孔" ✓ —— 这正是**跳线插在 pad2 那个孔里**的物理事实 ✓
+★ 孔位坐标**一律借 `bb_compare.hole_xy(h, board_off())`** ✓：这张图的板子挪过（偏移 `(-18,+18)`），
+  手算 `9*col+9` 会整体偏 3 列 ✗（踩过：跳线画到 `col37` 上，`audit_layout` ② 才把它照出来 ✓）
+★ 跳线 `modelIndex` **运行期取 `max+1`** ✓：写死 `90018151` 会与既有 `Wire90018151..3` **撞号** ✗
+  （`bb_probe` 会把两条不相干的线并成一根 ⇒ 假的"短接"✗）
 """
 import re
 import sys
 import zipfile
 
+import toolpaths                                             # noqa: E402  通用工具只在库仓 ✓
+import bb_compare as BC                                      # noqa: E402  孔位尺子**只认这一份** ✓
+
 TITLE = "D4"
 NEW_ID = "BAT54C-Ada7510"
-MI_W = 90018151
+OLD_ID = "BAT54-Ada7510"
+PART_ZIP = r"F:\git\fritzing-parts-langhua\fzpz\BAT54C-Ada7510.fzpz"   # 内嵌用（自包含 ✓）
+MI_W = None      # ★ 运行期算：`max(modelIndex)+1` ✓（写死会撞上既有 `Wire90018151..3` ✗）
 C_BR = "#ab58a2"
-JMP = ("pin34J", "pin17J")
-LANE_Y = 45.0   # ★ 走线通道：`Y` 轨(36) 与 `J` 行(63) 之间**这一带没有孔** ⇒ 横穿不遮任何孔 ✓
+JMP = ("pin34F", "pin17J")
+LANE_Y = 49.5   # ★ 走线通道：`Y` 轨(36) 与 `J` 行(63) 之间**这一带没有孔** ⇒ 横穿不遮任何孔 ✓
 ROW_Y = {"Z": 9.0, "Y": 18.0, "J": 45.0, "I": 54.0, "H": 63.0, "G": 72.0, "F": 81.0,
          "E": 108.0, "D": 117.0, "C": 126.0, "B": 135.0, "A": 144.0, "X": 171.0, "W": 180.0}
-OX, OY, BOARD_MI = 9.0, 18.0, "5785"
+BOFF = (0.0, 0.0)   # ★ 板位偏移（运行期由 `BC.board_off()` 算 ✓ —— 这张图的板子挪过 ✗）
+OX, OY, BOARD_MI = None, None, "5785"
 
 
 def num(v):
@@ -50,8 +60,12 @@ def num(v):
 
 
 def hole_xy(h):
-    m = re.fullmatch(r"pin(\d+)([A-Z])", h)
-    return (int(m.group(1)) * 9.0 + OX, ROW_Y[m.group(2)] + OY)
+    """孔 → sketch 坐标 ✓（★ 借 `bb_compare` 的尺子：手算 `9*col+9` 会偏 3 列 ✗）"""
+    p = BC.hole_xy(h, BOFF)
+    if p is None:
+        raise SystemExit("孔名不认识：%s ✗" % h)
+    return p
+
 
 
 def wire_block(mi, a, b, color):
@@ -112,11 +126,17 @@ def polywire(mi_a, mi_b, mi_c, start_hole, end_hole, y_lane, color):
 
 
 def main(argv):
+    global MI_W, BOFF
     src, out = argv[0], argv[1]
     z = zipfile.ZipFile(src)
     items = [(i, z.read(i.filename)) for i in z.infolist()]
     name = [n for n in z.namelist() if n.endswith(".fz")][0]
     text = z.read(name).decode("utf-8")
+    BOFF = BC.board_off(src, quiet=True)
+    print("  板位偏移 %s ⇒ pin34F=%s、pin17J=%s ✓"
+          % (BOFF, hole_xy("pin34F"), hole_xy("pin17J")))
+    MI_W = max(int(v) for v in re.findall(r'modelIndex="(\d+)"', text)) + 1
+    print("  跳线 modelIndex 用 %d..%d（避开既有 id ✓）" % (MI_W, MI_W + 2))
 
     ms = [m for m in re.finditer(r"[ \t]*<instance\b.*?</instance>", text, re.S)
           if "<title>%s</title>" % TITLE in m.group(0)]
@@ -137,6 +157,7 @@ def main(argv):
     text = text[:ms[0].start()] + new + text[ms[0].end():]
 
     k = text.rindex("</instances>")
+    # ★ 折线（3 段）：从 **pad2 自己的孔**出发 → 抬到 `y=45` 的空档 → 横穿 → 落到 `BR+` 总线 ✓
     text = (text[:k]
             + polywire(MI_W, MI_W + 1, MI_W + 2, JMP[0], JMP[1], LANE_Y, C_BR)
             + text[k:])
@@ -146,7 +167,7 @@ def main(argv):
     hv = re.search(r"<breadboardView[^>]*>.*?</breadboardView>", bblk, re.S)
     bv = hv.group(0)
     nv = bv
-    for hole, mi, cid in ((JMP[0], MI_W, "connector0"), (JMP[1], MI_W + 2, "connector1")):
+    for hole, mi, cid in ((JMP[0], MI_W, "connector0"), (JMP[1], MI_W, "connector1")):
         decl = ('<connect connectorId="%s" modelIndex="%d" layer="breadboardWire"/>' % (cid, mi))
         anchor = 'connectorId="%s" layer="breadboardbreadboard"' % hole
         if anchor in nv:
@@ -163,13 +184,30 @@ def main(argv):
             print("  ＋孔 %s 新建声明 ✓" % hole)
     text = text.replace(bv, nv)
 
+    # ★ 内嵌件也要换 ✓（否则 `.fzz` 里还是旧 `BAT54-Ada7510` 的 fzp/svg ⇒ 换台机器打开会缺件 ✗）
+    keep, dropped = [], []
+    for info, data in items:
+        fn = info.filename
+        if fn == "part.%s.fzp" % OLD_ID or (fn.startswith("svg.") and ".%s_" % OLD_ID in fn):
+            dropped.append(fn)
+            continue
+        keep.append((info, data))
+    pz = zipfile.ZipFile(PART_ZIP)
+    added = []
+    for n2 in pz.namelist():
+        if n2.startswith("svg.") or n2.startswith("part."):
+            zi = zipfile.ZipInfo(n2, date_time=(2026, 12, 14, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            keep.append((zi, pz.read(n2)))
+            added.append(n2)
+    print("  －内嵌旧件 %d 个、＋新件 %d 个 ✓" % (len(dropped), len(added)))
+
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
-        for info, data in items:
+        for info, data in keep:
             if info.filename == name:
                 data = text.encode("utf-8")
             zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
-            zi.compress_type = info.compress_type
-            zi.external_attr = info.external_attr
+            zi.compress_type = zipfile.ZIP_DEFLATED
             zo.writestr(zi, data)
 
     print("✓ `D4`：BAT54（KL1）→ **BAT54C（KL3）**；pad1=A1→`RC` ✓、pad3=K→`5V` ✓、pad2=**A2**")
