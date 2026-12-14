@@ -37,9 +37,25 @@ C_BOARD = "5785"
 SCALE = 0.09                      # svg 单位(1/1000 in) → sketch 单位(1/90 in)
 PIN = {"connector0": (50.0, 50.0), "connector1": (150.0, 50.0)}   # 5.08×2.54 mm 载板：孔心在板中线
 
+# 位号 → (脚 1 孔, 脚 2 孔)
+#   ⚠ **脚 1 永远是"左边那个焊盘"**（丝印 `1` 那侧、画着阴极带）—— 零件的两孔在 svg 里是
+#     `x=50` 与 `x=150`（不可镜像），所以"脚 1 朝哪个孔"由**孔对的位置**决定，不能靠交换元组 ✓
+#     · `D5`：`pin62J`(左) → 跳去 Y 轨 = `5V` ✓ ⇒ 脚 1 = 热侧
+#     · `D6`：`pin59H`(左) = `U2.GND` ⇒ **脚 1 = GND 侧**（另一头 `pin60H` = `5V_IN`）
+#     · `D7`：`pin24B`(左, 跳去 X 轨 = `GND`) ⇒ **脚 1 = GND 侧**（另一头 `pin25B` = `U1.SWIO`）
+#   ⇒ 用**双向**件（`PESD5V0S1BA`）时无所谓 ✓；
+#     用**单向**件（`D7` 的 `TPD1E05U06`）时**必须让器件的阴极（`I/O` 端）朝 `SWIO`** ⇒
+#     实物把载板**转 180° 插**（或焊的时候反过来焊）⚠ 插反 ⇒ `SWIO` 被正向钳到 ≈0.7 V ✗
 PLACE = {"D5": ("pin62J", "pin63J"),
          "D6": ("pin59H", "pin60H"),
          "D7": ("pin24B", "pin25B")}
+
+# 实物料号（**按漏电/结电容选**，手册值见 README §9c ✓ 2026-12-14 用户定"按推荐改"）
+#   · 轨上：`PESD5V0S1BA`（SOD-323，双向，35 pF，5 nA typ / 100 nA max，130 W / 12 A）
+#   · 信号脚：`TPD1E05U06`（SOD-523，单向，0.42 pF，0.01 nA typ / 10 nA max）
+#   ⚠ 原来是 `SMAJ5.0CA` —— 漏电 max 1600 µA（比 R6 的 2 µA 大 3 个数量级）、Cj ≈1–2 nF
+#     ⇒ 吃掉无源感应的能量、还会把 1 MHz 的 SWIO 抹平 ✗（111 → 112 就为换这个）
+MPN = {"D5": "PESD5V0S1BA", "D6": "PESD5V0S1BA", "D7": "TPD1E05U06"}
 
 # 跳线：(孔A, 孔B, 中间拐点[(x,y)…], 颜色)
 #   ★ 两个实测坑 ✗（2026-12-14）：
@@ -85,7 +101,7 @@ def wire(mi, ax, ay, bx, by, color, end_a, end_b):
                conn("connector0", *end_a), conn("connector1", *end_b)))
 
 
-def tvs_instance(title, mi, ox, oy, h1, h2):
+def tvs_instance(title, mi, ox, oy, h1, h2, mpn):
     conns = "".join(
         '                    <connector connectorId="%s" layer="breadboard">\n'
         '                        <geometry x="0" y="0"/>\n'
@@ -95,7 +111,7 @@ def tvs_instance(title, mi, ox, oy, h1, h2):
         for cid, hole in (("connector0", h1), ("connector1", h2)))
     return ('        <instance moduleIdRef="%s" modelIndex="%d" path="%s">\n'
             '            <title>%s</title>\n'
-            '            <property name="part number">SMAJ5.0CA</property>\n'
+            '            <property name="part number">%s</property>\n'
             '            <views>\n'
             '                <breadboardView layer="breadboard">\n'
             '                    <geometry z="2.6" x="%s" y="%s"/>\n'
@@ -103,7 +119,7 @@ def tvs_instance(title, mi, ox, oy, h1, h2):
             '                </breadboardView>\n'
             '            </views>\n'
             '        </instance>\n'
-            % (MODULE, mi, FZP, title, num(ox), num(oy), conns))
+            % (MODULE, mi, FZP, title, mpn, num(ox), num(oy), conns))
 
 
 def main(argv):
@@ -131,7 +147,7 @@ def main(argv):
         err = max(abs(ex[0] - hx[h2][0]), abs(ex[1] - hx[h2][1]))
         print("   %-3s %-7s ＋ %-7s ⇒ origin (%.3f, %.3f)；脚2 算得 (%.3f, %.3f) 差 %.3f %s"
               % (title, h1, h2, ox, oy, ex[0], ex[1], err, "✓" if err < 0.02 else "✗"))
-        parts.append(tvs_instance(title, mi, ox, oy, h1, h2))
+        parts.append(tvs_instance(title, mi, ox, oy, h1, h2, MPN[title]))
         decl.append((h1, '<connect connectorId="connector0" modelIndex="%d" layer="breadboard"/>'
                      % mi))
         decl.append((h2, '<connect connectorId="connector1" modelIndex="%d" layer="breadboard"/>'
