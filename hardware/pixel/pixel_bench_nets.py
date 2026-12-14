@@ -96,6 +96,24 @@ EXPECT["5V"] = (EXPECT["5V"] - {"D4.connector0"}) | {"D4.connector2"}
 EXPECT["BR+"] = EXPECT["BR+"] | {"D4.connector1"}
 NETS["BR+"].append(("D4", "anode2"))
 
+# ── ⑤d ★★ 2026-12-14：**`CH213` 理想二极管串在电源入口**（`add_ch213_ideal_diode.py` 生成 109）──
+#   为什么 ✗：`D4`（`BAT54C`）只把 `RC` 与 `BR+` 钳住，**防不了板内 5 V 倒灌回电源**；
+#     串联肖特基能挡但掉 0.3–0.4 V（读数偏小 ≈7%）⇒ 用 `CH213`（17 mV @200 mA、反向漏 0.01 µA）✓
+#   电气：原来 `J1.1`＋`J2.1` 与板内 5 V 只靠**一根**跳线 `Wire90015710` 相连（`pin33H`↔`pin36H`）；
+#     现在删掉那根，改由 `CH213` 从中间过 ⇒ **`5V` 拆成两个网**：
+#       · `5V_IN` = `J1.1` ＋ `J2.1` ＋ `CH213.VI+`（脚 3，中间那脚）
+#         ⇒ `J1`↔`J2` 仍然直通（还能继续串下一块灯板 ✓），只是"外部"这一侧不再直连板内 ✗
+#       · `5V`    = 板内全部（Y 轨 / `U1.VDD` / `C2` / `LED2.VDD` / `D4.K` / `R2` / `LINK1`）
+#         ＋ `CH213.VO−`（脚 2，阴极 ⇒ 电流只准 外部→板 ✓）
+#       · `CH213.GND`（脚 1）→ `Z` 轨 ✓
+EXPECT["5V"] = (EXPECT["5V"] - {"J1.connector0", "J2.connector0"}) | {"U2.connector1"}
+EXPECT["GND"] = EXPECT["GND"] | {"U2.connector0"}
+EXPECT["5V_IN"] = {"J1.connector0", "J2.connector0", "U2.connector2"}
+NETS["5V"] = [p for p in NETS["5V"]
+              if p not in (("J1", "#1"), ("J2", "#1"))] + [("U2", "VO-")]
+NETS["GND"].append(("U2", "GND"))
+NETS["5V_IN"] = [("J1", "#1"), ("J2", "#1"), ("U2", "VI+")]
+
 # ── ⑤ 逻辑分析仪 `LA0`（nanoDLA，2026-12-08 ✓）只量 `PC6` 与共地 —— 见 `bench-instruments.md` §D2 ──
 #   · `connector0` = **CH0** ⇒ 挂 `LED_DIN`（`pin49F`，经 `pin49J ↔ pin20B` 接进 `bus20A-E` ✓）
 #   · `connector4` = **GND** ⇒ 挂 `GND`（`pin53F`，经 `pin53G ↔ pin53Z` 接 Z 轨 ✓）

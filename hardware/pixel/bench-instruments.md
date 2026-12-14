@@ -1,6 +1,6 @@
 # 台架：用五台仪器把「13.56 MHz 场强显示」做稳（2026-11-26）
 
-> 目标 ✓：面包板（`pixel-breadboard106` 那一套）在 **0–10 cm** 范围内
+> 目标 ✓：面包板（`pixel-breadboard109` 那一套）在 **0–10 cm** 范围内
 > **稳定检测并显示 13.56 MHz 场强** —— 不是"灯会亮"，是**同一距离 60 s 不换档、拿走 ≤2 s 回暖白** ✓。
 >
 > 仪器 ✓：**万用表 / 100 MHz 示波器 / tinySA Ultra / nanoVNA-H / 24 MHz 8ch 逻辑分析仪**。
@@ -219,10 +219,10 @@ X = 2πfL
 
 ```bat
 py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_probe.py ^
-    hardware\pixel\pixel-breadboard106.fzz --nets=hardware\pixel\pixel_bench_nets.py
+    hardware\pixel\pixel-breadboard109.fzz --nets=hardware\pixel\pixel_bench_nets.py
 ```
 
-它会把 13 张网的**孔位表**打出来 ✓。拿实物对一遍下面这几张：
+它会把 14 张网的**孔位表**打出来 ✓。拿实物对一遍下面这几张：
 
 | 网 | 关键成员（`pixel_bench_nets.py`）|
 |---|---|
@@ -230,7 +230,11 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_probe.py ^
 | `COIL_B` | `L1.outer` ＋ `D3.AC2` |
 | `BR+` | `D3.C1` ＋ `D3.C2` ＋ `R1.1` ＋ `R6.1` |
 | `RC` | `R1.2` ＋ `C1.1` ＋ `U1.PD6` ＋ `U1.PD5` ＋ **`D4` 的 pad `1`**（转接板上 `BAT54S` 的 A1，落 `pin29F`，经跳线 `pin29G→pin27A` 到 `col27`）|
-| `5V` | `U1.VDD` ＋ `LED2.VDD` ＋ `R2.2` ＋ **`D4` 的 pad `3`**（转接板中点 = `BAT54S` 的 pin 3，落 `pin30F` ＝ `col30` 上半 bus ✓）＋ `C3.+` ＋ `J1/J2` |
+| `5V` | `U1.VDD` ＋ `LED2.VDD` ＋ `R2.2` ＋ **`D4` 的 pad `3`**（转接板中点 = `BAT54S` 的 pin 3，落 `pin30F` ＝ `col30` 上半 bus ✓）＋ `C3.+` ＋ `U2.VO−`（`CH213` 脚 2 ⇒ 经 Y 轨）|
+| `5V_IN` | **电源进线侧**（2026-12-14 起与 `5V` 分开 ✓）：`J1.1` ＋ `J2.1` ＋ `U2.VI+`（`CH213` 脚 3，落 `pin39D`）|
+| `GND` | `D3.A1/A2` ＋ `C1.2` ＋ `U1.VSS` ＋ `C2.2` ＋ `LED2.GND` ＋ `R6.2` ＋ `C3.-` ＋ `J1/J2` ＋ `U2.GND`（`CH213` 脚 1 ⇒ 经 Z 轨）|
+
+★ **`5V` ↔ `5V_IN` 现在不响** ✓（中间隔着 `CH213`；原来是同一根跳线 `Wire90015710` ⇒ 109 里已删）。
 | `GND` | `D3.A1/A2` ＋ `C1.2` ＋ `U1.VSS` ＋ `C2.2` ＋ `LED2.GND` ＋ `R6.2` ＋ `C3.-` ＋ `J1/J2` |
 
 ### A2. 通断（万用表蜂鸣档，断电）
@@ -242,6 +246,7 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_probe.py ^
 | `RC`：`R1.2 ↔ C1.1 ↔ U1.PD6 ↔ U1.PD5` | **0 Ω** ✓（`D4` 的 **pad 1**（`pin29F`）经跳线 `pin29G`→`pin27A` 也在这条 ✓）|
 | `5V` / `GND` 两轨 | 各自 **0 Ω**；两轨之间 **不响** ✓ |
 | `5V ↔ GND` | 电阻 **> 1 kΩ**（只有 C3 充电瞬态）✓ |
+| `5V ↔ 5V_IN`（`J1/J2` 的 5 V）| **不响** ✓（中间隔着 `U2` = `CH213`）；`CH213` 脚 2↔3 用**二极管档**看 ⇒ 应显示 **≈10 mV 级**（很多表分辨率不够 ⇒ 显示 `OL`/`0` 都算正常，别判死 ✗）|
 
 ### A3. 二极管方向（万用表二极管档，断电）
 
@@ -313,7 +318,7 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_probe.py ^
   （`D4` 挪到 `E`/`F` 行 + `R5` 右腿 → `pin31A`）→ `swap_d4_bat54s.py`（换 KL4）→
   **`swap_d4_to_adapter.py`**（换成转接板）→ **`fix_d4_mirror.py`**（2026-12-08 按实物纠正 1/2 镜像 ✓）→
   **`use_composed_adapters.py`**（2026-12-09 换成整体件 `BAT54S-Ada7510` ✓，同时把 `A1`＋`C0603` 换成
-  整体件 `Cap-Adapter-SOT23-10` ✓，见 §B5），`.fzz` 与 `pixel-breadboard106_preview.png` 已同步 ✓；
+  整体件 `Cap-Adapter-SOT23-10` ✓，见 §B5），`.fzz` 与 `pixel-breadboard109_preview.png` 已同步 ✓；
   `bb_precheck` **①–⑧ 全 ✓**、`render_bb` **28 零件 / 45 段导线** ✓
 
 ### A5. 5 V 轨（上电，LED 全白/全黑切换）
@@ -1495,8 +1500,10 @@ dBm = −10.32 − 36.43 · log10(d_cm)
 | `pin23B..E` | 空孔 | 同一块铜片（`bus23A-E`）⇒ 空着也等于接在 `PC6` 上 ✓（A 被占就扎 B）|
 
 ★ 30 秒自证：万用表**蜂鸣档**量 `pin23A` ↔ `U1` 的 **pin 13（PC6）** ⇒ 应响 ✓；↔ `LED1.DIN` 也应响 ✓。
-★ 原则：**孔位以 `pixel-breadboard108.fzz` 为准** ✓（= 107 ＋ `R6` 1 MΩ；107 = 106 ＋ `D4`→`BAT54C` 与 `BR+` 跳线。
-其余孔位一字未动 ✓）—— 文档里残留的 `pin20x` 是**早期版式**（U1 转接板挪过），
+★ 原则：**孔位以 `pixel-breadboard109.fzz` 为准** ✓（= 108 ＋ `CH213` 串进电源入口，见 README §8e；
+108 = 107 ＋ `R6` 1 MΩ；107 = 106 ＋ `D4`→`BAT54C` 与 `BR+` 跳线。
+其余孔位一字未动 ✓；109 只多出 `U2`（行 F 58/59/60 列）与它的 3 组跳线，`VI+` 的落点是 `pin39D`）——
+文档里残留的 `pin20x` 是**早期版式**（U1 转接板挪过），
 别再照着接 ✗。
 
 
@@ -2028,7 +2035,7 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
 
 #### D2-0. 图上怎么画的（`nanoDLA` 元件 ＋ `LA0`，2026-12-08 用户提 ✓）
 
-台架图 `pixel-breadboard106.fzz` 上现在有 **`LA0`**（新元件 `nanoDLA`，元件库 `svg/nanoDLA/` ✓）：
+台架图 `pixel-breadboard109.fzz` 上现在有 **`LA0`**（新元件 `nanoDLA`，元件库 `svg/nanoDLA/` ✓）：
 
 ```
         pin49F  pin50F  pin51F  pin52F  pin53F      ← 上排：**插进面包板**
@@ -2524,7 +2531,7 @@ rem 烧 build\min-bringup.hex
 
 ## 9. 硬件候选（**只有 Phase D 判据不够时才动** ✓）
 
-> ★ 下面三件**现在不在** `pixel_bench_nets.py` / `pixel-breadboard106.fzz` 里 ✗。
+> ★ 下面三件**现在不在** `pixel_bench_nets.py` / `pixel-breadboard109.fzz` 里 ✗。
 > 先量，再决定加哪一件；加了以后按 §9.4 的闸门重画 ✓。
 
 ### 9.1 `C4` = 并联谐振电容（灵敏度杠杆，最大 ✓）
@@ -2592,11 +2599,11 @@ pad2 的孔里出来"的物理事实 ✓，Fritzing 里也允许 ✓）；② / 
 
 ```bat
 py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_probe.py ^
-    hardware\pixel\pixel-breadboard106.fzz --nets=hardware\pixel\pixel_bench_nets.py
+    hardware\pixel\pixel-breadboard109.fzz --nets=hardware\pixel\pixel_bench_nets.py
 py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\bb_precheck.py ^
-    hardware\pixel\pixel-breadboard106.fzz --nets=hardware\pixel\pixel_bench_nets.py
+    hardware\pixel\pixel-breadboard109.fzz --nets=hardware\pixel\pixel_bench_nets.py
 py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\render_bb.py ^
-    hardware\pixel\pixel-breadboard106.fzz hardware\pixel\pixel-breadboard106_preview.png
+    hardware\pixel\pixel-breadboard109.fzz hardware\pixel\pixel-breadboard109_preview.png
 ```
 
 4. `bb_probe` 必须「**与项目数据一致**」、`bb_precheck` 必须「**允许布线**」✓；
