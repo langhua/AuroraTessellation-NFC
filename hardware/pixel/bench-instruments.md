@@ -2320,6 +2320,7 @@ rem 烧 build\min-bringup.hex
 | 角色 | 节点 = **台架 115 的 `U1`**（灯在 `PC6`）｜主控 = 第二颗 CH32V003F4U6 ＋ QFN20 转接板 |
 | 要烧的两个 hex | `firmware/chain-iap/build/chain-node.hex`（节点）＋ `chain-master.hex`（主控）——**一次只接一颗的 SWIO** ⚠（不能一拖多，§9.8 已核）|
 | 接线（4 根）| `PD2`（主控 pin 16）→ **100 Ω** → `PC1`（U1 pin 8，`col 23` 下半段 `pin23F/H/I/J`）｜**10 kΩ 上拉** 到 5V｜5V｜GND |
+| 接线图 | [`firmware/chain-iap/wiring.png`](firmware/chain-iap/wiring.png)（手画示意图；孔位表在 README §2.1）|
 | 判据（看 `U1` 那颗 5050）| **暗蓝 → 蓝（BEGIN）→ 绿闪 ×10（= 10 页）→ 橙 0.4 s → 亮绿常亮** ✓ |
 | 复核 | 断电再上电（不给帧）⇒ 暗蓝 2 s → **亮绿** = 真的写进 Flash ✓ |
 | 可选仪器 | 逻辑分析仪 CH0 = 节点 `PD2`（U1 pin 16 = `pin26C`）⇒ 看得到**原样转发**的同一串帧 ✓ |
