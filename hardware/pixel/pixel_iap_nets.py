@@ -20,7 +20,9 @@ r"""台架 **116**（「链上 IAP」台架）的项目数据 —— `bb_probe` 
 #     U2.PD2 ── R100 ── DATA_B ── U1.PC1（节点收）＋ R10k 上拉到 5V
 #     U1.PC6 ── LED_DIN ── LED1.DI（节点刷出来的灯色 = 判据）
 NETS = {
-    "5V":       [("U2", "VDD"), ("U1", "VDD"), ("R10k", "#2"), ("LED1", "VDD")],
+    # ★ 这张图的 5 V **就由 `LINK1`（WCH-LinkE）的 `5V0` 供**（USB 直通 ≤500 mA ✓）：插电脑即上电 ✓
+    #   ⚠ 另外接了外部 5 V（或 ESP32-S3 供 5 V）⇒ 要把 `5V0` 那根拔掉（两个 5 V 源不能并联 ✗）
+    "5V":       [("U2", "VDD"), ("U1", "VDD"), ("R10k", "#2"), ("LED1", "VDD"), ("LINK1", "5V0")],
     "GND":      [("U2", "VSS"), ("U1", "VSS"), ("LED1", "GND"), ("LINK1", "GND")],
     "DATA_A":   [("U2", "PD2"), ("R100", "#1")],
     "DATA_B":   [("R100", "#2"), ("R10k", "#1"), ("U1", "PC1")],
@@ -35,7 +37,8 @@ NETS = {
 }
 
 EXPECT = {
-    "5V":      {"U2.connector5", "U1.connector5", "R10k.connector1", "LED1.connector3"},
+    "5V":      {"U2.connector5", "U1.connector5", "R10k.connector1", "LED1.connector3",
+                "LINK1.connector9"},
     "GND":     {"U2.connector3", "U1.connector3", "LED1.connector1", "LINK1.connector7"},
     "DATA_A":  {"U2.connector15", "R100.connector0"},
     "DATA_B":  {"R100.connector1", "R10k.connector0", "U1.connector7"},
