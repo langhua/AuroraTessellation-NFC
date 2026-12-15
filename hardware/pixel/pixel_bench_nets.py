@@ -136,6 +136,21 @@ NETS["GND"].extend([("D5", "1"), ("D6", "1"), ("D7", "1")])
 NETS["5V_IN"].append(("D6", "2"))
 NETS.setdefault("SWIO", [("TP1", "#1"), ("U1", "SWIO")]).append(("D7", "2"))
 
+# ── ⑤f ★ 2026-12-15：`WCH-LinkE` 侧做成「**串阻 + 外侧钳位**」（`add_linke_swio_guard.py` → `114`）──
+#   113 里 `LINK1.DIO`（`pin45F`）被一条 6 段手画线**直接**连到 `SWIO`（`pin25A → … → pin45I`）
+#     ⇒ 没串阻、没外侧钳位 ⇒ "裸着的 SWIO" 与 "LinkE 那一侧" 分不开 ✗（README §9c 挂着的那条）
+#   114：`SWIO`（`U1.PD1`/`D7`）—`R7`(220 Ω，`pin42D`↔`pin42F`)— `SWIO_L`（`LINK1.DIO`/`D8`）— `GND`
+#     · `SWIO`  = `pin25A` 那条链 → `pin42B`（bus 42A–E）＋ `R7.connector0`
+#     · `SWIO_L`= bus 42F–J（`R7.connector1`、`pin42I`→`pin45I` 那一段）＋ bus 45F–J（`LINK1.DIO`、`D8.connector1`）
+#     · `GND`   = `D8.connector0`（`pin41H` 的 bus 41F–J）→ 新线 `pin41I` → `pin41Z`（Z 轨）
+#   ★ `D8` 又是 `PESD5V0S1BA`（35 pF）：配 220 Ω ⇒ τ≈8 ns，1 MHz 的 SWIO 无碍 ✓
+EXPECT["SWIO"] = EXPECT["SWIO"] | {"R7.connector0"}
+EXPECT["SWIO_L"] = {"R7.connector1", "LINK1.connector6", "D8.connector1"}
+EXPECT["GND"] = EXPECT["GND"] | {"D8.connector0"}
+NETS["SWIO"].append(("R7", "1"))
+NETS["SWIO_L"] = [("R7", "2"), ("LINK1", "DIO"), ("D8", "2")]
+NETS["GND"].append(("D8", "1"))
+
 # ── ⑤ 逻辑分析仪 `LA0`（nanoDLA，2026-12-08 ✓）只量 `PC6` 与共地 —— 见 `bench-instruments.md` §D2 ──
 #   · `connector0` = **CH0** ⇒ 挂 `LED_DIN`（`pin49F`，经 `pin49J ↔ pin20B` 接进 `bus20A-E` ✓）
 #   · `connector4` = **GND** ⇒ 挂 `GND`（`pin53F`，经 `pin53G ↔ pin53Z` 接 Z 轨 ✓）
