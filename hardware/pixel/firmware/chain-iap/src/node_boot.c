@@ -1,0 +1,202 @@
+/*
+ * node_boot.c —— 节点 bootloader（台架 2 颗里的「被烧的那块」）
+ *
+ * 链接在 0x0000，占 2 KB（`ld/ch32v003_node.ld`）；应用区从 `APP_BASE` = 0x800 起。
+ *
+ * 上电行为：
+ *   ① 先听 2 s —— 期间收到**任何合法帧** ⇒ 留在 bootloader（= 「重烧」时刻 ✓）
+ *   ② 2 s 没帧、且 `META`（0x3FC0 那一页）里的 magic/长度/CRC-16 与 app 区实际内容对得上
+ *      ⇒ 跳 `APP_BASE` ✓（= 平时上电直接跑新固件）
+ *   ③ 否则等帧（`IAP_BEGIN` → `IAP_DATA` × N → `IAP_END`）
+ *
+ * 每一帧都**原样转发**给下游（`PD2`）—— 接力链 ✓（下游那块收的是同一份镜像）
+ *
+ * LED（WS2812，PC6）：
+ *   暗蓝 = 等帧 ｜ 蓝 = BEGIN 收到 ｜ 每写完一页闪一下绿 ｜ 橙 = IAP 成了、正要跳
+ *   红 = 校验/写失败 ｜ 亮绿 = **app 自己在跑**（那一帧在 app.c 里）
+ */
+#include "regs.h"
+#include "chain.h"
+#include "ws2812.h"
+
+void flash_unlock(void);
+void flash_lock(void);
+void flash_page_erase_program(uint32_t addr, const uint32_t *words);
+
+/* 元数据页（app 区最后那一页，避开 bootloader 与 app 本体）*/
+#define META_ADDR   0x00003FC0u
+#define META_MAGIC  0x49415031u        /* "IAP1" */
+
+static uint8_t pagebuf[CH_PAGE] __attribute__((aligned(4)));
+
+static void led(uint8_t r, uint8_t g, uint8_t b)
+{
+    ws_rgb(r, g, b);
+}
+
+static int flash_equals(uint32_t addr, const uint8_t *want)
+{
+    const volatile uint8_t *p = (const volatile uint8_t *)addr;
+    uint32_t i;
+
+    for (i = 0u; i < CH_PAGE; i++) {
+        if (p[i] != want[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int write_page(uint32_t addr, const uint8_t *data)
+{
+    uint32_t i;
+
+    for (i = 0u; i < CH_PAGE; i++) {
+        pagebuf[i] = data[i];
+    }
+    flash_unlock();
+    flash_page_erase_program(addr, (const uint32_t *)pagebuf);
+    flash_lock();
+    return flash_equals(addr, data);
+}
+
+/* 元数据页：magic(4) ＋ len(2, 低 16 位) ＋ crc16(2, 高 16 位) ＋ 其余 0xFF */
+static int write_meta(uint16_t len, uint16_t crc)
+{
+    uint32_t i;
+    uint32_t w1 = (uint32_t)len | ((uint32_t)crc << 16);
+
+    for (i = 0u; i < CH_PAGE; i++) {
+        pagebuf[i] = 0xFFu;
+    }
+    pagebuf[0] = (uint8_t)(META_MAGIC & 0xFFu);
+    pagebuf[1] = (uint8_t)((META_MAGIC >> 8) & 0xFFu);
+    pagebuf[2] = (uint8_t)((META_MAGIC >> 16) & 0xFFu);
+    pagebuf[3] = (uint8_t)((META_MAGIC >> 24) & 0xFFu);
+    pagebuf[4] = (uint8_t)(w1 & 0xFFu);
+    pagebuf[5] = (uint8_t)((w1 >> 8) & 0xFFu);
+    pagebuf[6] = (uint8_t)((w1 >> 16) & 0xFFu);
+    pagebuf[7] = (uint8_t)((w1 >> 24) & 0xFFu);
+
+    flash_unlock();
+    flash_page_erase_program(META_ADDR, (const uint32_t *)pagebuf);
+    flash_lock();
+    return flash_equals(META_ADDR, pagebuf);
+}
+
+static int app_valid(uint16_t *plen)
+{
+    const volatile uint8_t *m = (const volatile uint8_t *)META_ADDR;
+    uint32_t magic, w1, i;
+    uint16_t len, want, crc = 0xFFFFu;
+
+    magic = (uint32_t)m[0] | ((uint32_t)m[1] << 8) | ((uint32_t)m[2] << 16)
+          | ((uint32_t)m[3] << 24);
+    if (magic != META_MAGIC) {
+        return 0;
+    }
+    w1 = (uint32_t)m[4] | ((uint32_t)m[5] << 8) | ((uint32_t)m[6] << 16)
+       | ((uint32_t)m[7] << 24);
+    len = (uint16_t)(w1 & 0xFFFFu);
+    want = (uint16_t)((w1 >> 16) & 0xFFFFu);
+
+    if (len < CH_PAGE || (len % CH_PAGE) != 0u || len > (uint16_t)(META_ADDR - APP_BASE)) {
+        return 0;
+    }
+    for (i = 0u; i < (uint32_t)len; i++) {
+        crc = crc16(crc, *(const volatile uint8_t *)(APP_BASE + i));
+    }
+    if (crc != want) {
+        return 0;
+    }
+    *plen = len;
+    return 1;
+}
+
+static void jump_to_app(void)
+{
+    void (*app)(void) = (void (*)(void))APP_BASE;
+    app();
+}
+
+void main(void)
+{
+    uint8_t payload[CH_MAX_PAYLOAD];
+    uint16_t img_len = 0u, got = 0u, crc = 0xFFFFu;
+    uint8_t expect_page = 0u;
+    uint8_t cmd, plen, have = 0u;
+    uint32_t t;
+
+    ws_init();
+    chain_clock_init();
+    link_tx_init();
+    link_rx_init();
+
+    led(0u, 0u, 32u);                  /* 暗蓝 = bootloader 在等 */
+
+    for (t = 0u; t < 2000u; t += 100u) {     /* 先听 2 s */
+        if (frame_recv(&cmd, payload, &plen, 100u)) {
+            have = 1u;
+            break;
+        }
+    }
+    if (have == 0u) {
+        uint16_t vlen;
+        if (app_valid(&vlen)) {
+            led(0u, 255u, 0u);         /* 绿：app 有效 ⇒ 跳（上电直接跑新固件）*/
+            delay_ms(100u);
+            jump_to_app();
+        }
+    }
+
+    for (;;) {
+        if (have == 0u) {
+            if (!frame_recv(&cmd, payload, &plen, 100u)) {
+                continue;
+            }
+        }
+        have = 0u;
+
+        frame_send(cmd, payload, plen);          /* 原样转发给下游（接力）*/
+
+        if (cmd == CH_CMD_BEGIN) {
+            if (plen >= 2u) {
+                img_len = (uint16_t)(payload[0] | ((uint16_t)payload[1] << 8));
+                got = 0u;
+                crc = 0xFFFFu;
+                expect_page = 0u;
+                led(0u, 0u, 200u);               /* 蓝 = BEGIN 收到 */
+            } else {
+                led(200u, 0u, 0u);
+            }
+        } else if (cmd == CH_CMD_DATA) {
+            if (plen == CH_MAX_PAYLOAD && payload[0] == expect_page) {
+                uint32_t addr = APP_BASE + (uint32_t)expect_page * CH_PAGE;
+                if (write_page(addr, &payload[1])) {
+                    crc = crc16_bytes(crc, &payload[1], CH_PAGE);
+                    got = (uint16_t)(got + CH_PAGE);
+                    expect_page++;
+                    led(0u, 200u, 0u);           /* 绿闪 = 这一页写完 */
+                    led(0u, 0u, 200u);
+                } else {
+                    led(200u, 0u, 0u);           /* 红 = 读回校验不过 */
+                }
+            }
+        } else if (cmd == CH_CMD_END) {
+            if (plen >= 2u) {
+                uint16_t want = (uint16_t)(payload[0] | ((uint16_t)payload[1] << 8));
+                if (want == crc && got == img_len && got != 0u) {
+                    if (write_meta(got, crc)) {
+                        led(255u, 120u, 0u);     /* 橙 = IAP 成了 */
+                        delay_ms(400u);
+                        jump_to_app();
+                    } else {
+                        led(200u, 0u, 0u);
+                    }
+                } else {
+                    led(200u, 0u, 0u);           /* 红 = CRC/长度不对 */
+                }
+            }
+        }
+    }
+}
