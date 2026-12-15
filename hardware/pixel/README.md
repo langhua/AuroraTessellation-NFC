@@ -5775,8 +5775,9 @@ SPI 栏都是 **1** ✓，引脚就是 **`PC5/PC6/PC7` = SCK/MOSI/MISO**（pin 1
   主控 `chain-master.hex` ＋ 节点 bootloader `chain-node.hex` ＋ 被写的 app `chain-app.hex`），
   **等台上实测**。判据 = 节点那颗 5050：**暗蓝 → 蓝 → 绿闪 ×10 → 橙 → 亮绿** ✓；
   断电重上电仍亮绿 = 真写进 Flash ✓。接线/烧录/判据见
-  [`firmware/chain-iap/README.md`](firmware/chain-iap/README.md)；**面包板接线图**
-  [`firmware/chain-iap/wiring.png`](firmware/chain-iap/wiring.png)（手画示意图 ✓，孔位表在 README §2.1）
+  [`firmware/chain-iap/README.md`](firmware/chain-iap/README.md)；**面包板图 = Fritzing 草图**
+  [`pixel-breadboard116.fzz`](pixel-breadboard116.fzz)（预览 [`pixel-breadboard116_preview.png`](pixel-breadboard116_preview.png) ✓，
+  生成器 `build_bench116.py`、判据 `pixel_iap_nets.py`；孔位表在 README §2.1）
 - [ ] **像素板 v0.1.2（"能烧录"版）—— 4 项改动 ＋ 三视图重做 ✗**（2026-10-15 起 ✓）
   - ① **`PD1` → 测试过孔** ✓（0 mm² ✓；φ8 内实测 **65 个合法点** ✓，最近的离 `PD1` **0.70 mm** ✓）
   - ② **`D4` 过压钳位**（SOD-323 ＝ 1N5819；阳极→`RC` ✓、阴极→`5V` ✓）
