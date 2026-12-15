@@ -9413,6 +9413,17 @@ F2 换**普通 LED ＋ 串阻**做 A/B（看"能亮的最小距离"）⇒ F3 按
 预计 **12-18** 到）；丝印 `17BRY`、**USON-10** ⇒ 留给**下一版 PCB**（`0.5 mm` 间距**焊不上排针/面包板** ✗，
 要在台架上用就得配一块 USON-10/DFN-10 → DIP 转接板）。
 
+**★ 2026-12-15 两颗都进库了（`fritzing-parts-langhua`）**——都**没有面包板视图**（用户定："只在原理图和
+PCB 中使用，面包板用 4 个 `PESD5V0S1BA` 代替"）：
+
+| 库里的件 | 内容 | 用在哪 |
+|---|---|---|
+| `TPD4E05U06` | TI 4 路阵列（料号写 `TPD4E05U06DQAR`），USON-10 land pattern（0.5 mm 间距、两排中心距 0.835 mm、**脚 3 / 8 的地焊盘 0.4 mm 宽**）；10 个 connector，其中 **6/7/9/10 = `NC` 只在 PCB 有焊盘**（可悬空、也可拉线接地）；`connector2` / `connector7`（两个 GND）进同一条 `GND` bus；原理图 6 个脚（左 1/2/3/4、右 5/8，逆时针递增） | **下一版 PCB**（4 路替 4 颗 SOD-323） |
+| `PESD5V0S1BA` | 裸 SOD-323 双向 TVS（焊盘与 `TVS-Ada2P` 逐点相同、原理图同一份符号）；2 个 connector（`1` / `2` 不分极性） | **PCB 上的 `5V` 轨钳位**（台架仍用 `TVS-Ada2P`，那个才有面包板视图） |
+
+闸门：`run_checks` 7 闸全过、`check_deploy --fix`（154 个 fzp 一致）、`make_preview`（分立器件那张图 22 格）、
+`make_fzb`（`fzh_discrete.fzb` 22 条）、`check_bins` ✓。
+
 
 
 
