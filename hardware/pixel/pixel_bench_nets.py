@@ -144,12 +144,16 @@ NETS.setdefault("SWIO", [("TP1", "#1"), ("U1", "SWIO")]).append(("D7", "2"))
 #     · `SWIO_L`= bus 42F–J（`R7.connector1`、`pin42I`→`pin45I` 那一段）＋ bus 45F–J（`LINK1.DIO`、`D8.connector1`）
 #     · `GND`   = `D8.connector0`（`pin41H` 的 bus 41F–J）→ 新线 `pin41I` → `pin41Z`（Z 轨）
 #   ★ `D8` 又是 `PESD5V0S1BA`（35 pF）：配 220 Ω ⇒ τ≈8 ns，1 MHz 的 SWIO 无碍 ✓
+#   ⚠ **`115`（= 用户手改版）把 `D8` 摆到 `pin45I`/`pin46I`** ⇒ 它的两个脚号跟 `114` **相反**：
+#      114：connector0 = GND 侧（`pin41H`）/ connector1 = SWIO_L 侧（`pin42H`）
+#      115：connector0 = **SWIO_L**（`pin45I`）/ connector1 = **GND**（`pin46I`）
+#      （双向 TVS ⇒ 电气一样 ✓，只是 `EXPECT` 里的脚号要跟着换）
 EXPECT["SWIO"] = EXPECT["SWIO"] | {"R7.connector0"}
-EXPECT["SWIO_L"] = {"R7.connector1", "LINK1.connector6", "D8.connector1"}
-EXPECT["GND"] = EXPECT["GND"] | {"D8.connector0"}
+EXPECT["SWIO_L"] = {"R7.connector1", "LINK1.connector6", "D8.connector0"}
+EXPECT["GND"] = EXPECT["GND"] | {"D8.connector1"}
 NETS["SWIO"].append(("R7", "1"))
-NETS["SWIO_L"] = [("R7", "2"), ("LINK1", "DIO"), ("D8", "2")]
-NETS["GND"].append(("D8", "1"))
+NETS["SWIO_L"] = [("R7", "2"), ("LINK1", "DIO"), ("D8", "1")]
+NETS["GND"].append(("D8", "2"))
 
 # ── ⑤ 逻辑分析仪 `LA0`（nanoDLA，2026-12-08 ✓）只量 `PC6` 与共地 —— 见 `bench-instruments.md` §D2 ──
 #   · `connector0` = **CH0** ⇒ 挂 `LED_DIN`（`pin49F`，经 `pin49J ↔ pin20B` 接进 `bus20A-E` ✓）
