@@ -262,6 +262,7 @@ LinkUtility 握不上手的通用报错，不是真的"型号不符"）⇒ 按�
 | 蓝 ↔ **绿闪 30 ms** | 每写完一页（64 B）闪一次绿 → 共 **10 次**（app 628 B → 补到 **640 B = 10 页**）|
 | 绿闪完 → **橙**（`(255,120,0)`）约 0.4 s | `IAP_END` 校验通过 ＋ 元数据页写完 ⇒ 正要跳 |
 | **亮绿常亮** | **app 在跑** ✓✓ = 成功 |
+| **紫 → 红**（= 写页失败） | `write_page()` 的读回不一致（`flash_equals`）—— **2026-12-17 实测**：真因是 Flash 地址基址没加 `0x0800_0000`（见 §6），已修 ✓ |
 | **红**（`(200,0,0)`） | CRC/长度不对、或写 Flash 读回不一致 ✗ |
 
 **★ 复核（断电再上电）**：把主控**断电/拔掉 DATA 线**，再给节点上电 ⇒ 暗蓝 2 s → **亮绿**
@@ -301,18 +302,26 @@ ws2812 模式**，不用 `--proto chain`）能直接读出每一帧 RGB：
 ★ 抓包**采样率要 ≥ 2 MS/s**（脉宽 4…22 µs；20 kHz 那种只能看包络，脉宽全丢 ✗ —— 2026-12-17
 踩过一次：`iap-1master-1node-2.sr` 是 20 kHz，只能看出主控照常在发：BEGIN ~1 ms / DATA ~10.7 ms）。
 
-★★ **2026-12-17 两道结论**（抓包 `_work/la/iap-1master-1node.sr` / `-4.sr`）：
+★★ **2026-12-17 三道结论**（抓包 `_work/la/iap-1master-1node.sr` / `-4.sr` / `-5.sr`）：
 
 1. **线路/主控都没问题**：`bench_decode.py --proto chain` 解出的帧 CRC8 全对、拼出的 640 B 与
    `build/chain-app.bin` 逐字节相同 ⇒ 抓包夹的正是节点 `PC1`（`(19,J)` 那条）⇒ **信号确实到了节点脚上**。
 2. **收不来是"三档挨太近"**：线上脉宽 = 名义 + ~2 µs ⇒ 老版（12/2/5）是 14 / 4 / 6…8 µs，
    相邻只差 2 µs，而收端 1 tick = 1 µs ⇒ 偶尔判错一位 ⇒ 长帧（DATA 70 字节）必挂。
+3. **收下来了、卡在写 Flash**（`-5.sr`：**换了新固件之后**的抓包）：
+   `PC1` 上 17 帧全合法（脉宽 4/16/26 µs ✓）、**灯每来一帧就动一次** —— `BEGIN` 后 2 次写
+   （白闪 ＋ 蓝 ✓）、`DATA0` 后 3 次写（白闪 ＋ **紫** ＋ 1.2 ms 后再 1 次 = **红**）、
+   `DATA1…9` 每帧只 1 次（= 只有白闪，说明**帧被丢了**：`expect_page` 还停在 0）⇒ 一路对上：
+   **`write_page()` 读回不一致（红）⇒ 页号没推进 ⇒ 后面 9 页全被当"页号不对"扔掉**。
+   真因见 §6：**Flash 控制器只认 `0x0800_0000` 基址**，之前传 `0x1000` ⇒ 擦/写静默不干。
 
 ⇒ 修法（2026-12-17 第二次，**`src/link.c`**）：门限不再写死（由起始位反推：`w_start - 16` / `w_start - 5`）
 **＋ 把三档拉开**（起始 24 / '1' 14 / 位周期 18 ⇒ 线上 ≈ 26 / 4 / 16 µs ⇒ 余量 ≥ 5 µs）。
 ⚠ 因为发送端符号宽度也改了 ⇒ **节点和主控两块都要重刷**（`chain-node.hex` ＋ `chain-master.hex`）。
 另修：`node_boot.c` 的"先听 2 s"原来只有几毫秒（`frame_recv()` 在字节不是 `0xAA` 时立刻返回），
 现已按 `SYSTICK_CNTL` 真计 2 s；闪灯延迟 25/40 → **15/30 ms**（给"转发 ＋ 写页"留余量）。
+⇒ 修法（2026-12-17 第三次，**`src/flashw.c`**）：`flash_page_erase_program()` 里
+`addr + 0x08000000`（`F_ADDR_OFF`），读回 `flash_equals()` 也走同一基址 ⇒ **只重刷节点**（协议没动 ✓）。
 
 ## 5. 协议（台架第一版 —— 位层/帧层都只到"够用"为止）
 
@@ -391,7 +400,7 @@ ws2812 模式**，不用 `--proto chain`）能直接读出每一帧 RGB：
 
 | 区 | 地址 | 大小 | 内容 |
 |---|---|---|---|
-| bootloader | `0x0000`–`0x0FFF` | 4 KB | `chain-node.hex`（实测 2392 B 文本段）|
+| bootloader | `0x0000`–`0x0FFF` | 4 KB | `chain-node.hex`（实测 2552 B 文本段）|
 | 应用区 | `0x1000`–`0x3FBF` | ≈12 KB | app（本次只有 640 B = 10 页）|
 | 元数据页 | `0x3FC0`–`0x3FFF` | 64 B | `magic` + `len` + `crc16`（bootloader 用）|
 
@@ -405,6 +414,7 @@ ws2812 模式**，不用 `--proto chain`）能直接读出每一帧 RGB：
 | fast 模式**页 = 64 B**；`FLASH_ROM_WRITE` 的「buf 复位 → 16 次装字 → PAGE_PG+ADDR+STRT」序列 | WCH EVT `Peripheral/src/ch32v00x_flash.c`（本机 `MounRiver…/SDK/…/CH32V003F4U.zip`）|
 | FLASH 寄存器偏移 / 位（ACTLR 0x00、KEYR 0x04、STATR 0x0C、CTLR 0x10、ADDR 0x14、MODEKEYR 0x24；BSY 1、STRT 1<<6、LOCK 1<<7、FLOCK 1<<15、PAGE_PG 1<<16、PAGE_ER 1<<17、BUF_LOAD 1<<18、BUF_RST 1<<19）| 同上 `ch32v00x.h` |
 | 两声钥匙 `0x45670123` / `0xCDEF89AB`（KEYR ＋ MODEKEYR）| 同上 `ch32v00x_flash.c` |
+| ★★ **Flash 控制器只认 `0x0800_0000` 基址**（`ADDR` 与"往页缓冲写字"都要这个区；本工程按 `0x0000_0000` 链接 ⇒ 要 **+0x0800_0000** 换算）| 同上：每个函数进门先 `if (addr >= FLASH_BASE && addr < FLASH_BASE+0x4000)` ⇒ `FLASH_BASE = 0x08000000`。**2026-12-17 踩过**：传 0x1000 ⇒ 擦/写**静默不干**（`BSY` 立刻放行）⇒ 紫→红 ✗ |
 | 写 Flash 那段**放 RAM 里跑**（`.ramfunc`）| WCH 自己的 SWIO 编程算法就是这么干的 ✓（`BSY=1` 时别从同一片 Flash 取指）|
 | `mtvec` 可搬（BASEADDR 须 ≤1 KB 对齐）| CH32V003 RM（见 [`../../bus-protocol.md`](../../bus-protocol.md) §9.5 ✓）|
 | SYSTICK 计数 ≈1 MHz（不是 HCLK 24 MHz）| `../min-bringup/src/regs.h` 的实测长注释 ✓ |
@@ -417,7 +427,7 @@ cd hardware\pixel\firmware\chain-iap
 build.bat                     :: 找 MounRiver 自带 gcc + make，产出 build\*.hex
 ```
 
-产物：`build/chain-node.hex`（2392 B 文本）、`build/chain-master.hex`（2092 B，内嵌 640 B 镜像）、
+产物：`build/chain-node.hex`（2552 B 文本段）、`build/chain-master.hex`（2140 B，内嵌 640 B 镜像）、
 `build/chain-app.bin`（628 B → 补到 640 B）、`build/app_img.h`（生成物）。
 
 ## 8. 已知限制 / 下一步

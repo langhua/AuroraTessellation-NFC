@@ -27,6 +27,15 @@
 #define F_KEY1          0x45670123u
 #define F_KEY2          0xCDEF89ABu
 
+/* ★★ 2026-12-17 修：**Flash 控制器只认 `0x08000000` 基址**。
+ *   本工程是按 `0x00000000` 链接的（上电别名；`APP_BASE = 0x1000`），但 WCH 的
+ *   `ch32v00x_flash.c` 每个函数一进门就先判 `StartAddr >= FLASH_BASE(0x08000000)`
+ *   —— 擦/编程的 `ADDR` 和"往页缓冲写一个字"都要给 **0x0800_0000 + 偏移**。
+ *   ⇒ 之前传 0x1000：擦/写**静默没干**（`BSY` 立刻放行 ⇒ 看着像 1.2 ms 就干完了），
+ *     读回当然还是 0xFF ⇒ `flash_equals` 不过 ⇒ 节点**紫 → 红**、`expect_page` 一直 0
+ *     ⇒ 后面 9 页全被当成"页号不对"丢掉（灯只在每帧闪一下白）✓ 和 `-5.sr` 一模一样 */
+#define F_ADDR_OFF      0x08000000u
+
 #define F_BSY           0x00000001u
 #define F_CTLR_STRT     0x00000040u
 #define F_CTLR_LOCK     0x00000080u
@@ -55,11 +64,12 @@ void flash_lock(void)
 __attribute__((section(".ramfunc"), noinline))
 void flash_page_erase_program(uint32_t addr, const uint32_t *words)
 {
-    volatile uint32_t *dst = (volatile uint32_t *)addr;
+    uint32_t a = addr + F_ADDR_OFF;          /* ★ 0x0800_0000 基址（见文件头 F_ADDR_OFF）*/
+    volatile uint32_t *dst = (volatile uint32_t *)a;
     uint32_t i;
 
     F_CTLR |= F_CTLR_PAGE_ER;      /* ① 擦 64 B 页 */
-    F_ADDR = addr;
+    F_ADDR = a;
     F_CTLR |= F_CTLR_STRT;
     while ((F_STATR & F_BSY) != 0u) {
     }
@@ -77,7 +87,7 @@ void flash_page_erase_program(uint32_t addr, const uint32_t *words)
         }
     }
 
-    F_ADDR = addr;                 /* ④ 写这一页 */
+    F_ADDR = a;                    /* ④ 写这一页 */
     F_CTLR |= F_CTLR_STRT;
     while ((F_STATR & F_BSY) != 0u) {
     }

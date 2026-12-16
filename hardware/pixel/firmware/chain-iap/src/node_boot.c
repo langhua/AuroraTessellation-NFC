@@ -36,7 +36,8 @@ static void led(uint8_t r, uint8_t g, uint8_t b)
 
 static int flash_equals(uint32_t addr, const uint8_t *want)
 {
-    const volatile uint8_t *p = (const volatile uint8_t *)addr;
+    /* 读回也走 0x0800_0000 基址（和 Flash 控制器同一个口径 ✓ 见 flashw.c 的 F_ADDR_OFF）*/
+    const volatile uint8_t *p = (const volatile uint8_t *)(addr + 0x08000000u);
     uint32_t i;
 
     for (i = 0u; i < CH_PAGE; i++) {

@@ -2347,6 +2347,27 @@ MCU UID `cd-ab-c8-3c-01-be-96-a6`、Read/Write Protect 都是 Disable ✓）。
 ⇒ 下一步：把**要当主控的那块**改刷 `chain-master.hex`（DIO 从 `(21,B)` 改插 `(6,B)`），
 然后照 §2 接上 DATA/上拉/5V/GND，上电看 `U1` 那颗灯的颜色（判据见上表）✓
 
+★★ **2026-12-17 01:2x —— 通了！`-5.sr` 定案：物理层修好了，卡在写 Flash**
+（用户 01:10 刷 `chain-master.hex` → UID `cd-ab-c8…`、01:11 刷 `chain-node.hex` → `cd-ab-c4…`，
+两块都成功 ✓；交 `_work/la/iap-1master-1node-5.sr`，2 MS/s，D0 = 节点 `PC1`、**D2 同一条线**、
+**D4 = 节点 `PC6`（LED）**）：
+- `--proto chain --channel 0`：**17 帧、坏帧 0**，脉宽 **4 / 16 / 26 µs** ✓（= 新固件 ✓）；
+  时间线 `BEGIN` → 每 **117.9 ms** 一页 `DATA(0…9)` → `END crc16=0xFBB8` → 停 500.8 ms 再来一轮
+  （一轮 ~1.78 s ✓ 对得上 18 µs 位周期）。
+- ★ **把 LED 线（D4）当"进度条"读出来了**（2 MS/s 分不出 0.375/0.75 µs 的位 ⇒ **读不了颜色**，
+  但**能数"写了几次"**——每次 `ws_rgb` 都会在 LED 线上打一串脉冲）：
+  `BEGIN` 后 **2 次**（白闪 ＋ 蓝 ✓）｜`DATA0` 后 **3 次**（白闪 ＋ 紫 ＋ **1.2 ms 后再一次**）｜
+  `DATA1…9` **每帧只 1 次**（= 只有白闪）。
+  ⇒ 一路对上：`write_page()` 的读回不等 ⇒ **红**（第 3 次）⇒ `expect_page` 停在 0 ⇒
+  后面 9 页全被 `payload[0] == expect_page` 判掉，只剩白闪 ✓✓
+- **真因（读 WCH EVT `ch32v00x_flash.c` 一眼看到）**：**Flash 控制器只认 `0x0800_0000` 基址**
+  （每个函数进门先 `if (addr >= FLASH_BASE && addr < FLASH_BASE + 0x4000)`，`FLASH_BASE = 0x08000000`），
+  而本工程按 `0x0000_0000` 链接（`APP_BASE = 0x1000`）⇒ 传 0x1000 进去**擦/写静默不干**
+  （`BSY` 立刻放行 ⇒ 看着像 1.2 ms 就干完了）⇒ 读回还是 0xFF ⇒ 红 ✗
+- ⇒ `flashw.c`：`flash_page_erase_program()` 里 `a = addr + 0x08000000u`（`F_ADDR_OFF`），
+  `F_ADDR = a`、页缓冲写字也用 `a`；`node_boot.c` 的 `flash_equals()` 读回也走同一基址。
+  重编：node **2552 B** / master **2140 B** ⇒ **协议没动 ⇒ 只重刷节点** `build/chain-node.hex` ✓
+
 ★ **2026-12-17 01:1x —— 第二次修物理层（把三档拉开）**：
 `-4.sr` 里 16 帧全合法 ⇒ 信号确实到了节点 `PC1`（`(19,J)`），可节点收不下一页 ⇒ 病根不在门限
 "偏一点"，而在**三档挨太近**：实测 '0' 4 µs ｜ '1' 6…8 µs ｜ 起始位 14 µs ≈ 相邻只差 **2 µs**，
