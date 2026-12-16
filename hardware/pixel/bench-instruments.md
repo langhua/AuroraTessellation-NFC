@@ -2347,6 +2347,18 @@ MCU UID `cd-ab-c8-3c-01-be-96-a6`、Read/Write Protect 都是 Disable ✓）。
 ⇒ 下一步：把**要当主控的那块**改刷 `chain-master.hex`（DIO 从 `(21,B)` 改插 `(6,B)`），
 然后照 §2 接上 DATA/上拉/5V/GND，上电看 `U1` 那颗灯的颜色（判据见上表）✓
 
+★ **2026-12-17 00:20 —— 抓包定案**（用户交 `_work/la/iap-1master-1node.sr`，夹节点 `PC1`，2 MS/s）：
+`bench_decode.py --proto chain` 解出 **18 帧、坏帧 0**：`BEGIN(len=640)` → 每 111.7 ms 一页
+`DATA(page=0…9)` → `END(crc16=0xFBB8)`（拼出的 640 B 与 `build/chain-app.bin` 逐字节相同 ✓）。
+★ **但线上脉宽是名义值 + ~2 µs**（发送端 `wait_ticks()` 的固定开销）：'0' **3.0…4.0 µs**、
+'1' **6.0…8.0**、起始位 **13.5…14.5** ⇒ 位周期 14.5 µs（≈69 kbit/s）——
+而收端门限是 `T_ONE_MIN=4` ⇒ **4.0 µs 的 '0' 被读成 '1'** ⇒ 一帧都收不下 ⇒ **灯一直暗蓝**
+（这才是"卡在蓝灯"的真因 ✓；接线/主控/供电都没问题）。
+⇒ 改 `src/link.c`：`T_ONE_MIN 4→5`、`T_START_MIN 9→10`（落在两簇中点，两边余量 1 / 2.5 µs ✓）；
+`bench_decode.py` 的门限也改成**按抓到的脉宽自己分三簇取中点**（不再写死 4/9 ✓）。
+⇒ 重编完成（node 2392 B / master 2092 B / app 628 B 尺寸都没变）⇒ **只需把节点重刷
+`build/chain-node.hex`**（主控只发不收，波形本来就对，不用动 ✓）。
+
 ★ **2026-12-16 23:1x**（用户要「烧主控版 + 运行版」的面包板图 ✓）：`build_chain_iap_breadboard1.py`
 现在一次出**三张**（只差 DIO 那根弯线：`node` = `(21,B)` ／ `master` = `(6,B)` ／ `run` = 拔掉 ✓）。
 闸门按版本跑（`$env:CHAIN_IAP_VARIANT`）：`master` → `bb_probe` 6/8 ✓、`bb_precheck` 全 ✓、

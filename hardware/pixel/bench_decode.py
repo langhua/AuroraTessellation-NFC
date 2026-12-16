@@ -403,10 +403,39 @@ def decode_ws2812_edges(edges, thresh_us: float = 0.6, reset_us: float = 280.0):
 # ─────────────────────────── 链上 IAP 的单线协议（`firmware/chain-iap`）─────────────
 #   宽度编码（`link.c`）：一个低脉冲 = 一个符号 —— 起始位 12 µs ｜ '0' 2 µs ｜ '1' 5 µs；
 #   字节 = 起始位 + 8 位（MSB 先出）；帧 = `AA 55 CMD LEN [LEN 载荷] CRC8`
-CH_T_START = 9.0        # µs ≥ 这个 ⇒ 起始位（'1' 是 5 µs）
-CH_T_ONE = 4.0          # µs ≥ 这个 ⇒ '1'（'0' 是 2 µs）
+#   ★★ 2026-12-17 实测（`_work/la/iap-1master-1node.sr`）：线上**实际**脉宽 = 名义 + ~2 µs
+#      （发送端 `wait_ticks()` 的固定开销）⇒ '0' 3.0…4.0 µs ｜ '1' 6.0…8.0 ｜ 起始位 13.5…14.5
+#      ⇒ 门限**不写死**，拿抓到的脉宽自己分三簇取中点（见 `chain_thresholds` ✓）
+CH_T_START = 10.0       # µs 兜底门限（抓到的脉冲太少、分不出三簇时用）
+CH_T_ONE = 5.0
 CH_CMD_NAME = {0x10: "BEGIN", 0x11: "DATA", 0x12: "END"}
 CH_MAX_PAYLOAD = 65     # 页号 1 + 64 字节
+
+
+def _cluster3(vals, iters=40):
+    """一维 3 簇（k-means）⇒ 升序的 3 个中心（'0' / '1' / 起始位）"""
+    lo, hi = min(vals), max(vals)
+    c = [lo + (hi - lo) * (i + 0.5) / 3.0 for i in range(3)]
+    for _ in range(iters):
+        g = ([], [], [])
+        for v in vals:
+            d = (abs(v - c[0]), abs(v - c[1]), abs(v - c[2]))
+            k = d.index(min(d))
+            g[k].append(v)
+        nc = [sum(x) / len(x) if x else c[i] for i, x in enumerate(g)]
+        done = max(abs(nc[i] - c[i]) for i in range(3)) < 1e-3
+        c = nc
+        if done:
+            break
+    return sorted(c)
+
+
+def chain_thresholds(widths):
+    """⇒ `(中心三簇, t_one, t_start)`—— 门限取在相邻两簇的中点 ✓"""
+    if len(widths) < 30:
+        return None, CH_T_ONE, CH_T_START
+    c = _cluster3(widths)
+    return c, (c[0] + c[1]) / 2.0, (c[1] + c[2]) / 2.0
 
 
 def chain_pulses(edges):
@@ -422,12 +451,15 @@ def chain_pulses(edges):
     return out
 
 
-def decode_chain_edges(edges):
-    """⇒ `(bytes[(t, 值)], widths[µs])` —— 自己找起始位（每字节自带 ✓ 不用恢复时钟）"""
-    widths, syms = [], []
+def decode_chain_edges(edges, t_one=None, t_start=None):
+    """⇒ `(bytes[(t, 值)], widths[µs], (t_one, t_start))` —— 自己找起始位（每字节自带 ✓）"""
+    widths = [w for _t0, _t1, w in chain_pulses(edges)]
+    _c, a1, a2 = chain_thresholds(widths)
+    t_one = a1 if t_one is None else t_one
+    t_start = a2 if t_start is None else t_start
+    syms = []
     for t0, _t1, w in chain_pulses(edges):
-        widths.append(w)
-        syms.append((t0, None if w >= CH_T_START else (1 if w >= CH_T_ONE else 0)))
+        syms.append((t0, None if w >= t_start else (1 if w >= t_one else 0)))
     out = []
     i = 0
     while i < len(syms):
@@ -441,7 +473,7 @@ def decode_chain_edges(edges):
                 i += 9
                 continue
         i += 1                                      # 不是字节头（杂散脉冲）⇒ 往后挪一个符号
-    return out, widths
+    return out, widths, (t_one, t_start)
 
 
 def _crc8(crc, d):
@@ -478,21 +510,23 @@ def chain_frames(bs):
 
 def report_chain(edges, rate):
     """把一串跳变沿按链上 IAP 协议解出来并打印（`--proto chain` 的落脚点 ✓）"""
-    bs, widths = decode_chain_edges(edges)
+    bs, widths, (t_one, t_start) = decode_chain_edges(edges)
     frames, bad = chain_frames(bs)
-    z = [w for w in widths if w < CH_T_ONE]
-    o = [w for w in widths if CH_T_ONE <= w < CH_T_START]
-    s = [w for w in widths if w >= CH_T_START]
-    print(f"低脉冲 {len(widths)} 个：'0'类 {len(z)} ｜ '1'类 {len(o)} ｜ 起始位类 {len(s)}")
+    z = [w for w in widths if w < t_one]
+    o = [w for w in widths if t_one <= w < t_start]
+    s = [w for w in widths if w >= t_start]
+    print(f"低脉冲 {len(widths)} 个：'0'类 {len(z)} ｜ '1'类 {len(o)} ｜ 起始位类 {len(s)}"
+          "（门限 t_one=%.2f / t_start=%.2f µs —— 按抓到的脉宽自己分三簇取中点 ✓）"
+          % (t_one, t_start))
     if widths:
         ws = sorted(widths)
         print("  脉宽 µs：min %.1f ｜ 中位 %.1f ｜ max %.1f" % (ws[0], ws[len(ws) // 2], ws[-1]))
         if z:
-            print("  '0' 类：%.1f … %.1f µs（期望 2）" % (min(z), max(z)))
+            print("  '0' 类：%.1f … %.1f µs（名义 2；实测线上会宽 ~2 µs）" % (min(z), max(z)))
         if o:
-            print("  '1' 类：%.1f … %.1f µs（期望 5）" % (min(o), max(o)))
+            print("  '1' 类：%.1f … %.1f µs（名义 5）" % (min(o), max(o)))
         if s:
-            print("  起始位：%.1f … %.1f µs（期望 12）" % (min(s), max(s)))
+            print("  起始位：%.1f … %.1f µs（名义 12）" % (min(s), max(s)))
     print(f"字节 {len(bs)} 个 ｜ 帧 {len(frames)} 个（坏帧 {bad}）")
     prev = None
     for t, cmd, pl in frames:
