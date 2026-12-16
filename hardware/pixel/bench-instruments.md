@@ -2341,6 +2341,12 @@ rem 烧 build\min-bringup.hex
 | 可选仪器 | 逻辑分析仪 CH0 = 节点 `PD2`（U1 pin 16 = `pin26C`）⇒ 看得到**原样转发**的同一串帧 ✓ |
 | 已知限制 | 只 2 颗 / 无读回 ACK / 位率 **125 kbit/s**（不是最终 800 k）/ 帧是 §9.2 的子集 |
 
+★ **2026-12-16 21:45 进度**（用户）：两块 CH32V003 转接板都焊好了、**两块都刷了
+`chain-node.hex`**（WCH‑LinkUtility：全擦＋下载＋校验＋复位并运行 ⇒ 成功 1/1 ✓，
+MCU UID `cd-ab-c8-3c-01-be-96-a6`、Read/Write Protect 都是 Disable ✓）。
+⇒ 下一步：把**要当主控的那块**改刷 `chain-master.hex`（DIO 从 `(21,B)` 改插 `(6,B)`），
+然后照 §2 接上 DATA/上拉/5V/GND，上电看 `U1` 那颗灯的颜色（判据见上表）✓
+
 ### E2. 固定 2 cm，60 s
 
 | 看 | 判据 |
