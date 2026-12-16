@@ -2336,16 +2336,25 @@ rem 烧 build\min-bringup.hex
 | 要烧的两个 hex | `firmware/chain-iap/build/chain-node.hex`（节点）＋ `chain-master.hex`（主控）——**一次只接一颗的 SWIO** ⚠（不能一拖多，§9.8 已核）|
 | 接线（4 根）| `PD2`（主控 pin 16）→ **100 Ω** → `PC1`（U1 pin 8，`col 23` 下半段 `pin23F/H/I/J`）｜**10 kΩ 上拉** 到 5V｜5V｜GND |
 | 接线图 | **四张（只差 DIO 那根弯线 ＋ 最后一张多了 LA ✓ 用户 2026-12-16 定）**：<br>· 烧节点 = [`pixel-chain-iap-breadboard1.fzz`](pixel-chain-iap-breadboard1.fzz)（DIO → `(21,B)`）<br>· 烧主控 = [`pixel-chain-iap-breadboard1_flash-master.fzz`](pixel-chain-iap-breadboard1_flash-master.fzz)（DIO → `(6,B)`）<br>· 运行 = [`pixel-chain-iap-breadboard1_run.fzz`](pixel-chain-iap-breadboard1_run.fzz)（DIO 拔掉）<br>· 运行 + 逻辑分析仪 = [`pixel-chain-iap-breadboard1_la.fzz`](pixel-chain-iap-breadboard1_la.fzz)（`nanoDLA-V` col 50…54：CH0 → 节点 PC1、CH2 → 节点 PD2）<br>都由 `build_chain_iap_breadboard1.py` 生成（`node` / `master` / `run` / `la` ✓）、判据 `pixel_iap_nets.py`（读 `CHAIN_IAP_VARIANT` ✓）；图里连 `WCH-LinkE` 一起画了 ✓ 烧录孔位/ESP32‑S3 接法见 `firmware/chain-iap/README.md` §2.1 / §3 / §3.1 |
-| 判据（看 `U1` 那颗 5050）| **暗蓝 → 蓝（BEGIN）→ 绿闪 ×10（= 10 页）→ 橙 0.4 s → 亮绿常亮** ✓ |
-| 复核 | 断电再上电（不给帧）⇒ 暗蓝 2 s → **亮绿** = 真的写进 Flash ✓ |
-| 可选仪器 | 逻辑分析仪 CH0 = 节点 `PD2`（U1 pin 16 = `pin26C`）⇒ 看得到**原样转发**的同一串帧 ✓ |
-| 已知限制 | 只 2 颗 / 无读回 ACK / 位率 **125 kbit/s**（不是最终 800 k）/ 帧是 §9.2 的子集 |
+| 判据（看 `U1` 那颗 5050）| **白闪 0.6 s → 暗蓝 ≤2 s → 白闪 → 蓝（BEGIN）→ 绿闪 ×10（= 10 页）→ 橙 0.4 s → 亮绿常亮** ✓ —— **2026-12-17 01:19 实测全对 ✓✓** |
+| 复核 | 断电再上电（不给帧）⇒ 暗蓝 2 s → **亮绿** = 真的写进 Flash ✓ —— **实测过了 ✓** |
+| 可选仪器 | 逻辑分析仪 CH0 = 节点 `PC1`（收）｜CH2 = 节点 `PD2`（转发）｜**CH4 = `PC6`（灯线）**⇒ 能数出"LED 被写了几次"当进度条 ✓ |
+| 已知限制 | 只 2 颗 / 无读回 ACK / 位率 **≈45 kbit/s**（不是最终 800 k）/ 帧是 §9.2 的子集 |
 
 ★ **2026-12-16 21:45 进度**（用户）：两块 CH32V003 转接板都焊好了、**两块都刷了
 `chain-node.hex`**（WCH‑LinkUtility：全擦＋下载＋校验＋复位并运行 ⇒ 成功 1/1 ✓，
 MCU UID `cd-ab-c8-3c-01-be-96-a6`、Read/Write Protect 都是 Disable ✓）。
 ⇒ 下一步：把**要当主控的那块**改刷 `chain-master.hex`（DIO 从 `(21,B)` 改插 `(6,B)`），
 然后照 §2 接上 DATA/上拉/5V/GND，上电看 `U1` 那颗灯的颜色（判据见上表）✓
+
+★★★ **2026-12-17 01:19 —— chain-iap 台架第一版 跑通 ✓✓**：
+节点（`cd-ab-c4-3c-01-be-92-a6`）重刷带 `0x08000000` 基址修正的 `chain-node.hex`（LinkUtility
+成功 6/6）⇒ 上电 **白闪 0.6 s → 暗蓝 ≤2 s → 白闪 → 亮蓝 → 绿闪 ×10 → 橙 0.4 s → 亮绿常亮** ✓
+（用户：和判据一模一样）；**复核也过**：主控断电、只给节点上电 ⇒ 暗蓝 2 s → **亮绿** ✓
+（= app 真写进 Flash ＋ `META` 校验通过 ⇒ 跳 `APP_BASE`）。
+⇒ 从「卡蓝灯」到跑通一共踩了三层：① 脉宽三档挨太近（偶尔判错一位）② 「先听 2 s」其实只有几 ms
+③ Flash 控制器要 `0x08000000` 基址（后两层都是靠逻辑分析仪读**灯线**定位的 ✓）。
+⇒ 下一步：第 3 颗接力转发 / 800 kbit/s / 读回 ACK（见 README §8 ✓）。
 
 ★★ **2026-12-17 01:2x —— 通了！`-5.sr` 定案：物理层修好了，卡在写 Flash**
 （用户 01:10 刷 `chain-master.hex` → UID `cd-ab-c8…`、01:11 刷 `chain-node.hex` → `cd-ab-c4…`，
