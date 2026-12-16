@@ -2063,11 +2063,14 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
 - ★ 尺寸：用户**没量** ⇒ 先按 **18 × 48 mm**（含下端 USB-A 插头）；量好后改
   `svg/nanoDLA/gen_part.py` 里 `BODY_W_MM` / `BODY_L_MM` 重跑即可（落点不受影响 ✓）
 - ★★ **2026-12-16 库仓加了 `nanoDLA-V`（中缝竖插版）**（用户贴了带尺寸的照片：外壳 **53 × 24 mm**）：
-  落点/编号与 `nanoDLA` **一模一样**（落孔排 `CH0 CH2 CH4 CH6 GND` = connector0…4、
-  中缝排 `CH1 CH3 CH5 CH7 GND` = connector5…9 ✓），只是**按实测尺寸重画**、画法与
-  `WCH-LinkE-V` 统一（落孔排在 `y=0`、中缝排在 `y=+2.54 mm`、本体朝下、USB-A 在最下端）。
-  ⚠ 现在 `LA0` 还是旧件 `nanoDLA`（18×42）；换成 `nanoDLA-V` 时：本体 24 mm 宽会把
-  `LINK1` 那边压 2.47 mm（`bb_precheck` ⑨ 会报）⇒ 得把 `LA0` 往右挪几列（待用户定）。
+  落点/编号与 `nanoDLA` **同号**（落孔排 = connector4…0、中缝排 = connector9…5 ✓），
+  但**左右顺序按用户 2026-12-16 对着实物实测翻过来了**：落孔排 **左→右 `GND CH6 CH4 CH2 CH0`**、
+  中缝排 `GND CH7 CH5 CH3 CH1`（旧件 `nanoDLA` 画的是 `CH0 … GND`，反的 ✗ —— 根因见
+  [`fritzing-wishlist.md`](fritzing-wishlist.md) §2「竖插件没有翻面/姿态」✓）。
+  尺寸按实测重画、画法与 `WCH-LinkE-V` 统一（落孔排在 `y=0`、中缝排在 `y=+2.54 mm`、本体朝下、USB-A 在最下端）。
+  ⚠ 现在 `LA0` 还是旧件 `nanoDLA`（18×42，且 `CH0` 在最左 = 反的）；换成 `nanoDLA-V` 时：
+  本体 24 mm 宽会比原来多压一条 `0.57 × 9.06 mm`（`bb_precheck` ⑨ 报 `LA0 × U2`）
+  ⇒ 把 `LA0` 往右挪 1 列就干净（试过 ✓），待用户定。
 
 ★ 为什么 24 MHz 而不是 8 MHz（两者都**能**解 ✓，只是余量差很多 ✗）：
 
