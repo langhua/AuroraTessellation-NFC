@@ -10,49 +10,72 @@ r"""台架 **116**（「链上 IAP」台架）的项目数据 —— `bb_probe` 
     · `R100` = 100 Ω（主控 `PD2` 串到 `DATA_B`）｜`R10k` = 10 kΩ（`DATA_B` 上拉到 5V）
     · `LED1` = `WS2812B-1010`（`DI` 接节点 `PC6` ✓）
 
+★★ 三个版本（同一张图，**只差 DIO 那根弯线**；用户 2026-12-16 要「烧主控版 + 运行版」✓）：
+  `node`   = **烧节点**：DIO → 节点 `PD1` 那条 `(21,B)`（默认 ★ = `pixel-chain-iap-breadboard1.fzz`）
+  `master` = **烧主控**：DIO → 主控 `PD1` 那条 `(6,B)`（`pixel-chain-iap-breadboard1_flash-master.fzz`）
+  `run`    = **运行**：DIO 拔掉 ⇒ LINK1 上只接 `5V0` / `GND`（`pixel-chain-iap-breadboard1_run.fzz`）
+  ⇒ 判据跟着版本走：`$env:CHAIN_IAP_VARIANT="master"`（不设 = `node` ✓）
+
 用法：
-  py -3.13 <库仓>/tools/bb_probe.py     pixel-breadboard116.fzz --nets=hardware/pixel/pixel_iap_nets.py
-  py -3.13 <库仓>/tools/bb_precheck.py  pixel-breadboard116.fzz --nets=hardware/pixel/pixel_iap_nets.py
+  py -3.13 <库仓>/tools/bb_probe.py     pixel-chain-iap-breadboard1.fzz --nets=hardware/pixel/pixel_iap_nets.py
+  py -3.13 <库仓>/tools/bb_precheck.py  pixel-chain-iap-breadboard1.fzz --nets=hardware/pixel/pixel_iap_nets.py
 """
+import os
 
-# ── 网表（脚名按 .fzp 的连接器名 ✓；`#N` = 第 N 个脚 ✓）────────────────────────
-#   链上 IAP 这条链的电气全貌（`firmware/chain-iap/README.md` §2 ✓）：
-#     U2.PD2 ── R100 ── DATA_B ── U1.PC1（节点收）＋ R10k 上拉到 5V
-#     U1.PC6 ── LED_DIN ── LED1.DI（节点刷出来的灯色 = 判据）
-NETS = {
-    # ★ 这张图的 5 V **就由 `LINK1`（WCH-LinkE）的 `5V0` 供**（USB 直通 ≤500 mA ✓）：插电脑即上电 ✓
-    #   ⚠ 另外接了外部 5 V（或 ESP32-S3 供 5 V）⇒ 要把 `5V0` 那根拔掉（两个 5 V 源不能并联 ✗）
-    "5V":       [("U2", "VDD"), ("U1", "VDD"), ("R10k", "#2"), ("LED1", "VDD"), ("LINK1", "5V0")],
-    "GND":      [("U2", "VSS"), ("U1", "VSS"), ("LED1", "GND"), ("LINK1", "GND")],
-    "DATA_A":   [("U2", "PD2"), ("R100", "#1")],
-    "DATA_B":   [("R100", "#2"), ("R10k", "#1"), ("U1", "PC1")],
-    "LED_DIN":  [("U1", "PC6"), ("LED1", "DI")],
-    # `SWIO_B` = 节点 `PD1` 那条，**图上 LinkE 的 DIO 就接在这里** ✓（烧完要改成 `SWIO_A` ✓）
-    "SWIO_B":   [("U1", "PD1"), ("LINK1", "DIO")],
-    # ★ 这两张是**单脚**网（留给夹子/探针的空孔 ✓ 图上没有跳线 ✓）：
-    #   `SWIO_A` = 主控 `PD1`（pin15）那条 —— 烧主控时把 DIO 改插到它的 `(6,B)` ✓
-    #   `RELAY`  = 节点 `PD2` 那条（逻辑分析仪 CH1 ✓）
-    "SWIO_A":   [("U2", "PD1")],
-    "RELAY":    [("U1", "PD2")],
-}
+VARIANT = os.environ.get("CHAIN_IAP_VARIANT", "node")        # node | master | run ✓
 
-EXPECT = {
-    "5V":      {"U2.connector5", "U1.connector5", "R10k.connector1", "LED1.connector3",
-                "LINK1.connector9"},
-    "GND":     {"U2.connector3", "U1.connector3", "LED1.connector1", "LINK1.connector7"},
-    "DATA_A":  {"U2.connector15", "R100.connector0"},
-    "DATA_B":  {"R100.connector1", "R10k.connector0", "U1.connector7"},
-    "LED_DIN": {"U1.connector12", "LED1.connector2"},
-    "SWIO_B":  {"U1.connector14", "LINK1.connector6"},
-    "SWIO_A":  {"U2.connector14"},
-    "RELAY":   {"U1.connector15"},
-}
+SWIO_COLOR = "#ab58a2"      # 那根 SWIO 弯线（紫）—— 没被别的网占过 ✓
+
+
+def _tables(variant):
+    """⇒ (NETS, EXPECT, COLOR) —— 三个版本共用 5 张网，只有 SWIO 那两张跟着版本换 ✓"""
+    nets = {
+        # ★ 这张图的 5 V **就由 `LINK1`（WCH-LinkE）的 `5V0` 供**（USB 直通 ≤500 mA ✓）：插电脑即上电 ✓
+        #   ⚠ 另外接了外部 5 V（或 ESP32-S3 供 5 V）⇒ 要把 `5V0` 那根拔掉（两个 5 V 源不能并联 ✗）
+        "5V":       [("U2", "VDD"), ("U1", "VDD"), ("R10k", "#2"), ("LED1", "VDD"),
+                     ("LINK1", "5V0")],
+        "GND":      [("U2", "VSS"), ("U1", "VSS"), ("LED1", "GND"), ("LINK1", "GND")],
+        "DATA_A":   [("U2", "PD2"), ("R100", "#1")],
+        "DATA_B":   [("R100", "#2"), ("R10k", "#1"), ("U1", "PC1")],
+        "LED_DIN":  [("U1", "PC6"), ("LED1", "DI")],
+    }
+    expect = {
+        "5V":      {"U2.connector5", "U1.connector5", "R10k.connector1", "LED1.connector3",
+                    "LINK1.connector9"},
+        "GND":     {"U2.connector3", "U1.connector3", "LED1.connector1", "LINK1.connector7"},
+        "DATA_A":  {"U2.connector15", "R100.connector0"},
+        "DATA_B":  {"R100.connector1", "R10k.connector0", "U1.connector7"},
+        "LED_DIN": {"U1.connector12", "LED1.connector2"},
+    }
+    color = {"GND": "#404040", "5V": "#cc1414", "DATA_B": "#418dd9", "LED_DIN": "#25cc35"}
+    # `SWIO_B` = 节点 `PD1`（pin15）那条 ｜ `SWIO_A` = 主控 `PD1`（pin15）那条
+    #   ★ 只有一个版本里 DIO 接在这两张的某一张上；另一张就退化成**单脚网**（留给夹子/探针 ✓）
+    if variant == "master":
+        nets["SWIO_A"] = [("U2", "PD1"), ("LINK1", "DIO")]
+        expect["SWIO_A"] = {"U2.connector14", "LINK1.connector6"}
+        nets["SWIO_B"] = [("U1", "PD1")]
+        expect["SWIO_B"] = {"U1.connector14"}
+        color["SWIO_A"] = SWIO_COLOR
+    elif variant == "run":
+        nets["SWIO_A"] = [("U2", "PD1")]
+        expect["SWIO_A"] = {"U2.connector14"}
+        nets["SWIO_B"] = [("U1", "PD1")]
+        expect["SWIO_B"] = {"U1.connector14"}
+    else:                                                     # "node"（默认）
+        nets["SWIO_B"] = [("U1", "PD1"), ("LINK1", "DIO")]
+        expect["SWIO_B"] = {"U1.connector14", "LINK1.connector6"}
+        nets["SWIO_A"] = [("U2", "PD1")]
+        expect["SWIO_A"] = {"U2.connector14"}
+        color["SWIO_B"] = SWIO_COLOR
+    # `RELAY` = 节点 `PD2` 那条（逻辑分析仪 CH0 ✓）—— 三个版本都一样 ✓
+    nets["RELAY"] = [("U1", "PD2")]
+    expect["RELAY"] = {"U1.connector15"}
+    return nets, expect, color
+
+
+NETS, EXPECT, COLOR = _tables(VARIANT)
 
 # ── 导线颜色（值只能取 Fritzing 官方配色表 ✓ —— 与 pixel 板同一套语言 ✓）───────────
 #   ★ 只列**真有跳线**的网 ✓（`DATA_A` 没有跳线：U2.PD2 与 `R100` 左脚本来就在同一颗 5 孔条里 ✓）
-#   ★ 这份表也是 `build_bench116.py` 画线取色的**唯一出处** ✓（图例 `bb_legend3` 同源 ✓）
-COLOR = {"GND": "#404040", "5V": "#cc1414", "DATA_B": "#418dd9", "LED_DIN": "#25cc35",
-         # ★ LinkE 的 DIO → 节点 `PD1`（SWIO）那根弯线：用没被占过的紫 `#ab58a2` ✓
-         "SWIO_B": "#ab58a2"}
-
+#   ★ 这份表也是 `build_chain_iap_breadboard1.py` 画线取色的**唯一出处** ✓（图例 `bb_legend3` 同源 ✓）
 POWER = ("5V", "GND")

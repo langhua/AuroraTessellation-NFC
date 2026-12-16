@@ -1,8 +1,18 @@
 # -*- coding: utf-8 -*-
-r"""**「链上 IAP」台架的面包板图** ⇒ `pixel-chain-iap-breadboard1.fzz`
+r"""**「链上 IAP」台架的面包板图**（三张 —— 只差 DIO 那根弯线 ✓ 用户 2026-12-16 定）
 （2 颗 CH32V003F4U6 ＋ 100 Ω ＋ 10 kΩ ＋ 1 颗 WS2812B-1010 ＋ WCH-LinkE 竖插）
 
-用法: py -3.13 -X utf8 build_chain_iap_breadboard1.py
+| 版本 (`key`) | 产物 | DIO（col 43）插哪 | 什么时候用 |
+|---|---|---|---|
+| `node`（默认）| `pixel-chain-iap-breadboard1.fzz` | 节点 `(21,B)` | 烧 **chain-node.hex**（节点 U1）|
+| `master` | `pixel-chain-iap-breadboard1_flash-master.fzz` | 主控 `(6,B)` | 烧 **chain-master.hex**（主控 U2）|
+| `run` | `pixel-chain-iap-breadboard1_run.fzz` | 拔掉（空着）| 两块都刷完了、看灯跑 |
+
+用法: `py -3.13 -X utf8 build_chain_iap_breadboard1.py`（**三个版本全出** ✓）
+      `py -3.13 -X utf8 build_chain_iap_breadboard1.py master`（只出那一个 ✓）
+      ⇒ 之后照着渲预览 / 跑闸门（`CHAIN_IAP_VARIANT` 要跟草图对得上 ✓）：
+         `render_bb.py <fzz> <fzz 同名>_preview.png`（同时出 `.svg` ✓）
+         `$env:CHAIN_IAP_VARIANT="master"` → `bb_probe.py` / `bb_precheck.py <fzz> --nets=…/pixel_iap_nets.py`
 
 要回答的事（[`bus-protocol.md`](bus-protocol.md) §9.8 ✓）：把两颗 pixel 的 MCU 接起来，
 能不能「发镜像 → 收 → 写 Flash → 跳过去跑」⇒ 固件与判据在
@@ -44,9 +54,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "pixel-breadboard115.fzz"
-OUT = HERE / "pixel-chain-iap-breadboard1.fzz"
-BUILD = HERE / "_work" / "_build_iap_bb1.fzz"        # 还没加图例/脚注的中间件 ✓（`_work/` 不入库）
-FZ_NAME = "pixel-chain-iap-breadboard1.fz"
+# ★ 产物路径 / 中间件 / `.fz` 名都按版本给（见 `VARIANTS` ✓；中间件在 `_work/`，不入库 ✓）
 TOOLS = Path(os.environ.get("FRITZING_TOOLS", r"F:\git\fritzing-parts-langhua\tools"))
 LEGEND_ARGS = ["590", "12", "12", "19", "-3"]        # ★ 与 pixel 那套同参数 ✓（见 README §五十六）
 
@@ -91,29 +99,73 @@ WIRES = [
 #   ★ LinkE 的 DIO（connector6 = (43,F) 那条）→ 节点 U1 的 PD1 那条（下半条 (21,B)）：
 #     走 row J/I 之间那条横缝（y=49.5，不压 J 行的孔）→ 沿 col 32/33 之间下行（x=293）→ 沿 row B 落到 (21,B)
 #     （沿 row B 走不会压到任何电阻腿 ✓；换成 row A 就会压 `(7,A)/(11,A)` 那两条腿 ✗）
-BENT = [
+BENT_NODE = [
     ("SWIO_B", "pin43J",
      [(387.0, 49.5), (293.0, 49.5), (293.0, 139.5), (189.0, 139.5)], "pin21B"),
 ]
+#   ★ 烧主控那版：同一条横缝 (y=49.5) 一直往左 → 在 **col 1 与 col 2 之间（x=13.5）** 下行
+#     （✗ 不能沿 x=293 下到底再横穿 —— 那会压在 `R10k`（col 11…15 / row B）的身上 ✗）
+#     → 再沿 row B 那条缝（y=139.5）走到 (6,B) 正下方，进孔 ✓（R100 的腿在 row A、x 从 63 起 ⇒ 不碰 ✓）
+BENT_MASTER = [
+    ("SWIO_A", "pin43J",
+     [(387.0, 49.5), (13.5, 49.5), (13.5, 139.5), (54.0, 139.5)], "pin6B"),
+]
+
+# ── 三个版本（同一张图，只差 DIO 那根弯线 ✓ 用户 2026-12-16 定：「烧主控版 + 运行版」都要）──
+#   判据跟着版本走（`pixel_iap_nets.py` 读环境变量 `CHAIN_IAP_VARIANT` ✓）
+VARIANTS = [
+    dict(key="node", fzz="pixel-chain-iap-breadboard1.fzz",
+         fz="pixel-chain-iap-breadboard1.fz", bent=BENT_NODE, notes="node"),
+    dict(key="master", fzz="pixel-chain-iap-breadboard1_flash-master.fzz",
+         fz="pixel-chain-iap-breadboard1_flash-master.fz", bent=BENT_MASTER, notes="master"),
+    dict(key="run", fzz="pixel-chain-iap-breadboard1_run.fzz",
+         fz="pixel-chain-iap-breadboard1_run.fz", bent=[], notes="run"),
+]
+
 
 MI = {"U2": 90021001, "U1": 90021002, "R100": 90021003, "R10k": 90021004,
       "LED1": 90021005, "LINK1": 90021006}
 MI_WIRE0 = 90021101
 
-# 脚注（写在板子下面 ✓）：供电 ＋ 怎么烧 ＋ ESP32-S3 怎么接
-NOTES = [
-    "供电 / 烧录（WCH-LinkE 竖插：落孔那排 40…44 = 5V0 3V3 GND DIO CLK；一次只能烧一颗）：",
-    "① 供电：LinkE 的 5V0（col 40）→ Y 轨 (40,J)→(40,Y) = USB 直通 5 V，500 mA 以内够用；"
-    "GND（col 42）→ Z 轨 (42,J)→(42,Z)",
-    "② 烧节点 U1：DIO（col 43）插 (21,B) —— 图上就是这么接的　③ 烧主控 U2：把 DIO 改插 (6,B)",
-    "④ 3V3 / CLK / RST 都不用；注意：若另外接了外部 5 V，把 5V0 那根拔掉（两个 5 V 源不能并联）",
+# 脚注（写在板子下面 ✓）：供电 ＋ 怎么烧 ＋ ESP32-S3 怎么接 —— **三个版本各一份** ✓
+_N_HEAD = "供电 / 烧录（WCH-LinkE 竖插：落孔那排 40…44 = 5V0 3V3 GND DIO CLK；一次只能烧一颗）："
+_N_SUPPLY = ("① 供电：LinkE 的 5V0（col 40）→ Y 轨 (40,J)→(40,Y) = USB 直通 5 V，500 mA 以内够用；"
+             "GND（col 42）→ Z 轨 (42,J)→(42,Z)")
+_N_POWER = "注意：若另外接了外部 5 V，把 5V0 那根拔掉（两个 5 V 源不能并联）"
+_N_TAIL = [
     "ESP32-S3 主控（以后替掉 U2）：5V→Y 轨 ｜ GND→Z 轨 ｜ GPIO→(7,B)（DATA_A 那条，经 R100 到节点 PC1）",
     "　 建议开漏输出：已有 10 kΩ 上拉到 5 V；推挽 3.3 V 时高电平只 ~3.7 V，离 CH32 的 VIH(3.5 V) 太近",
 ]
+NOTES = {
+    # 烧节点（默认；= 这张图一直以来的样子 ✓）
+    "node": [
+        _N_HEAD, _N_SUPPLY,
+        "② 烧节点 U1：DIO（col 43）插 (21,B) —— 图上就是这么接的　③ 烧主控 U2：把 DIO 改插 (6,B)",
+        "④ 3V3 / CLK / RST 都不用；" + _N_POWER,
+    ] + _N_TAIL,
+    # 烧主控（2026-12-16 加 ✓：两块都刷了 node 之后，要重刷一块当主控就是这一步）
+    #   ⚠ 脚注里**别用 ✓ / ⇒**（`DroidSans` 里没这两个字 ⇒ 渲染成方框 ✗；老稿里就没用过 ✓）
+    "master": [
+        "★ 本图 = 烧主控 U2（chain-master.hex）：DIO 插 (6,B)；节点 U1 已经刷好了",
+        _N_SUPPLY,
+        "② 烧主控 U2：DIO（col 43）插 (6,B) —— 图上就是这么接的　③ 烧节点 U1：把 DIO 改插 (21,B)",
+        "④ 烧完把 DIO 拔掉、LinkE 的 USB 拔插一次（真断电）→ 运行版图 = "
+        "pixel-chain-iap-breadboard1_run.fzz",
+        "⑤ 3V3 / CLK / RST 都不用；" + _N_POWER,
+    ] + _N_TAIL,
+    # 运行（两块都刷完了：DIO 拔掉，只留 5V0 + GND ✓）
+    "run": [
+        "★ 本图 = 运行：U2 = chain-master.hex、U1 = chain-node.hex → DIO 拔掉（SWIO 两根都空着）",
+        _N_SUPPLY,
+        "② 上电看节点 U1 的灯：暗蓝 2 s → 蓝 → 绿闪 10 次 → 橙 0.4 s → 亮绿常亮 = 成功"
+        "（红 = 校验/写失败）",
+        "③ 复核：把主控断电（或拔 DATA 那根），只给节点上电 → 暗蓝 2 s → 亮绿 = 固件真写进 Flash 了",
+        "④ 3V3 / CLK / DIO / RST 都不接；" + _N_POWER,
+    ] + _N_TAIL,
+}
 
 # 导线颜色只有一个出处 ✓ = 项目数据的 `COLOR`（`bb_legend3` 读同一份 ✓）
-sys.path.insert(0, str(HERE))
-from pixel_iap_nets import COLOR as NET_COLOR                              # noqa: E402
+#   ★ 每个版本各自 `reload` 一次（`COLOR` 是 import 时按 `CHAIN_IAP_VARIANT` 算的 ✓）⇒ 见 `build()`
 
 
 def hole_xy(hid):
@@ -353,8 +405,8 @@ def hole_key(hid):
     return (ROW_Y[m.group(2)], int(m.group(1)))
 
 
-def add_notes(path):
-    """把 `NOTES` 写成 `BreadboardLogoText` 文字件（模板 = 图例那批 ✓ 挂在板子下面 ✓）。"""
+def add_notes(path, notes):
+    """把 `notes` 写成 `BreadboardLogoText` 文字件（模板 = 图例那批 ✓ 挂在板子下面 ✓）。"""
     sys.path.insert(0, str(TOOLS))
     import bb_legend3 as LG                                             # noqa: E402
     z = zipfile.ZipFile(path)
@@ -369,7 +421,7 @@ def add_notes(path):
         host = root
     mi = max(int(i.get("modelIndex")) for i in root.iter("instance")) + 1
     y = 250.0        # ★ 竖插的 LinkE 往下伸到 y≈238（42 mm 长的板）⇒ 脚注从 250 起，别让它压字 ✓
-    for line in NOTES:
+    for line in notes:
         host.append(LG.make_text(tmpl, mi, line, "#222222", 0.0, y,
                                  LG.W_CJK * len(line), LG.H_TITLE, LG.FONT_ROW))
         mi += 1
@@ -381,10 +433,24 @@ def add_notes(path):
     z.close()
     os.replace(str(path) + ".tmp", path)
     print("脚注 %d 行 ✓（写在板子下面，y=250 起 ✓ —— 避开竖插 LinkE 那 42 mm 的身子 ✓）"
-          % len(NOTES))
+          % len(notes))
 
 
-def main():
+def build(cfg):
+    """出一个版本（`cfg` ⊂ `VARIANTS` ✓）：只差 DIO 那根弯线 ＋ 脚注文字 ✓。"""
+    OUT = HERE / cfg["fzz"]
+    FZ_NAME = cfg["fz"]
+    BENT = cfg["bent"]
+    notes = NOTES[cfg["notes"]]
+    BUILD = HERE / "_work" / ("_build_iap_bb1_%s.fzz" % cfg["key"])
+    # ★ 画线取色 / 图例都从 `pixel_iap_nets.py` 读 ⇒ 先设版本（`COLOR` 是 import 时算的 ✓）
+    os.environ["CHAIN_IAP_VARIANT"] = cfg["key"]
+    sys.path.insert(0, str(HERE))
+    import importlib
+    import pixel_iap_nets as PIN                                        # noqa: E402
+    NET_COLOR = importlib.reload(PIN).COLOR
+    print("── 版本 %s ⇒ %s" % (cfg["key"], OUT.name))
+
     z = zipfile.ZipFile(SRC)
     fz = [n for n in z.namelist() if n.endswith(".fz")][0]
     text = z.read(fz).decode("utf-8")
@@ -493,8 +559,9 @@ def main():
     # ── 图例（`bb_legend3` ＝ 库仓工具 ✓；模板取**任一件**带 `BreadboardLogoText` 的稿 ✓）──
     legend = str(TOOLS / "bb_legend3.py")
     tmpl = None
+    outs = {v["fzz"] for v in VARIANTS}          # ★ 三个版本的产物都别当模板（免得自己抄自己 ✓）
     for cand in sorted(HERE.glob("pixel-*.fzz")):
-        if cand.name == OUT.name:
+        if cand.name in outs:
             continue
         try:
             with zipfile.ZipFile(cand) as zc:
@@ -508,10 +575,23 @@ def main():
         raise SystemExit("✗ 找不到带 `BreadboardLogoText` 的模板稿 ✗")
     cmd = [sys.executable, "-W", "ignore", legend, str(BUILD), str(OUT)] + LEGEND_ARGS + \
           [tmpl, "--nets=%s" % (HERE / "pixel_iap_nets.py")]
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                         env=dict(os.environ, CHAIN_IAP_VARIANT=cfg["key"]))
     print("图例:", res.stdout.strip().splitlines()[-1] if res.stdout else res.stderr.strip())
-    add_notes(OUT)
+    add_notes(OUT, notes)
     print("wrote %s" % OUT)
+    return 0
+
+
+def main(argv=None):
+    """★ 不给参数 ⇒ **三个版本全出**（node / master / run ✓）；给 key ⇒ 只出那一个 ✓"""
+    want = [a for a in (sys.argv[1:] if argv is None else argv) if not a.startswith("-")]
+    todo = [v for v in VARIANTS if not want or v["key"] in want]
+    if not todo:
+        raise SystemExit("✗ 没有这个版本：%s（可选 %s）"
+                         % ("、".join(want), " / ".join(v["key"] for v in VARIANTS)))
+    for cfg in todo:
+        build(cfg)
     return 0
 
 

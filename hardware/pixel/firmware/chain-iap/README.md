@@ -38,7 +38,19 @@
 由 [`build_chain_iap_breadboard1.py`](../../build_chain_iap_breadboard1.py) 生成，判据在
 [`pixel_iap_nets.py`](../../pixel_iap_nets.py)）
 
+★★ **三张图 = 同一张接线，只差 DIO（col 43）那根弯线**（2026-12-16 用户定：「烧主控版 + 运行版」都要 ✓）：
+
+| 图 | DIO 插哪 | 用在哪一步 | 预览 |
+|---|---|---|---|
+| [`pixel-chain-iap-breadboard1.fzz`](../../pixel-chain-iap-breadboard1.fzz) | 节点 `(21,B)` | 烧 **`chain-node.hex`**（§3 步 1）| [png](../../pixel-chain-iap-breadboard1_preview.png) |
+| [`pixel-chain-iap-breadboard1_flash-master.fzz`](../../pixel-chain-iap-breadboard1_flash-master.fzz) | 主控 `(6,B)` | 烧 **`chain-master.hex`**（§3 步 2）| [png](../../pixel-chain-iap-breadboard1_flash-master_preview.png) |
+| [`pixel-chain-iap-breadboard1_run.fzz`](../../pixel-chain-iap-breadboard1_run.fzz) | **拔掉**（空着）| 两块都刷完了、上电看灯（§4）| [png](../../pixel-chain-iap-breadboard1_run_preview.png) |
+
 ![链上 IAP 台架面包板图](../../pixel-chain-iap-breadboard1_preview.png)
+
+![烧主控版（DIO → (6,B)）](../../pixel-chain-iap-breadboard1_flash-master_preview.png)
+
+![运行版（DIO 拔掉）](../../pixel-chain-iap-breadboard1_run_preview.png)
 
 ```
         5V ──────┬──────────┬─────────────── 5V（Y 轨 / 电源 +）
@@ -109,6 +121,13 @@ USB 朝上 ⇒ **落孔那排左→右 = `5V0 3V3 GND DIO CLK`**（用户实测 
 `render_bb` 脚位自检 **Δ = 0.00 单位** ✓（5 只落孔脚）｜`file_sanity` ✓｜`check_instance_tags` ✓
 ｜本机 Fritzing 1.0.3 实开 ✓（`WCH-LinkE-V` 的件是**嵌在 .fzz 里**的 ✓ 不用另装）。
 
+**★ 闸门（2026-12-16 晚：加了 `master` / `run` 两张变体之后 ✓）** —— 判据按版本走
+（`$env:CHAIN_IAP_VARIANT` = `node` / `master` / `run`，不设 = `node` ✓）：
+- `flash-master`：`bb_probe` **6/8** ✓（`SWIO_A` 2 只 ✓、`SWIO_B` 变单脚 ✓）｜`bb_precheck` ①②④⑤⑥⑦⑧⑨ 全 ✓
+  ｜`render_bb` 21 零件 / 22 段、脚位自检 Δ=0.00 ✓｜本机 Fritzing 1.0.3 实开 ✓
+- `run`：`bb_probe` **5/8** ✓（`SWIO_A`/`SWIO_B` 都退化成单脚 ✓）｜`bb_precheck` 全 ✓
+  ｜`render_bb` 20 零件 / 16 段 ✓｜（图注里**不用 ✓ / ⇒** —— `DroidSans` 没那两个字，会渲染成方框 ✗）
+
 ## 3. 烧录（每次只接一颗的 SWIO ⚠）
 
 SWIO **不能一拖多**（[`../../bus-protocol.md`](../../bus-protocol.md) §9.8 已核 ✓）⇒
@@ -120,7 +139,7 @@ SWIO **不能一拖多**（[`../../bus-protocol.md`](../../bus-protocol.md) §9.
 | 焊/插 | 落在哪 |
 |---|---|
 | LinkE **`GND`** | 跳线 **`(42,J)` → `(42,Z)`**（Z 轨 = GND；**不动**）|
-| LinkE **`DIO`** | **弯线 → `(21,B)`**（= 节点 `U1.PD1` 那条 5 孔条）← 图上就这么接 |
+| LinkE **`DIO`** | **弯线 → `(21,B)`**（= 节点 `U1.PD1` 那条 5 孔条）← 烧节点那张图上就这么接；**烧主控那张图接 `(6,B)`**、**运行那张图拔掉** ✓ |
 | LinkE **`5V0`** | 跳线 **`(40,J)` → `(40,Y)`**（Y 轨 = 5 V）← ★ **这块台架的电就从这来**（USB 直通）|
 | LinkE `CLK` / `3V3` | **都不接** ✓ |
 | LinkE 中缝那排（`RST/TX/RX/GND/3V3`）| 落在**中缝**（`y=90`，没有孔），**空着不接** ✓ |
@@ -128,11 +147,11 @@ SWIO **不能一拖多**（[`../../bus-protocol.md`](../../bus-protocol.md) §9.
 ⚠ **只允许一个 5 V 源**：本图是「LinkE 的 USB 供 5 V」；如果你改用外部 5 V（或以后的 ESP32‑S3 供 5 V），
 **把 `5V0` 那根拔掉** ✓ —— 两个 5 V 源并联会打架。
 
-| 步 | 动作 |
-|---|---|
-| 1 | 烧**节点**（图上就是这么接的）：WCH‑LinkUtility → 目标 `CH32V003`、接口 `SWIO` → `build/chain-node.hex` |
-| 2 | 把 **DIO 从 `(21,B)` 拔下来、改插 `(6,B)`**（= 主控 `U2.PD1` 那条 5 孔条）→ 烧 `build/chain-master.hex` |
-| 3 | 把 DIO 拔掉（之后 SWIO 谁都不接 ✓）|
+| 步 | 动作 | 看哪张图 |
+|---|---|---|
+| 1 | 烧**节点**：WCH‑LinkUtility → 目标 `CH32V003`、接口 `SWIO` → `build/chain-node.hex` | `pixel-chain-iap-breadboard1.fzz`（DIO = `(21,B)`）|
+| 2 | 把 **DIO 从 `(21,B)` 拔下来、改插 `(6,B)`**（= 主控 `U2.PD1` 那条 5 孔条）→ 烧 `build/chain-master.hex` | `pixel-chain-iap-breadboard1_flash-master.fzz` |
+| 3 | 把 DIO 拔掉（之后 SWIO 谁都不接 ✓）| `pixel-chain-iap-breadboard1_run.fzz` |
 
 ★ 两块板都**先上电再点"连接"**（`bench-instruments.md` 的老规矩 ✓）——本图插上 LinkE 的 USB
 就已经上电了（`5V0` → `Y` 轨 ✓）。
