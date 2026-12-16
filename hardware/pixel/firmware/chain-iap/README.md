@@ -38,7 +38,7 @@
 由 [`build_chain_iap_breadboard1.py`](../../build_chain_iap_breadboard1.py) 生成，判据在
 [`pixel_iap_nets.py`](../../pixel_iap_nets.py)）
 
-★★ **四张图 = 同一张接线，只差 DIO（col 43）那根弯线 ＋ 最后那张多了逻辑分析仪**（2026-12-16 用户定 ✓）：
+★★ **五张图 = 同一张接线，只差 DIO（col 43）那根弯线 ＋ 第 4 张多了逻辑分析仪 ＋ 第 5 张多了第 3 颗节点**：
 
 | 图 | DIO 插哪 | 用在哪一步 | 预览 |
 |---|---|---|---|
@@ -46,6 +46,7 @@
 | [`pixel-chain-iap-breadboard1_flash-master.fzz`](../../pixel-chain-iap-breadboard1_flash-master.fzz) | 主控 `(6,B)` | 烧 **`chain-master.hex`**（§3 步 2）| [png](../../pixel-chain-iap-breadboard1_flash-master_preview.png) |
 | [`pixel-chain-iap-breadboard1_run.fzz`](../../pixel-chain-iap-breadboard1_run.fzz) | **拔掉**（空着）| 两块都刷完了、上电看灯（§4）| [png](../../pixel-chain-iap-breadboard1_run_preview.png) |
 | [`pixel-chain-iap-breadboard1_la.fzz`](../../pixel-chain-iap-breadboard1_la.fzz) | **拔掉**（空着）| 运行版 ＋ `nanoDLA-V`（col 50…54）：**CH0 → 节点 `PC1`**、**CH2 → 节点 `PD2`**（§4.1 分诊用 ✓）| [png](../../pixel-chain-iap-breadboard1_la_preview.png) |
+| [`pixel-chain-iap-breadboard1_relay.fzz`](../../pixel-chain-iap-breadboard1_relay.fzz) | **拔掉**（烧 `U3` 时插 `(51,B)`）| ★ **三颗接力**（2026-12-17 加 ✓）：`U3` 挂到 `U1` 的转发口上 ⇒ 验「转发后再收」| [png](../../pixel-chain-iap-breadboard1_relay_preview.png) |
 
 ![链上 IAP 台架面包板图](../../pixel-chain-iap-breadboard1_preview.png)
 
@@ -54,6 +55,29 @@
 ![运行版（DIO 拔掉）](../../pixel-chain-iap-breadboard1_run_preview.png)
 
 ![运行版 ＋ 逻辑分析仪（CH0 = 节点 PC1，CH2 = 节点 PD2）](../../pixel-chain-iap-breadboard1_la_preview.png)
+
+![三颗接力（主控 → 节点1 → 节点2，两颗灯各自报进度）](../../pixel-chain-iap-breadboard1_relay_preview.png)
+
+### 2.0 ★ 三颗接力版（`relay`，2026-12-17 加 ✓）
+
+**固件一行都没改** —— `node_boot.c` 每收一帧就 `frame_send()` 原样转发（延迟 = **正好一个帧时**：
+BEGIN 1.66 ms、DATA 17.0 ms ✓ 逻辑分析仪 `-5.sr` 的 CH2 实测），第 3 颗收到的是同一份镜像 ✓
+
+| 新增件 | 插在哪 | 说明 |
+|---|---|---|
+| **`U3`** 节点2（`col 47…56`）| 同 `U1` 那套：`VDD`(pin6)=`(51,G)`、`VSS`(pin4)=`(53,G)`、`PC1`(pin8)=`(49,G)`、`PC6`(pin13)=`(49,C)`、`PD1`(pin15)=`(51,C)` → **SWIO 备用孔 `(51,B)`** | 与 `U1` 同一套换算（`col0 + 10 − pin` / `col0 + pin − 11`）|
+| **`R100b`** 100 Ω | `(22,A)` ↔ `(26,A)` | `(22,A)` = `U1.PD2`（节点1 的转发口）那条 |
+| **`R10kb`** 10 kΩ | `(26,B)` ↔ `(30,B)` | `(26,B)` = `DATA_C` 上拉；`(30,B)` → 跳线 `(34,B)` → `(34,Y)` = 5V（**`col 30` 上面有 `LED1`** ⇒ 5V 要从 col 34 走 ✗ 别直着上）|
+| **`LED2`** `WS2812B-1010` | `col 57/59`（`row E/F`）| `DI`=`(59,E)` ← 跳线 `(49,B)`→`(59,B)` ｜ `VDD`=`(59,F)`→`(59,J)`→`(59,Y)` ｜ `GND`=`(57,E)`→`(57,A)`→`(57,X)` |
+| **`DATA_C` 长跳线**（橙）| `(26,C)` →（`x=238.5` 上行 → `y=49.5` 往东 → 进 `(49,J)`）| 就是 `DATA_B` 的翻版：`R100b.#2` ＋ `R10kb.#1` ＋ **`U3.PC1`** |
+
+**闸门（2026-12-17 全过 ✓）**：`bb_probe` **8/11**（3 张 `SWIO_*` 都是单脚 ✓）｜`bb_precheck`
+**①–⑨ 全过**（⑨ 抓过一次：`U3` 放 `col 45` 时与 `LINK1` 本体叠 3.17×17.78 mm ⇒ 挪到 `col 47` ✓）｜
+`render_bb` **33 件 / 31 段**、脚位自检 Δ=0.00 ✓｜`file_sanity` ✓｜`check_instance_tags` ✓
+
+**跑法**：① 照 `node` 那张图把 `U3` 也刷上 `chain-node.hex`（或在 relay 图上把 DIO 插 `(51,B)`）
+② 上电 ⇒ **两颗灯各自**走一遍「白闪 → 亮蓝 → 绿闪 ×10 → 橙 → 亮绿常亮」③ 复核：主控断电、
+只给两颗上电 ⇒ 都 暗蓝 2 s → **亮绿** ✓
 
 ```
         5V ──────┬──────────┬─────────────── 5V（Y 轨 / 电源 +）
@@ -438,7 +462,8 @@ build.bat                     :: 找 MounRiver 自带 gcc + make，产出 build\
 **复核也过**：把主控断电、只给节点上电 ⇒ 暗蓝 2 s → **亮绿** ✓（app 真写进 Flash 了；
 `META` magic/len/CRC‑16 对得上 ⇒ bootloader 直接跳 `APP_BASE` ✓）。
 
-1. **只验 2 颗**（主控 + 1 节点）：第 3 颗（"转发后再收"）与**位置枚举**都没测；
+1. **只验 2 颗**（主控 + 1 节点）：**第 3 颗（"转发后再收"）的图已出（§2.0 `relay` 版 ✓）、待实测**，
+   与**位置枚举**都没测；
 2. **没有读回/ACK**（本节最小验证不带回读时隙）—— 主控不知道节点成没成，只看灯；
 3. **位率 ≈45 kbit/s**（不是最终的 800 kbit/s）；跑通后再往 800 k 收（只改 `link.c` 的 4 个常量
    ＋ 收端改成边沿时间戳/定时器捕获）；

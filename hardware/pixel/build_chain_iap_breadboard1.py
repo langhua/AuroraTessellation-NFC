@@ -128,6 +128,36 @@ LA_WIRES = [("GND", "pin50J", "pin51Z")]     # LA 的 GND（col 50 那条）→ 
 #   ★ col 50 的**没有**轨孔（每 6 列一组：45…49 / 51…55）⇒ 落到 `(51,Z)` ✓
 NOTES_Y_LA = 345.0               # LA 的本体 ＋ USB 头伸到 y≈318 ⇒ 脚注从 345 起
 
+# ── 三颗接力版（`relay` ✓ 2026-12-17 加）────────────────────────────────────────
+#   主控 `U2`(2…11) → `U1`(17…26) → **`U3`(47…56)**；LA 那 5 列不用（右边给 U3 ✓）
+#   ★ `U3_COL0 = 47` 不是 45：`LINK1` 本体 19.5 mm（col 38.2…45.8）⇒ 45 会压上 0.9 mm ✗
+#     （`bb_precheck` ⑨ 报过「U3 × LINK1 叠了 3.17 × 17.78 mm」⇒ 往右挪 2 列 ✓）
+#   U3 脚位（同 U1 那套换算）：`VDD`(pin6)=col 51 上半 ｜ `VSS`(pin4)=col 53 上半
+#      ｜ `PC1`(pin8)=col 49 上半 ｜ `PC6`(pin13)=col 49 下半 ｜ `PD1`(pin15)=col 51 下半 → `(51,B)`
+#      ｜ `PD2`(pin16)=col 52 下半（空着）
+U3_COL0 = 47
+LED2_COL0 = 57                 # LED2 占 col 57/59（57/59 都有轨孔 ✓：57…61 那组）
+#   · `R100b`：节点1 的 `PD2`（col 22 下半）串到 `DATA_C`（col 26 下半）—— 与 `R100` 同款 400 mil
+#   · `R10kb`：`DATA_C` 上拉到 5V —— 右腿 col 30 那条**上面有 LED1**（col 29…31）⇒ 5V 改从 col 34 走
+R100B_HOLES = ("pin22A", "pin26A")
+R10KB_HOLES = ("pin26B", "pin30B")
+RELAY_WIRES = [
+    #   ⚠ 别在 `R10kb` 两条腿之间再拉一根 `DATA_C` 线 —— 电阻本身就是那两点之间的连接 ✗（会短掉它）
+    ("5V",       "pin30B", "pin34B"),    # R10kb 右腿 → col 34（避开 LED1 那 3 列 ✗）
+    ("5V",       "pin34B", "pin34Y"),    # col 34 下半个 → Y 轨（col 34 有轨孔 ✓）
+    ("5V",       "pin51I", "pin51Y"),    # U3 VDD → Y 轨（col 51 在 51…55 那组 ✓）
+    ("GND",      "pin53I", "pin53Z"),    # U3 VSS → Z 轨
+    ("LED_DIN2", "pin49B", "pin59B"),    # U3 PC6(col 49 下半) → LED2 DI(col 59 下半)
+    ("GND",      "pin57A", "pin57X"),    # LED2 GND → X 轨（下轨 GND ✓）
+    ("5V",       "pin59J", "pin59Y"),    # LED2 VDD → Y 轨
+]
+#   `DATA_C` 那根长跳线：从 col 26 下半个 → 走 col 26/27 之间上行 → `y=49.5` 那道缝往东
+#   → 进 `(49,J)`（= U3 的 PC1 那条上半 ✓）
+RELAY_BENT = [
+    ("DATA_C", "pin26C",
+     [(238.5, 126.0), (238.5, 49.5), (441.0, 49.5)], "pin49J"),
+]
+
 
 # ── 三个版本（同一张图，只差 DIO 那根弯线 ✓ 用户 2026-12-16 定：「烧主控版 + 运行版」都要）──
 #   判据跟着版本走（`pixel_iap_nets.py` 读环境变量 `CHAIN_IAP_VARIANT` ✓）
@@ -142,11 +172,17 @@ VARIANTS = [
     dict(key="la", fzz="pixel-chain-iap-breadboard1_la.fzz",
          fz="pixel-chain-iap-breadboard1_la.fz", bent=BENT_LA, notes="la",
          wires=LA_WIRES, dla=True, notes_y=NOTES_Y_LA),
+    # ★ 三颗接力（2026-12-17 加 ✓）：多一颗 U3 ＋ R100b/R10kb ＋ LED2 ⇒ 验"转发后再收"
+    dict(key="relay", fzz="pixel-chain-iap-breadboard1_relay.fzz",
+         fz="pixel-chain-iap-breadboard1_relay.fz", bent=RELAY_BENT, notes="relay",
+         wires=RELAY_WIRES, relay=True),
 ]
 
 
 MI = {"U2": 90021001, "U1": 90021002, "R100": 90021003, "R10k": 90021004,
-      "LED1": 90021005, "LINK1": 90021006, "LA1": 90021007}
+      "LED1": 90021005, "LINK1": 90021006, "LA1": 90021007,
+      # ★ 三颗接力版（`relay` ✓ 2026-12-17 加）：第 3 颗 ＋ 它自己的 R100b/R10kb ＋ 灯
+      "U3": 90021008, "R100b": 90021009, "R10kb": 90021010, "LED2": 90021011}
 MI_WIRE0 = 90021101
 
 # 脚注（写在板子下面 ✓）：供电 ＋ 怎么烧 ＋ ESP32-S3 怎么接 —— **三个版本各一份** ✓
@@ -194,6 +230,17 @@ NOTES = {
         "③ 期望：PC1 上 BEGIN(len=640) → 每 100 ms 一帧 DATA(page=0…9) → END(crc16=…)（约 1.2 s 一轮）",
         "④ 若 PC1 一帧都没有 → 主控没发（改夹主控 PD2 看）；若转发停在第 N 页 → 节点 hang 在那页的擦/写",
         "⑤ SWIO（DIO）空着；" + _N_POWER,
+    ] + _N_TAIL,
+    # ★ 三颗接力（2026-12-17 加 ✓ —— 用户要的"转发后再收"那一半）
+    "relay": [
+        "★ 本图 = 三颗接力：U2 主控(chain-master.hex) → U1 节点1(chain-node.hex) → U3 节点2(chain-node.hex)",
+        "① U3 在 col 47…56：VDD=51→Y 轨 ｜ VSS=53→Z 轨 ｜ R100b=(22,A)-(26,A) ｜ R10kb=(26,B)-(30,B)",
+        "② 接力线：U1 的 PD2(col 22 下半) → R100b → DATA_C → 长跳线到 U3 的 PC1(49,J)；10 kΩ 上拉 5V",
+        "③ 两颗灯：LED1(col 29/31)=U1 的 PC6 ｜ LED2(col 57/59)=U3 的 PC6（各自报自己的进度）",
+        "④ 等两块都亮绿常亮 = 两颗都写完了；断电再上电复核时也要看到两颗都是绿",
+        _N_SUPPLY,
+        "⑤ 烧 U3：把 LinkE 的 DIO 插 (51,B)（U3 的 SWIO 备用孔）—— 一次只能接一颗",
+        "⑥ 运行/复核时 DIO 拔掉；" + _N_POWER,
     ] + _N_TAIL,
 }
 
@@ -282,14 +329,21 @@ def adapter_block(src, title, mi, col0):
     return reuse_block(src, title, mi, (x + dx + BOFF[0], y + BOFF[1]), conns)
 
 
-def led_block(src, title, mi):
+def led_block(src, title, mi, col0=None):
     x, y = SRC_LED_XY
+    col0 = LED_COL0 if col0 is None else col0
     # 115 的 LED2：connector0=DO@(38F) 1=GND@(38E) 2=DI@(40E) 3=VDD@(40F)
-    holes = {0: "pin%dF" % LED_COL0, 1: "pin%dE" % LED_COL0,
-             2: "pin%dE" % (LED_COL0 + 2), 3: "pin%dF" % (LED_COL0 + 2)}
+    holes = {0: "pin%dF" % col0, 1: "pin%dE" % col0,
+             2: "pin%dE" % (col0 + 2), 3: "pin%dF" % (col0 + 2)}
     conns = [conn_block("connector%d" % i, "breadboard", holes[i]) for i in range(4)]
     return reuse_block(src, title, mi,
-                       (x - 9.0 * (SRC_LED_COL0 - LED_COL0) + BOFF[0], y + BOFF[1]), conns)
+                       (x - 9.0 * (SRC_LED_COL0 - col0) + BOFF[0], y + BOFF[1]), conns)
+
+
+def led_holes(col0):
+    """`led_block` 插的那 4 颗孔（顺序 = connector0…3 ✓）。"""
+    return ("pin%dF" % col0, "pin%dE" % col0,
+            "pin%dE" % (col0 + 2), "pin%dF" % (col0 + 2))
 
 
 LINKE_MODULE = "WCH-LinkE-V"
@@ -559,19 +613,25 @@ def build(cfg):
         peers.setdefault(hole, []).append((cid, mi, layer))
 
     parts = []
-    for ttl, col0 in (("U2", U2_COL0), ("U1", U1_COL0)):
+    ADAPTERS = [("U2", U2_COL0), ("U1", U1_COL0)]
+    RESISTORS = [("R100", R100_HOLES, 100), ("R10k", R10K_HOLES, 10000)]
+    LEDS = [("LED1", LED_COL0)]
+    if cfg.get("relay"):
+        ADAPTERS.append(("U3", U3_COL0))
+        RESISTORS += [("R100b", R100B_HOLES, 100), ("R10kb", R10KB_HOLES, 10000)]
+        LEDS.append(("LED2", LED2_COL0))
+    for ttl, col0 in ADAPTERS:
         parts.append(adapter_block(u1_src, ttl, MI[ttl], col0))
         for i in range(20):
             plug(adapter_pin_hole(col0, i), "connector%d" % i, MI[ttl], "breadboard")
-    parts.append(resistor_block("R100", MI["R100"], R100_HOLES, 100))
-    parts.append(resistor_block("R10k", MI["R10k"], R10K_HOLES, 10000))
-    for ttl, holes in (("R100", R100_HOLES), ("R10k", R10K_HOLES)):
+    for ttl, holes, ohms in RESISTORS:
+        parts.append(resistor_block(ttl, MI[ttl], holes, ohms))
         for i, h in enumerate(holes):
             plug(h, "connector%d" % i, MI[ttl], "breadboard")
-    parts.append(led_block(led_src, "LED1", MI["LED1"]))
-    for i, h in enumerate(("pin%dF" % LED_COL0, "pin%dE" % LED_COL0,
-                           "pin%dE" % (LED_COL0 + 2), "pin%dF" % (LED_COL0 + 2))):
-        plug(h, "connector%d" % i, MI["LED1"], "breadboard")
+    for ttl, col0 in LEDS:
+        parts.append(led_block(led_src, ttl, MI[ttl], col0))
+        for i, h in enumerate(led_holes(col0)):
+            plug(h, "connector%d" % i, MI[ttl], "breadboard")
     parts.append(linke_block(link_src, "LINK1", MI["LINK1"]))
     for c in range(5, 10):
         plug("pin%dF" % (LINK_COL0 + (9 - c)), "connector%d" % c, MI["LINK1"], "breadboard")

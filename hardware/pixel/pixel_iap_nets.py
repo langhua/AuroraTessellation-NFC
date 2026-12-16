@@ -10,10 +10,14 @@ r"""台架 **116**（「链上 IAP」台架）的项目数据 —— `bb_probe` 
     · `R100` = 100 Ω（主控 `PD2` 串到 `DATA_B`）｜`R10k` = 10 kΩ（`DATA_B` 上拉到 5V）
     · `LED1` = `WS2812B-1010`（`DI` 接节点 `PC6` ✓）
 
-★★ 三个版本（同一张图，**只差 DIO 那根弯线**；用户 2026-12-16 要「烧主控版 + 运行版」✓）：
+★★ 五个版本（同一张图，**只差 DIO 那根弯线**；用户 2026-12-16 要「烧主控版 + 运行版」✓）：
   `node`   = **烧节点**：DIO → 节点 `PD1` 那条 `(21,B)`（默认 ★ = `pixel-chain-iap-breadboard1.fzz`）
+
   `master` = **烧主控**：DIO → 主控 `PD1` 那条 `(6,B)`（`pixel-chain-iap-breadboard1_flash-master.fzz`）
   `run`    = **运行**：DIO 拔掉 ⇒ LINK1 上只接 `5V0` / `GND`（`pixel-chain-iap-breadboard1_run.fzz`）
+  `la`     = 运行 ＋ 逻辑分析仪（`pixel-chain-iap-breadboard1_la.fzz`）
+  `relay`  = **三颗接力**（2026-12-17 加 ✓）：再多一颗 `U3`（`col 45…54`）＋ `R100b` ＋ `R10kb`
+             ＋ `LED2`（`col 57/59`），从 `U1.PD2` 接到 `U3.PC1`（网名 `RELAY` / `DATA_C` / `LED_DIN2` ✓）
   ⇒ 判据跟着版本走：`$env:CHAIN_IAP_VARIANT="master"`（不设 = `node` ✓）
 
 用法：
@@ -22,7 +26,7 @@ r"""台架 **116**（「链上 IAP」台架）的项目数据 —— `bb_probe` 
 """
 import os
 
-VARIANT = os.environ.get("CHAIN_IAP_VARIANT", "node")        # node | master | run ✓
+VARIANT = os.environ.get("CHAIN_IAP_VARIANT", "node")        # node | master | run | la | relay ✓
 
 SWIO_COLOR = "#ab58a2"      # 那根 SWIO 弯线（紫）—— 没被别的网占过 ✓
 
@@ -76,6 +80,29 @@ def _tables(variant):
         nets["RELAY"] = [("U1", "PD2"), ("LA1", "CH2")]      # CH2 看**节点转发的**帧
         expect["RELAY"] = {"U1.connector15", "LA1.connector1"}
         color["RELAY"] = "#33ffc5"                           # 官方 cyan
+    elif variant == "relay":
+        # ★ **三颗接力**（2026-12-17 加 ✓）：`U3` 挂到 `U1` 的转发口上 —— 主控 → 节点1 → 节点2
+        #   · `RELAY` = `U1.PD2` → `R100b`（= 节点1 转发出来的那一根）
+        #   · `DATA_C` = `R100b.#2` ＋ `R10kb.#1`（上拉）＋ `U3.PC1` ⇒ 就是 `DATA_B` 的翻版 ✓
+        #   · `LED_DIN2` = `U3.PC6` → `LED2.DI`（节点2 自己的灯 ✓）
+        #   ⚠ 这一版**没有 LA**（面包板右边那 10 列给 `U3` 用了 ✓）
+        nets["5V"] += [("U3", "VDD"), ("R10kb", "#2"), ("LED2", "VDD")]
+        expect["5V"] |= {"U3.connector5", "R10kb.connector1", "LED2.connector3"}
+        nets["GND"] += [("U3", "VSS"), ("LED2", "GND")]
+        expect["GND"] |= {"U3.connector3", "LED2.connector1"}
+        nets["RELAY"] = [("U1", "PD2"), ("R100b", "#1")]
+        expect["RELAY"] = {"U1.connector15", "R100b.connector0"}
+        color["RELAY"] = "#33ffc5"                           # 官方 cyan（与 `la` 版同一含义 ✓）
+        nets["DATA_C"] = [("R100b", "#2"), ("R10kb", "#1"), ("U3", "PC1")]
+        expect["DATA_C"] = {"R100b.connector1", "R10kb.connector0", "U3.connector7"}
+        color["DATA_C"] = "#ef6100"                          # 官方 orange（`DATA_B` 是蓝 ✓）
+        nets["LED_DIN2"] = [("U3", "PC6"), ("LED2", "DI")]
+        expect["LED_DIN2"] = {"U3.connector12", "LED2.connector2"}
+        color["LED_DIN2"] = "#a37911"                        # 官方 dark yellow
+        for k, who in (("SWIO_A", "U2"), ("SWIO_B", "U1"), ("SWIO_C", "U3")):
+            nets[k] = [(who, "PD1")]
+            expect[k] = {"%s.connector14" % who}
+        color["SWIO_C"] = SWIO_COLOR
     else:                                                     # "node"（默认）
         nets["SWIO_B"] = [("U1", "PD1"), ("LINK1", "DIO")]
         expect["SWIO_B"] = {"U1.connector14", "LINK1.connector6"}
