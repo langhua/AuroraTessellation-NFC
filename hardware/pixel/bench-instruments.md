@@ -2062,6 +2062,12 @@ rem 用 WCH-LinkUtility 烧 build\min-bringup-stream.hex
   r=0.45mm、脚距 2.54mm，✗ 不是 SMD 方焊盘 ✗）＋ 丝印通道名**竖排 90°** ＋ 本体是**竖着的 USB 棒**
 - ★ 尺寸：用户**没量** ⇒ 先按 **18 × 48 mm**（含下端 USB-A 插头）；量好后改
   `svg/nanoDLA/gen_part.py` 里 `BODY_W_MM` / `BODY_L_MM` 重跑即可（落点不受影响 ✓）
+- ★★ **2026-12-16 库仓加了 `nanoDLA-V`（中缝竖插版）**（用户贴了带尺寸的照片：外壳 **53 × 24 mm**）：
+  落点/编号与 `nanoDLA` **一模一样**（落孔排 `CH0 CH2 CH4 CH6 GND` = connector0…4、
+  中缝排 `CH1 CH3 CH5 CH7 GND` = connector5…9 ✓），只是**按实测尺寸重画**、画法与
+  `WCH-LinkE-V` 统一（落孔排在 `y=0`、中缝排在 `y=+2.54 mm`、本体朝下、USB-A 在最下端）。
+  ⚠ 现在 `LA0` 还是旧件 `nanoDLA`（18×42）；换成 `nanoDLA-V` 时：本体 24 mm 宽会把
+  `LINK1` 那边压 2.47 mm（`bb_precheck` ⑨ 会报）⇒ 得把 `LA0` 往右挪几列（待用户定）。
 
 ★ 为什么 24 MHz 而不是 8 MHz（两者都**能**解 ✓，只是余量差很多 ✗）：
 
