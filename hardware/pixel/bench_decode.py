@@ -47,6 +47,11 @@
   py -3.13 bench_decode.py capture.csv --raw             # 强制按原始电平解
   py -3.13 bench_decode.py capture.csv --thresh-us 0.55  # 位阈值微调
   py -3.13 bench_decode.py capture.csv --swap-rg         # 解码器把 G/R 报反了时用
+
+★★ 另一个协议（2026-12-16 加）：**链上 IAP 的 DATA 线**（`firmware/chain-iap`，宽度编码 125 kbit/s）
+  py -3.13 bench_decode.py cap.sr --proto chain          # 夹节点 PC1 或 PD2 ✓（2 MS/s 就够）
+  解出：`AA 55 CMD LEN 载荷 CRC8`，逐帧打印 BEGIN(len) / DATA(page + 头几个字节) / END(crc16)，
+  并把**脉宽分布**报出来（'0' 类 2 µs ｜ '1' 类 5 µs ｜ 起始位 12 µs ⇒ 边沿有没有被拖坏一眼看出 ✓）
 """
 from __future__ import annotations
 
@@ -395,9 +400,119 @@ def decode_ws2812_edges(edges, thresh_us: float = 0.6, reset_us: float = 280.0):
     return frames
 
 
+# ─────────────────────────── 链上 IAP 的单线协议（`firmware/chain-iap`）─────────────
+#   宽度编码（`link.c`）：一个低脉冲 = 一个符号 —— 起始位 12 µs ｜ '0' 2 µs ｜ '1' 5 µs；
+#   字节 = 起始位 + 8 位（MSB 先出）；帧 = `AA 55 CMD LEN [LEN 载荷] CRC8`
+CH_T_START = 9.0        # µs ≥ 这个 ⇒ 起始位（'1' 是 5 µs）
+CH_T_ONE = 4.0          # µs ≥ 这个 ⇒ '1'（'0' 是 2 µs）
+CH_CMD_NAME = {0x10: "BEGIN", 0x11: "DATA", 0x12: "END"}
+CH_MAX_PAYLOAD = 65     # 页号 1 + 64 字节
+
+
+def chain_pulses(edges):
+    """电平边沿 ⇒ **低脉冲**列表 `[(t_fall, t_rise, 宽度µs)]`（只看低的那段 ✓）"""
+    out = []
+    fall = None
+    for t, lv in edges:
+        if lv == 0:
+            fall = t
+        elif fall is not None:
+            out.append((fall, t, (t - fall) * 1e6))
+            fall = None
+    return out
+
+
+def decode_chain_edges(edges):
+    """⇒ `(bytes[(t, 值)], widths[µs])` —— 自己找起始位（每字节自带 ✓ 不用恢复时钟）"""
+    widths, syms = [], []
+    for t0, _t1, w in chain_pulses(edges):
+        widths.append(w)
+        syms.append((t0, None if w >= CH_T_START else (1 if w >= CH_T_ONE else 0)))
+    out = []
+    i = 0
+    while i < len(syms):
+        if syms[i][1] is None:                      # 找到起始位 ⇒ 后面 8 个符号是数据位
+            bits = syms[i + 1:i + 9]
+            if len(bits) == 8 and all(b is not None for _, b in bits):
+                v = 0
+                for _t, b in bits:
+                    v = (v << 1) | b
+                out.append((syms[i][0], v))
+                i += 9
+                continue
+        i += 1                                      # 不是字节头（杂散脉冲）⇒ 往后挪一个符号
+    return out, widths
+
+
+def _crc8(crc, d):
+    crc ^= d
+    for _ in range(8):
+        crc = ((crc << 1) ^ 0x07) & 0xFF if (crc & 0x80) else (crc << 1) & 0xFF
+    return crc
+
+
+def chain_frames(bs):
+    """字节流 ⇒ `([(t, cmd, 载荷)], 坏帧数)`（CRC8 对不上就算坏帧 ✓）"""
+    frames, bad = [], 0
+    i = 0
+    while i + 5 <= len(bs):
+        if bs[i][1] != 0xAA or bs[i + 1][1] != 0x55:
+            i += 1
+            continue
+        cmd, ln = bs[i + 2][1], bs[i + 3][1]
+        if ln > CH_MAX_PAYLOAD or i + 5 + ln > len(bs):
+            i += 1
+            continue
+        payload = [b for _t, b in bs[i + 4:i + 4 + ln]]
+        crc = bs[i + 4 + ln][1]
+        calc = _crc8(_crc8(0, cmd), ln)
+        for p in payload:
+            calc = _crc8(calc, p)
+        if calc == crc:
+            frames.append((bs[i][0], cmd, payload))
+        else:
+            bad += 1
+        i += 5 + ln
+    return frames, bad
+
+
+def report_chain(edges, rate):
+    """把一串跳变沿按链上 IAP 协议解出来并打印（`--proto chain` 的落脚点 ✓）"""
+    bs, widths = decode_chain_edges(edges)
+    frames, bad = chain_frames(bs)
+    z = [w for w in widths if w < CH_T_ONE]
+    o = [w for w in widths if CH_T_ONE <= w < CH_T_START]
+    s = [w for w in widths if w >= CH_T_START]
+    print(f"低脉冲 {len(widths)} 个：'0'类 {len(z)} ｜ '1'类 {len(o)} ｜ 起始位类 {len(s)}")
+    if widths:
+        ws = sorted(widths)
+        print("  脉宽 µs：min %.1f ｜ 中位 %.1f ｜ max %.1f" % (ws[0], ws[len(ws) // 2], ws[-1]))
+        if z:
+            print("  '0' 类：%.1f … %.1f µs（期望 2）" % (min(z), max(z)))
+        if o:
+            print("  '1' 类：%.1f … %.1f µs（期望 5）" % (min(o), max(o)))
+        if s:
+            print("  起始位：%.1f … %.1f µs（期望 12）" % (min(s), max(s)))
+    print(f"字节 {len(bs)} 个 ｜ 帧 {len(frames)} 个（坏帧 {bad}）")
+    prev = None
+    for t, cmd, pl in frames:
+        gap = "" if prev is None else "  (+%.1f ms)" % ((t - prev) * 1e3)
+        prev = t
+        nm = CH_CMD_NAME.get(cmd, "?0x%02X" % cmd)
+        if cmd == 0x10 and len(pl) >= 2:
+            info = "len=%d" % (pl[0] | (pl[1] << 8))
+        elif cmd == 0x11 and pl:
+            info = "page=%d  %s" % (pl[0], " ".join("%02X" % b for b in pl[1:9]))
+        elif cmd == 0x12 and len(pl) >= 2:
+            info = "crc16=0x%04X" % (pl[0] | (pl[1] << 8))
+        else:
+            info = " ".join("%02X" % b for b in pl[:8])
+        print("  %9.3f ms  %-5s (%d B)  %s%s" % (t * 1e3, nm, len(pl), info, gap))
+    return frames, bad
+
+
 def decode(frames, swap_rg: bool):
     """返回 (samples, unknown_frames)
-
     samples: list of dict(t, code, raw_mv, base_mv, exc_mv, hot, band)
     """
     samples = []
@@ -574,9 +689,30 @@ def main(argv=None):
                     help=".sr 里用第几个通道（0 = D0，默认）")
     ap.add_argument("--marks", action="store_true",
                     help="打印每一帧的标记与相邻帧间隔（诊断 `stream` 的相位标记 B1/B2/B3 ✓）")
+    ap.add_argument("--proto", choices=("ws2812", "chain"), default="ws2812",
+                    help="解哪个协议：ws2812（默认，灯色遥测）｜chain（链上 IAP 的单线宽度编码 "
+                         "`firmware/chain-iap` ✓）")
     args = ap.parse_args(argv)
 
     kind = "raw" if args.raw else _sniff_kind(args.src)
+    if args.proto == "chain":
+        # ★ 链上 IAP 那根 DATA 线（节点 PC1 / PD2）：宽度编码，125 kbit/s ⇒ 2 MS/s 就够 ✓
+        if kind == "sr":
+            edges, rate = load_sr_edges(args.src, channel=args.channel)
+            print(f"会话文件      : {rate / 1e6:.3f} MS/s、通道 D{args.channel}、"
+                  f"{len(edges)} 个跳变沿")
+        else:
+            rate = 0.0
+            edges = load_raw_edges(args.src)
+            print(f"原始采样      : {len(edges)} 个跳变沿")
+        frames, _bad = report_chain(edges, rate)
+        if not frames:
+            print("没有解出任何帧。检查：\n"
+                  "  · 夹的是不是 DATA 那条（节点 `PC1` = `(19,J)` 那条；主控在发的话一定有帧）\n"
+                  "  · 采样率 ≥ 1 MS/s（脉宽 2/5/12 µs）\n"
+                  "  · 线是不是一直高（= 主控没发帧）或一直低（= 接错/短路）", file=sys.stderr)
+            return 1
+        return 0
     if kind == "sr":
         edges, rate = load_sr_edges(args.src, channel=args.channel)
         print(f"会话文件      : {rate / 1e6:.3f} MS/s、通道 D{args.channel}、"
