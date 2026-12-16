@@ -128,6 +128,9 @@ void main(void)
     uint32_t t;
 
     ws_init();
+    /* ★ 开机白闪 0.2 s = **这份固件真的在跑**（2026-12-17 加：先分清"没跑起来"和"收不到帧" ✓）*/
+    led(255u, 255u, 255u);
+    delay_ms(200u);
     chain_clock_init();
     link_tx_init();
     link_rx_init();
