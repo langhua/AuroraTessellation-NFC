@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 r"""**「链上 IAP」台架的面包板图** ⇒ `pixel-chain-iap-breadboard1.fzz`
-（2 颗 CH32V003F4U6 ＋ 100 Ω ＋ 10 kΩ ＋ 1 颗 WS2812B-1010 ＋ WCH-LinkE）
+（2 颗 CH32V003F4U6 ＋ 100 Ω ＋ 10 kΩ ＋ 1 颗 WS2812B-1010 ＋ WCH-LinkE 竖插）
 
 用法: py -3.13 -X utf8 build_chain_iap_breadboard1.py
 
@@ -10,11 +10,19 @@ r"""**「链上 IAP」台架的面包板图** ⇒ `pixel-chain-iap-breadboard1.f
 
 ★ 为什么从 `115` 出发（而不是手搓一个 .fz）✗✓：
   `115` 里**已经嵌着**这张图要用的全部元件（`CH32V003F4U6` QFN20 转接板、`R0603` 5 环电阻、
-  `WS2812B-1010`、`WCH-LinkE`），连**板位偏移**都实测过 ✓ ⇒ 只做三件事：
-  1. 留 `Breadboard1` + 两颗 MCU + 两只电阻 + 一颗灯 + `WCH-LinkE`；其余件一律不抄 ✗
+  `WS2812B-1010`），连**板位偏移**都实测过 ✓ ⇒ 只做三件事：
+  1. 留 `Breadboard1` + 两颗 MCU + 两只电阻 + 一颗灯；其余件一律不抄 ✗
   2. 元件**只平移列号**（列距 9 单位 ✓、`<transform>` 一字不动 ✓）⇒ 脚位仍落在孔上 ✓
      （`render_bb` 的「脚位自检」逐脚量 Δ 会当场说话 ✓）
   3. 面包板挪到**基准板位** `(-4.6484, 0)` ⇒ 孔坐标就是 `(9*列, ROW_Y[行])` ✓（`bb_compare` 那套）
+
+★★ `LINK1` 用的是库件 **`WCH-LinkE-V`（竖插版）**（2026-12-16 换 ✓）：
+  实物是 2×5 **卧式**排针、两排针在板厚方向上下叠着 ⇒ 插进面包板时板子**竖着**：一排 5 根进孔、
+  另一排（2.54 mm 外）落进**中缝**（那里没有孔）= 用户说的「一半插入」✓。
+  丝印面朝自己、USB 朝上 ⇒ **落孔那排左→右 = `5V0 3V3 GND DIO CLK`**（用户 2026-12-16 实测 ✓）
+  ⇒ `connector9`(5V0) 落 **col 40**、`8`(3V3) col 41、`7`(GND) col 42、`6`(DIO) col 43、`5`(CLK) col 44，
+  一律在 **row F**；中缝那排（`RST 3V3 GND TX RX`）落在 `y = 90`（中缝、无孔、不接线 ✓）。
+  ★ 旧件 `WCH-LinkE`（平躺）是**反的**（`CLK` 在最左）⇒ 用户照图插就插反了 ✗。
 
 ★★ 孔位规矩（照 SYB-118 / breadboard2 ✓；也是 `firmware/chain-iap/README.md` §2.1 的同一套）：
   · 行 `J…F` = 上半个（5 孔一条）、`E…A` = 下半个；**上轨 `Z`=GND / `Y`=+5V**、下轨 `X`=GND / `W`=+5V
@@ -52,7 +60,7 @@ ROW_Y = {"Z": 9.0, "Y": 18.0, "J": 45.0, "I": 54.0, "H": 63.0, "G": 72.0, "F": 8
 U2_COL0 = 2      # 主控 A：col 2..11   （= 115 的 U1 左移 19 列 ✓）
 U1_COL0 = 17     # 节点 B：col 17..26  （= 左移 4 列 ✓）
 LED_COL0 = 29    # 灯：col 29/31（跨中缝 row E/F）  （= 115 的 LED2 左移 9 列 ✓）
-LINK_COL0 = 40   # WCH-LinkE：5 只脚落 row F 的 col 40..44（= 115 的 LINK1 左移 4 列 ✓）
+LINK_COL0 = 40   # WCH-LinkE-V：落孔那 5 只脚（5V0…CLK 左→右）落 row F 的 col 40..44
 
 # 电阻（400 mil 件 = 4 列，两只脚必须隔 4 列 ✓）
 #   ★ 都只能走 **row A / row B**：转接板本体 10.5 列 × 7 行（col 1..11.5 / row G..C）
@@ -73,19 +81,19 @@ WIRES = [
     ("GND",      "pin29A", "pin29X"),    # 灯 GND（下半条）→ X 轨（下轨 GND ✓）
     ("GND",      "pin48X", "pin48Z"),    # ★ 把下轨 GND（X）并到上轨 GND（Z）：两条轨**各是一张网** ✗
     ("GND",      "pin42J", "pin42Z"),    # LinkE 的 GND（connector7 = (42,F) 那条）→ Z 轨 ✓
-    ("5V",       "pin44J", "pin45Y"),    # ★ **本图的 5 V 从这来**：LinkE 的 5V0（connector9）= USB 直通 5 V
+    ("5V",       "pin40J", "pin40Y"),    # ★ **本图的 5 V 从这来**：LinkE 的 5V0（connector9）= USB 直通 5 V
     #   （`data-acquisition.md` §… ＋ `README.md` §六十六：台面单板就这么供；接了外部 5 V 就要把它拔掉 ✗）
-    #   ★ 落地在 col 45（`col 44` 是轨孔的**空档列** ⇒ 没有 `pin44Y` ✗）
+    #   ★ 5V0 在 col 40（竖插版左数第一根 ✓）⇒ col 40 有轨孔（39…43 一组）✓
 ]
 
 # 走「拐弯」的跳线（**一根线**，拐点不在孔上 ✓ 物理上就是一条弯过的跳线 ✓）
 #   (网, 起孔, [拐点 (x,y)…], 止孔)
-#   ★ LinkE 的 DIO（connector6 = (41,F) 那条）→ 节点 U1 的 PD1 那条（下半条 (21,B)）：
+#   ★ LinkE 的 DIO（connector6 = (43,F) 那条）→ 节点 U1 的 PD1 那条（下半条 (21,B)）：
 #     走 row J/I 之间那条横缝（y=49.5，不压 J 行的孔）→ 沿 col 32/33 之间下行（x=293）→ 沿 row B 落到 (21,B)
 #     （沿 row B 走不会压到任何电阻腿 ✓；换成 row A 就会压 `(7,A)/(11,A)` 那两条腿 ✗）
 BENT = [
-    ("SWIO_B", "pin41J",
-     [(369.0, 49.5), (293.0, 49.5), (293.0, 139.5), (189.0, 139.5)], "pin21B"),
+    ("SWIO_B", "pin43J",
+     [(387.0, 49.5), (293.0, 49.5), (293.0, 139.5), (189.0, 139.5)], "pin21B"),
 ]
 
 MI = {"U2": 90021001, "U1": 90021002, "R100": 90021003, "R10k": 90021004,
@@ -94,11 +102,11 @@ MI_WIRE0 = 90021101
 
 # 脚注（写在板子下面 ✓）：供电 ＋ 怎么烧 ＋ ESP32-S3 怎么接
 NOTES = [
-    "供电 / 烧录（WCH-LinkE；一次只能烧一颗）：",
-    "① 供电：LinkE 的 5V0 → Y 轨（(44,J)→(45,Y)）= USB 直通 5 V，500 mA 以内够用；"
-    "GND → Z 轨 (42,J)→(42,Z)",
-    "② 烧节点 U1：DIO 插 (21,B) —— 图上就是这么接的　③ 烧主控 U2：把 DIO 改插 (6,B)",
-    "④ CLK / 3V3 / RST 都不用；注意：若另外接了外部 5 V，把 5V0 那根拔掉（两个 5 V 源不能并联）",
+    "供电 / 烧录（WCH-LinkE 竖插：落孔那排 40…44 = 5V0 3V3 GND DIO CLK；一次只能烧一颗）：",
+    "① 供电：LinkE 的 5V0（col 40）→ Y 轨 (40,J)→(40,Y) = USB 直通 5 V，500 mA 以内够用；"
+    "GND（col 42）→ Z 轨 (42,J)→(42,Z)",
+    "② 烧节点 U1：DIO（col 43）插 (21,B) —— 图上就是这么接的　③ 烧主控 U2：把 DIO 改插 (6,B)",
+    "④ 3V3 / CLK / RST 都不用；注意：若另外接了外部 5 V，把 5V0 那根拔掉（两个 5 V 源不能并联）",
     "ESP32-S3 主控（以后替掉 U2）：5V→Y 轨 ｜ GND→Z 轨 ｜ GPIO→(7,B)（DATA_A 那条，经 R100 到节点 PC1）",
     "　 建议开漏输出：已有 10 kΩ 上拉到 5 V；推挽 3.3 V 时高电平只 ~3.7 V，离 CH32 的 VIH(3.5 V) 太近",
 ]
@@ -199,14 +207,39 @@ def led_block(src, title, mi):
                        (x - 9.0 * (SRC_LED_COL0 - LED_COL0) + BOFF[0], y + BOFF[1]), conns)
 
 
+LINKE_MODULE = "WCH-LinkE-V"
+LINKE_FZP = ""            # 竖插版那件的 .fzp（`main()` 里照 115 的 path 模板算出来 ✓）
+
+
 def linke_block(src, title, mi):
-    """`WCH-LinkE`：只写**插进孔的**那 5 只脚（connector5..9 ✓ = 115 的写法 ✓）。
-    connector5=CLK 6=DIO 7=GND 8=3V3 9=5V0（照 fzp ✓）；本图里只有 **DIO / GND** 接线 ✓。"""
-    x, y = SRC_LINK_XY
+    """`WCH-LinkE-V`（**竖插版**库件 ✓）：只写**插进孔的**那 5 只脚 = `connector5..9`
+    （`9`=5V0 … `5`=CLK，**左→右** ✓）⇒ 依次落 row F 的 col 40…44 ✓。
+    中缝那排（`connector0..4` = RST 3V3 GND TX RX）落在 `y=90` 的中缝里（没孔、不用接）⇒ 不写 ✓。
+    ★ 这个件本来就是**竖着画的** ⇒ **不用 `<transform>`** ✓；它的 svg 里 `<g transform="translate(…)">`
+      把针挪到了画布中间 ⇒ `<geometry>` 要减掉那个**盘心**（`bb_precheck.anchors` 现算 ✓
+      ＝ Fritzing `calcTerminalPoint` 口径 ✓，与 `add_nanodla.py` 同一套 ✓）。"""
     conns = [conn_block("connector%d" % c, "breadboard",
-                        "pin%dF" % (LINK_COL0 + (c - 5))) for c in range(5, 10)]
-    return reuse_block(src, title, mi,
-                       (x + 9.0 * (LINK_COL0 - SRC_LINK_COL0) + BOFF[0], y + BOFF[1]), conns)
+                        "pin%dF" % (LINK_COL0 + (9 - c))) for c in range(5, 10)]
+    hx, hy = hole_xy("pin%dF" % LINK_COL0)              # 5V0 落在 (40,F)
+    sys.path.insert(0, str(TOOLS))
+    import bb_precheck as BPC                                          # noqa: E402
+    import part_box as pbox                                            # noqa: E402
+    anc = BPC.anchors(pbox.localize_fzp(LINKE_FZP))
+    if "connector9" not in anc:
+        raise SystemExit("✗ 量不到 `%s` 的脚（先跑库仓 `tools\\check_deploy.py --fix` 把件装进 "
+                         "Fritzing/parts/user ✓）" % LINKE_FZP)
+    x, y = hx - anc["connector9"][0], hy - anc["connector9"][1]
+    return (
+        '        <instance moduleIdRef="%s" modelIndex="%d" path="%s">\n'
+        '            <title>%s</title>\n'
+        '            <views>\n'
+        '                <breadboardView layer="breadboard">\n'
+        '                    <geometry z="2.50446" x="%s" y="%s"/>\n'
+        '                    <connectors>\n%s\n                    </connectors>\n'
+        '                </breadboardView>\n'
+        '            </views>\n'
+        '        </instance>\n'
+        % (LINKE_MODULE, mi, LINKE_FZP, title, num(x), num(y), "\n".join(conns)))
 
 
 def resistor_block(title, mi, holes, ohms):
@@ -335,7 +368,7 @@ def add_notes(path):
     if host is None:
         host = root
     mi = max(int(i.get("modelIndex")) for i in root.iter("instance")) + 1
-    y = 200.0
+    y = 250.0        # ★ 竖插的 LinkE 往下伸到 y≈238（42 mm 长的板）⇒ 脚注从 250 起，别让它压字 ✓
     for line in NOTES:
         host.append(LG.make_text(tmpl, mi, line, "#222222", 0.0, y,
                                  LG.W_CJK * len(line), LG.H_TITLE, LG.FONT_ROW))
@@ -347,7 +380,8 @@ def add_notes(path):
             zo.writestr(n, body if n == name else z.read(n))
     z.close()
     os.replace(str(path) + ".tmp", path)
-    print("脚注 %d 行 ✓（写在板子下面，y=200 起 ✓）" % len(NOTES))
+    print("脚注 %d 行 ✓（写在板子下面，y=250 起 ✓ —— 避开竖插 LinkE 那 42 mm 的身子 ✓）"
+          % len(NOTES))
 
 
 def main():
@@ -357,7 +391,7 @@ def main():
     blocks = src_blocks(text)
 
     global SRC_ADAPTER_XY, SRC_ADAPTER_COL0, SRC_LED_XY, SRC_LED_COL0
-    global SRC_LINK_XY, SRC_LINK_COL0, BOFF, RES_PATH, BOARD_PATH
+    global BOFF, RES_PATH, BOARD_PATH
     bb_geo = re.search(r'<geometry z="[-\d.]+" x="([-\d.]+)" y="([-\d.]+)"',
                        blocks["Breadboard1"])
     BOFF = (CANON_BOARD_XY[0] - float(bb_geo.group(1)),
@@ -373,10 +407,10 @@ def main():
     SRC_LED_XY = (float(geo.group(1)), float(geo.group(2)))
     SRC_LED_COL0 = 38                     # 115 的 LED2 占 col 38/40 ✓
 
-    link_src = blocks["LINK1"]
-    geo = re.search(r'<geometry z="[-\d.]+" x="([-\d.]+)" y="([-\d.]+)">', link_src)
-    SRC_LINK_XY = (float(geo.group(1)), float(geo.group(2)))
-    SRC_LINK_COL0 = 44                    # 115 的 LINK1 那 5 只脚在 col 44..48（row F）✓
+    link_src = blocks["LINK1"]            # 只借它的 `path=` 模板（改成竖插版那件的 fzp ✓）
+    global LINKE_FZP
+    LINKE_FZP = re.sub(r"WCH-LinkE\.fzp$", LINKE_MODULE + ".fzp",
+                       re.search(r'path="([^"]+)"', link_src).group(1))
 
     RES_PATH = re.search(r'path="([^"]+)"', blocks["R5"]).group(1)
     BOARD_PATH = re.search(r'path="([^"]+)"', blocks["Breadboard1"]).group(1)
@@ -403,7 +437,7 @@ def main():
         plug(h, "connector%d" % i, MI["LED1"], "breadboard")
     parts.append(linke_block(link_src, "LINK1", MI["LINK1"]))
     for c in range(5, 10):
-        plug("pin%dF" % (LINK_COL0 + (c - 5)), "connector%d" % c, MI["LINK1"], "breadboard")
+        plug("pin%dF" % (LINK_COL0 + (9 - c)), "connector%d" % c, MI["LINK1"], "breadboard")
 
     wires = []
     for k, (net, a, b) in enumerate(WIRES):
@@ -428,7 +462,16 @@ def main():
     body = (head + "\n" + board_block(peers) + "".join(parts) + "".join(wires) + tail)
 
     keep = ("CH32V003F4U6", "R0603_36137a0f26fc46e91e48eb74468f61a7_1-5BandResistorModuleID",
-            "WS2812B_1010_1", "WCH-LinkE")
+            "WS2812B_1010_1")
+    # ★ 竖插版 LinkE 是**库仓的新件**（115 里嵌的是平躺那件 ✗）⇒ 从库仓嵌进这个 fzz ✓
+    newpart = TOOLS.parent / "svg" / LINKE_MODULE
+    part_files = ["part.%s.fzp" % LINKE_MODULE,
+                  "svg.breadboard.%s_breadboard.svg" % LINKE_MODULE,
+                  "svg.icon.%s_icon.svg" % LINKE_MODULE]
+    missing = [n for n in part_files if not (newpart / n).exists()]
+    if missing:
+        raise SystemExit("✗ 库仓里缺 %s ⇒ 先跑 `svg\\%s\\gen_part.py`，再跑库仓 `tools\\check_deploy.py --fix`"
+                         % ("、".join(missing), LINKE_MODULE))
     BUILD.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(BUILD, "w", zipfile.ZIP_DEFLATED) as zo:
         zo.writestr(FZ_NAME, body.encode("utf-8"))
@@ -437,6 +480,8 @@ def main():
                 continue
             if any(k in n for k in keep):
                 zo.writestr(n, z.read(n))
+        for n in part_files:
+            zo.writestr(n, (newpart / n).read_bytes())
 
     print("零件 %d 个（板子 1 + 件 6）｜导线 %d 段（其中拐弯 %d 段）｜用到的孔 %d 颗"
           % (len(parts) + 1, len(WIRES) + nseg, nseg, len(peers)))
