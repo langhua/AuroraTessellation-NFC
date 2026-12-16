@@ -38,19 +38,22 @@
 由 [`build_chain_iap_breadboard1.py`](../../build_chain_iap_breadboard1.py) 生成，判据在
 [`pixel_iap_nets.py`](../../pixel_iap_nets.py)）
 
-★★ **三张图 = 同一张接线，只差 DIO（col 43）那根弯线**（2026-12-16 用户定：「烧主控版 + 运行版」都要 ✓）：
+★★ **四张图 = 同一张接线，只差 DIO（col 43）那根弯线 ＋ 最后那张多了逻辑分析仪**（2026-12-16 用户定 ✓）：
 
 | 图 | DIO 插哪 | 用在哪一步 | 预览 |
 |---|---|---|---|
 | [`pixel-chain-iap-breadboard1.fzz`](../../pixel-chain-iap-breadboard1.fzz) | 节点 `(21,B)` | 烧 **`chain-node.hex`**（§3 步 1）| [png](../../pixel-chain-iap-breadboard1_preview.png) |
 | [`pixel-chain-iap-breadboard1_flash-master.fzz`](../../pixel-chain-iap-breadboard1_flash-master.fzz) | 主控 `(6,B)` | 烧 **`chain-master.hex`**（§3 步 2）| [png](../../pixel-chain-iap-breadboard1_flash-master_preview.png) |
 | [`pixel-chain-iap-breadboard1_run.fzz`](../../pixel-chain-iap-breadboard1_run.fzz) | **拔掉**（空着）| 两块都刷完了、上电看灯（§4）| [png](../../pixel-chain-iap-breadboard1_run_preview.png) |
+| [`pixel-chain-iap-breadboard1_la.fzz`](../../pixel-chain-iap-breadboard1_la.fzz) | **拔掉**（空着）| 运行版 ＋ `nanoDLA-V`（col 50…54）：**CH0 → 节点 `PC1`**、**CH2 → 节点 `PD2`**（§4.1 分诊用 ✓）| [png](../../pixel-chain-iap-breadboard1_la_preview.png) |
 
 ![链上 IAP 台架面包板图](../../pixel-chain-iap-breadboard1_preview.png)
 
 ![烧主控版（DIO → (6,B)）](../../pixel-chain-iap-breadboard1_flash-master_preview.png)
 
 ![运行版（DIO 拔掉）](../../pixel-chain-iap-breadboard1_run_preview.png)
+
+![运行版 ＋ 逻辑分析仪（CH0 = 节点 PC1，CH2 = 节点 PD2）](../../pixel-chain-iap-breadboard1_la_preview.png)
 
 ```
         5V ──────┬──────────┬─────────────── 5V（Y 轨 / 电源 +）
@@ -127,6 +130,12 @@ USB 朝上 ⇒ **落孔那排左→右 = `5V0 3V3 GND DIO CLK`**（用户实测 
   ｜`render_bb` 21 零件 / 22 段、脚位自检 Δ=0.00 ✓｜本机 Fritzing 1.0.3 实开 ✓
 - `run`：`bb_probe` **5/8** ✓（`SWIO_A`/`SWIO_B` 都退化成单脚 ✓）｜`bb_precheck` 全 ✓
   ｜`render_bb` 20 零件 / 16 段 ✓｜（图注里**不用 ✓ / ⇒** —— `DroidSans` 没那两个字，会渲染成方框 ✗）
+- `la`（运行版 ＋ `nanoDLA-V`）：`bb_probe` **6/8** ✓（`DATA_B` 4 只脚含 `LA1.CH0`、`RELAY` 2 只脚
+  含 `LA1.CH2` —— **探针不是新网**，它并在被量的那根线上 ✓）｜`bb_precheck` 全 ✓（⑨ 本体不叠：
+  LA 24 mm ＋ LinkE 19.5 mm ⇒ 中心距 25.4 mm ✓）｜`render_bb` 23 零件 / 27 段、脚位自检 Δ=0.00 ✓
+  ｜`file_sanity` ✓｜`check_instance_tags` ✓｜本机 Fritzing 1.0.3 实开 ✓
+  ★ LA 只用**落孔排上**的 `CH0`（col 54）/`CH2`（col 53）：中缝排那几只（CH1/CH3/CH5/CH7）在
+  中缝里、没有孔 ⇒ 图里接不出来 ✗
 
 ## 3. 烧录（每次只接一颗的 SWIO ⚠）
 

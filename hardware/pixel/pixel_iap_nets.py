@@ -61,15 +61,31 @@ def _tables(variant):
         expect["SWIO_A"] = {"U2.connector14"}
         nets["SWIO_B"] = [("U1", "PD1")]
         expect["SWIO_B"] = {"U1.connector14"}
+    elif variant == "la":
+        # 运行版 ＋ 逻辑分析仪（`LA1` = `nanoDLA-V`，落孔排 col 50…54 = GND CH6 CH4 CH2 CH0）
+        #   ★ 探针**不是新网**（它挂在已有的那根线上 ✓）：CH0 并在 `DATA_B`、CH2 并在 `RELAY`
+        #     ⇒ 颜色也跟着那两张网（与 115 里 `LA0` 那根 CH0 用 green 同一套口径 ✓）
+        nets["SWIO_A"] = [("U2", "PD1")]
+        expect["SWIO_A"] = {"U2.connector14"}
+        nets["SWIO_B"] = [("U1", "PD1")]
+        expect["SWIO_B"] = {"U1.connector14"}
+        nets["GND"].append(("LA1", "GND"))
+        expect["GND"].add("LA1.connector4")
+        nets["DATA_B"].append(("LA1", "CH0"))                # CH0 看**节点收到的**帧
+        expect["DATA_B"].add("LA1.connector0")
+        nets["RELAY"] = [("U1", "PD2"), ("LA1", "CH2")]      # CH2 看**节点转发的**帧
+        expect["RELAY"] = {"U1.connector15", "LA1.connector1"}
+        color["RELAY"] = "#33ffc5"                           # 官方 cyan
     else:                                                     # "node"（默认）
         nets["SWIO_B"] = [("U1", "PD1"), ("LINK1", "DIO")]
         expect["SWIO_B"] = {"U1.connector14", "LINK1.connector6"}
         nets["SWIO_A"] = [("U2", "PD1")]
         expect["SWIO_A"] = {"U2.connector14"}
         color["SWIO_B"] = SWIO_COLOR
-    # `RELAY` = 节点 `PD2` 那条（逻辑分析仪 CH0 ✓）—— 三个版本都一样 ✓
-    nets["RELAY"] = [("U1", "PD2")]
-    expect["RELAY"] = {"U1.connector15"}
+    # `RELAY` = 节点 `PD2` 那条（逻辑分析仪 ✓）—— 除 `la` 外都是**单脚**网 ✓
+    if "RELAY" not in nets:
+        nets["RELAY"] = [("U1", "PD2")]
+        expect["RELAY"] = {"U1.connector15"}
     return nets, expect, color
 
 

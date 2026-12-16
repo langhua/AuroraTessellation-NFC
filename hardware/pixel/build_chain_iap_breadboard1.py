@@ -7,6 +7,7 @@ r"""**「链上 IAP」台架的面包板图**（三张 —— 只差 DIO 那根�
 | `node`（默认）| `pixel-chain-iap-breadboard1.fzz` | 节点 `(21,B)` | 烧 **chain-node.hex**（节点 U1）|
 | `master` | `pixel-chain-iap-breadboard1_flash-master.fzz` | 主控 `(6,B)` | 烧 **chain-master.hex**（主控 U2）|
 | `run` | `pixel-chain-iap-breadboard1_run.fzz` | 拔掉（空着）| 两块都刷完了、看灯跑 |
+| `la` | `pixel-chain-iap-breadboard1_la.fzz` | 拔掉（空着）| 运行版 ＋ `nanoDLA-V`（col 50…54）：**CH0 → 节点 PC1**、**CH2 → 节点 PD2**（判帧/转发 ✓）|
 
 用法: `py -3.13 -X utf8 build_chain_iap_breadboard1.py`（**三个版本全出** ✓）
       `py -3.13 -X utf8 build_chain_iap_breadboard1.py master`（只出那一个 ✓）
@@ -110,6 +111,23 @@ BENT_MASTER = [
     ("SWIO_A", "pin43J",
      [(387.0, 49.5), (13.5, 49.5), (13.5, 139.5), (54.0, 139.5)], "pin6B"),
 ]
+#   ★ **逻辑分析仪版**（`la` = 运行版 ＋ nanoDLA-V 夹两路 ✓ 2026-12-16 23:47 用户要图）：
+#     LA 落孔排 col 50…54（左→右 GND CH6 CH4 CH2 CH0）⇒ 只用**落孔排上**的 CH0（col 54）、
+#     CH2（col 53）（中缝排那几只没孔 ✗ 图里接不出来）
+#     · CH0 → 节点 `PC1` 那条：走 row J/I 那道缝（y=49.5）往西 → col18/19 之间（x=166.5）
+#       下行 → 进 `(19,I)`（`(19,G)` 是 PC1 的针、`(19,J)` 被 DATA_B 占着 ✓）
+#     · CH2 → 节点 `PD2` 那条：走**上面**那道缝（y=36，Y 轨与 row J 之间）往西 → col16/17
+#       之间（x=148.5）下行（避让 U1 本体）→ row B 那条缝（y=138）往东 → 进 `(22,B)` ✓
+BENT_LA = [
+    ("DATA_B", "pin54J",
+     [(486.0, 49.5), (166.5, 49.5), (166.5, 54.0)], "pin19I"),
+    ("RELAY", "pin53J",
+     [(477.0, 36.0), (148.5, 36.0), (148.5, 138.0), (198.0, 138.0)], "pin22B"),
+]
+LA_WIRES = [("GND", "pin50J", "pin51Z")]     # LA 的 GND（col 50 那条）→ Z 轨
+#   ★ col 50 的**没有**轨孔（每 6 列一组：45…49 / 51…55）⇒ 落到 `(51,Z)` ✓
+NOTES_Y_LA = 345.0               # LA 的本体 ＋ USB 头伸到 y≈318 ⇒ 脚注从 345 起
+
 
 # ── 三个版本（同一张图，只差 DIO 那根弯线 ✓ 用户 2026-12-16 定：「烧主控版 + 运行版」都要）──
 #   判据跟着版本走（`pixel_iap_nets.py` 读环境变量 `CHAIN_IAP_VARIANT` ✓）
@@ -120,11 +138,15 @@ VARIANTS = [
          fz="pixel-chain-iap-breadboard1_flash-master.fz", bent=BENT_MASTER, notes="master"),
     dict(key="run", fzz="pixel-chain-iap-breadboard1_run.fzz",
          fz="pixel-chain-iap-breadboard1_run.fz", bent=[], notes="run"),
+    # 运行版 ＋ 逻辑分析仪（nanoDLA-V）：夹 PC1（CH0）＋ PD2（CH2）看卡在哪一步 ✓
+    dict(key="la", fzz="pixel-chain-iap-breadboard1_la.fzz",
+         fz="pixel-chain-iap-breadboard1_la.fz", bent=BENT_LA, notes="la",
+         wires=LA_WIRES, dla=True, notes_y=NOTES_Y_LA),
 ]
 
 
 MI = {"U2": 90021001, "U1": 90021002, "R100": 90021003, "R10k": 90021004,
-      "LED1": 90021005, "LINK1": 90021006}
+      "LED1": 90021005, "LINK1": 90021006, "LA1": 90021007}
 MI_WIRE0 = 90021101
 
 # 脚注（写在板子下面 ✓）：供电 ＋ 怎么烧 ＋ ESP32-S3 怎么接 —— **三个版本各一份** ✓
@@ -161,6 +183,17 @@ NOTES = {
         "（红 = 校验/写失败）",
         "③ 复核：把主控断电（或拔 DATA 那根），只给节点上电 → 暗蓝 2 s → 亮绿 = 固件真写进 Flash 了",
         "④ 3V3 / CLK / DIO / RST 都不接；" + _N_POWER,
+    ] + _N_TAIL,
+    # 逻辑分析仪版（运行版 ＋ nanoDLA-V ✓ 用户 2026-12-16 23:47 要的图）
+    #   ⚠ 脚注里**不用 ** 加粗 / ✓ / ⇒**（`DroidSans` 没那些字 ⇒ 渲染成方框或原样打出来 ✗）
+    "la": [
+        "★ 本图 = 运行 ＋ 逻辑分析仪（nanoDLA-V 插 col 50…54，落孔排左→右 GND CH6 CH4 CH2 CH0）",
+        "① CH0（col 54）→ 节点 PC1 那条 = 看节点收到的帧；CH2（col 53）→ 节点 PD2 那条 = 看转发出去的帧",
+        "② 采样 2 MS/s 就够（脉宽 2/5/12 us）；存 .sr 后："
+        "py -3.13 hardware\\pixel\\bench_decode.py cap.sr --proto chain --channel 0",
+        "③ 期望：PC1 上 BEGIN(len=640) → 每 100 ms 一帧 DATA(page=0…9) → END(crc16=…)（约 1.2 s 一轮）",
+        "④ 若 PC1 一帧都没有 → 主控没发（改夹主控 PD2 看）；若转发停在第 N 页 → 节点 hang 在那页的擦/写",
+        "⑤ SWIO（DIO）空着；" + _N_POWER,
     ] + _N_TAIL,
 }
 
@@ -260,7 +293,13 @@ def led_block(src, title, mi):
 
 
 LINKE_MODULE = "WCH-LinkE-V"
-LINKE_FZP = ""            # 竖插版那件的 .fzp（`main()` 里照 115 的 path 模板算出来 ✓）
+LINKE_FZP = ""            # 竖插版那件的 .fzp（`build()` 里照 115 的 path 模板算出来 ✓）
+NANODLA_MODULE = "nanoDLA-V"
+NANODLA_FZP = ""          # 同上（中缝竖插版 LA ✓ —— 只有 `la` 那个版本用）
+NANODLA_COL0 = 50         # 落孔排落 col 50…54（row F；右→ CH0 在最右 ✓）—— LinkE 在 40…44 左边
+#   ★ 为什么放 50…54：body 24 mm 宽 ≫ 和 LinkE（19.5 mm，col 40…44 中心 42）的间距要 > 21.75 mm
+#     ⇒ 中心 52（col 50…54）= 25.4 mm ✓ 不叠；放 12…16 / 34…38 都会和 U2 / LinkE 的本体压上 ✗
+#   ★ 它的本体连着 USB 头往下伸 ~53+14 mm ⇒ 脚注要再往下让（`NOTES_Y_LA` ✓）
 
 
 def linke_block(src, title, mi):
@@ -292,6 +331,36 @@ def linke_block(src, title, mi):
         '            </views>\n'
         '        </instance>\n'
         % (LINKE_MODULE, mi, LINKE_FZP, title, num(x), num(y), "\n".join(conns)))
+
+
+def nanodla_block(title, mi, col0=NANODLA_COL0):
+    """`nanoDLA-V`（**中缝竖插版**库件 ✓ —— 只有 `la` 那个版本画）：照 `linke_block` 同一套。
+
+    落孔排（`y=0`，**左→右**）= `GND CH6 CH4 CH2 CH0` = `connector4…0` ✓（用户实测）
+    ⇒ 依次落 row F 的 `col0…col0+4`；**中缝排**（`CH1/CH3/CH5/CH7/GND`）落在中缝里
+    （没孔、不声明 ✓）—— ⚠ 所以想同时抓两路就挑**落孔排上的** `CH0` ＋ `CH2` ✓"""
+    conns = [conn_block("connector%d" % c, "breadboard", "pin%dF" % (col0 + (4 - c)))
+             for c in range(0, 5)]
+    hx, hy = hole_xy("pin%dF" % col0)                   # GND（connector4）落 (col0, F)
+    sys.path.insert(0, str(TOOLS))
+    import bb_precheck as BPC                                          # noqa: E402
+    import part_box as pbox                                            # noqa: E402
+    anc = BPC.anchors(pbox.localize_fzp(NANODLA_FZP))
+    if "connector4" not in anc:
+        raise SystemExit("✗ 量不到 `%s` 的脚（先跑库仓 `tools\\check_deploy.py --fix` 把件装进 "
+                         "Fritzing/parts/user ✓）" % NANODLA_FZP)
+    x, y = hx - anc["connector4"][0], hy - anc["connector4"][1]
+    return (
+        '        <instance moduleIdRef="%s" modelIndex="%d" path="%s">\n'
+        '            <title>%s</title>\n'
+        '            <views>\n'
+        '                <breadboardView layer="breadboard">\n'
+        '                    <geometry z="2.50446" x="%s" y="%s"/>\n'
+        '                    <connectors>\n%s\n                    </connectors>\n'
+        '                </breadboardView>\n'
+        '            </views>\n'
+        '        </instance>\n'
+        % (NANODLA_MODULE, mi, NANODLA_FZP, title, num(x), num(y), "\n".join(conns)))
 
 
 def resistor_block(title, mi, holes, ohms):
@@ -405,7 +474,7 @@ def hole_key(hid):
     return (ROW_Y[m.group(2)], int(m.group(1)))
 
 
-def add_notes(path, notes):
+def add_notes(path, notes, y0=250.0):
     """把 `notes` 写成 `BreadboardLogoText` 文字件（模板 = 图例那批 ✓ 挂在板子下面 ✓）。"""
     sys.path.insert(0, str(TOOLS))
     import bb_legend3 as LG                                             # noqa: E402
@@ -420,7 +489,7 @@ def add_notes(path, notes):
     if host is None:
         host = root
     mi = max(int(i.get("modelIndex")) for i in root.iter("instance")) + 1
-    y = 250.0        # ★ 竖插的 LinkE 往下伸到 y≈238（42 mm 长的板）⇒ 脚注从 250 起，别让它压字 ✓
+    y = y0           # ★ 竖插的 LinkE 往下伸到 y≈238（42 mm 长的板）⇒ 脚注从 250 起，别让它压字 ✓
     for line in notes:
         host.append(LG.make_text(tmpl, mi, line, "#222222", 0.0, y,
                                  LG.W_CJK * len(line), LG.H_TITLE, LG.FONT_ROW))
@@ -432,8 +501,7 @@ def add_notes(path, notes):
             zo.writestr(n, body if n == name else z.read(n))
     z.close()
     os.replace(str(path) + ".tmp", path)
-    print("脚注 %d 行 ✓（写在板子下面，y=250 起 ✓ —— 避开竖插 LinkE 那 42 mm 的身子 ✓）"
-          % len(notes))
+    print("脚注 %d 行 ✓（写在板子下面，y=%g 起 ✓ —— 避开竖插件的本体 ✓）" % (len(notes), y0))
 
 
 def build(cfg):
@@ -474,9 +542,12 @@ def build(cfg):
     SRC_LED_COL0 = 38                     # 115 的 LED2 占 col 38/40 ✓
 
     link_src = blocks["LINK1"]            # 只借它的 `path=` 模板（改成竖插版那件的 fzp ✓）
-    global LINKE_FZP
+    global LINKE_FZP, NANODLA_FZP
     LINKE_FZP = re.sub(r"WCH-LinkE\.fzp$", LINKE_MODULE + ".fzp",
                        re.search(r'path="([^"]+)"', link_src).group(1))
+    if cfg.get("dla"):
+        NANODLA_FZP = re.sub(r"nanoDLA\.fzp$", NANODLA_MODULE + ".fzp",
+                             re.search(r'path="([^"]+)"', blocks["LA0"]).group(1))
 
     RES_PATH = re.search(r'path="([^"]+)"', blocks["R5"]).group(1)
     BOARD_PATH = re.search(r'path="([^"]+)"', blocks["Breadboard1"]).group(1)
@@ -504,14 +575,20 @@ def build(cfg):
     parts.append(linke_block(link_src, "LINK1", MI["LINK1"]))
     for c in range(5, 10):
         plug("pin%dF" % (LINK_COL0 + (9 - c)), "connector%d" % c, MI["LINK1"], "breadboard")
+    if cfg.get("dla"):
+        parts.append(nanodla_block("LA1", MI["LA1"]))
+        for c in range(0, 5):
+            plug("pin%dF" % (NANODLA_COL0 + (4 - c)), "connector%d" % c, MI["LA1"],
+                 "breadboard")
 
     wires = []
-    for k, (net, a, b) in enumerate(WIRES):
+    wires_all = WIRES + cfg.get("wires", [])
+    for k, (net, a, b) in enumerate(wires_all):
         mi = MI_WIRE0 + k
         wires.append(wire_block(mi, a, b, NET_COLOR[net]))
         plug(a, "connector0", mi, "breadboardWire")
         plug(b, "connector1", mi, "breadboardWire")
-    mi = MI_WIRE0 + len(WIRES)
+    mi = MI_WIRE0 + len(wires_all)
     nseg = 0
     for net, a, bends, b in BENT:
         xml, n = bent_wire(mi, a, bends, b, NET_COLOR[net])
@@ -529,15 +606,19 @@ def build(cfg):
 
     keep = ("CH32V003F4U6", "R0603_36137a0f26fc46e91e48eb74468f61a7_1-5BandResistorModuleID",
             "WS2812B_1010_1")
-    # ★ 竖插版 LinkE 是**库仓的新件**（115 里嵌的是平躺那件 ✗）⇒ 从库仓嵌进这个 fzz ✓
-    newpart = TOOLS.parent / "svg" / LINKE_MODULE
-    part_files = ["part.%s.fzp" % LINKE_MODULE,
-                  "svg.breadboard.%s_breadboard.svg" % LINKE_MODULE,
-                  "svg.icon.%s_icon.svg" % LINKE_MODULE]
-    missing = [n for n in part_files if not (newpart / n).exists()]
-    if missing:
-        raise SystemExit("✗ 库仓里缺 %s ⇒ 先跑 `svg\\%s\\gen_part.py`，再跑库仓 `tools\\check_deploy.py --fix`"
-                         % ("、".join(missing), LINKE_MODULE))
+    # ★ 竖插版 LinkE / nanoDLA 是**库仓的新件**（115 里嵌的是平躺那件 ✗）⇒ 从库仓嵌进这个 fzz ✓
+    embed = [LINKE_MODULE] + ([NANODLA_MODULE] if cfg.get("dla") else [])
+    part_files = []
+    for mod in embed:
+        newpart = TOOLS.parent / "svg" / mod
+        files = ["part.%s.fzp" % mod,
+                 "svg.breadboard.%s_breadboard.svg" % mod,
+                 "svg.icon.%s_icon.svg" % mod]
+        missing = [n for n in files if not (newpart / n).exists()]
+        if missing:
+            raise SystemExit("✗ 库仓里缺 %s ⇒ 先跑 `svg\\%s\\gen_part.py`，再跑库仓 "
+                             "`tools\\check_deploy.py --fix`" % ("、".join(missing), mod))
+        part_files += [(newpart / n, n) for n in files]
     BUILD.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(BUILD, "w", zipfile.ZIP_DEFLATED) as zo:
         zo.writestr(FZ_NAME, body.encode("utf-8"))
@@ -546,12 +627,12 @@ def build(cfg):
                 continue
             if any(k in n for k in keep):
                 zo.writestr(n, z.read(n))
-        for n in part_files:
-            zo.writestr(n, (newpart / n).read_bytes())
+        for path_, name_ in part_files:
+            zo.writestr(name_, path_.read_bytes())
 
-    print("零件 %d 个（板子 1 + 件 6）｜导线 %d 段（其中拐弯 %d 段）｜用到的孔 %d 颗"
-          % (len(parts) + 1, len(WIRES) + nseg, nseg, len(peers)))
-    for net, a, b in WIRES:
+    print("零件 %d 个（板子 1 + 件 %d）｜导线 %d 段（其中拐弯 %d 段）｜用到的孔 %d 颗"
+          % (len(parts) + 1, len(parts), len(wires_all) + nseg, nseg, len(peers)))
+    for net, a, b in wires_all:
         print("   %-8s %s → %s" % (net, a, b))
     for net, a, bends, b in BENT:
         print("   %-8s %s →（拐弯）→ %s" % (net, a, b))
@@ -578,7 +659,7 @@ def build(cfg):
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
                          env=dict(os.environ, CHAIN_IAP_VARIANT=cfg["key"]))
     print("图例:", res.stdout.strip().splitlines()[-1] if res.stdout else res.stderr.strip())
-    add_notes(OUT, notes)
+    add_notes(OUT, notes, y0=cfg.get("notes_y", 250.0))
     print("wrote %s" % OUT)
     return 0
 
