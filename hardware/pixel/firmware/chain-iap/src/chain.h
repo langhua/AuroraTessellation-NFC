@@ -4,7 +4,7 @@
  * 设计口径（细节与依据见 ../README.md）：
  *   物理层：一根 DATA 线，空闲高（外部 10 kΩ 上拉），说话的一方推挽驱动、另一方高阻输入
  *   符号  ：一个**低脉冲**，宽度编码（单位 µs，时间基准 = SYSTICK，实测 ≈1 MHz）
- *             起始位 12 ｜ '0' 2 ｜ '1' 5 ｜ 位周期 8（⇒ 125 kbit/s）
+ *             起始位 24 ｜ '0' 2 ｜ '1' 14 ｜ 位周期 18（⇒ ≈45 kbit/s；2026-12-17 拉宽）
  *   字节  ：起始位 + 8 位（MSB 先出）；每个字节都自带起始位 ⇒ 收端不用恢复时钟
  *   帧    ：[0xAA][0x55][CMD][LEN][LEN 字节载荷][CRC8]
  *
@@ -49,6 +49,7 @@ uint8_t  crc8(uint8_t crc, uint8_t d);
 uint16_t crc16(uint16_t crc, uint8_t d);
 uint16_t crc16_bytes(uint16_t crc, const uint8_t *p, uint32_t n);
 void frame_send(uint8_t cmd, const uint8_t *payload, uint8_t len);
+extern uint32_t rx_pulse_count;      /* 量到过的低脉冲个数（诊断用 ✓ 见 node_boot.c）*/
 /* 收到一整帧（CRC 过）⇒ 1；超时/帧坏 ⇒ 0 */
 int  frame_recv(uint8_t *cmd, uint8_t *payload, uint8_t *len, uint32_t idle_ms);
 

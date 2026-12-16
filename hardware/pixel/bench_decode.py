@@ -48,7 +48,7 @@
   py -3.13 bench_decode.py capture.csv --thresh-us 0.55  # 位阈值微调
   py -3.13 bench_decode.py capture.csv --swap-rg         # 解码器把 G/R 报反了时用
 
-★★ 另一个协议（2026-12-16 加）：**链上 IAP 的 DATA 线**（`firmware/chain-iap`，宽度编码 125 kbit/s）
+★★ 另一个协议（2026-12-16 加）：**链上 IAP 的 DATA 线**（`firmware/chain-iap`，宽度编码 ≈45 kbit/s）
   py -3.13 bench_decode.py cap.sr --proto chain          # 夹节点 PC1 或 PD2 ✓（2 MS/s 就够）
   解出：`AA 55 CMD LEN 载荷 CRC8`，逐帧打印 BEGIN(len) / DATA(page + 头几个字节) / END(crc16)，
   并把**脉宽分布**报出来（'0' 类 2 µs ｜ '1' 类 5 µs ｜ 起始位 12 µs ⇒ 边沿有没有被拖坏一眼看出 ✓）
@@ -68,6 +68,22 @@ MARK_TELEM0 = 0xA5
 MARK_TELEM1 = 0xA6
 MARK_TELEM2 = 0xA7
 MARK_STREAM = 0x5A
+
+
+def _utf8_stdout() -> None:
+    """Windows 控制台默认代码页是 GBK ⇒ 打印 '⇒' / '✓' / 'µs' 会 UnicodeEncodeError。
+    改把输出切到 UTF-8（控制台也一起切）✓"""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetConsoleOutputCP(65001)
+        except Exception:
+            pass
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 
 def code_to_mv(code: int) -> float:
@@ -401,13 +417,15 @@ def decode_ws2812_edges(edges, thresh_us: float = 0.6, reset_us: float = 280.0):
 
 
 # ─────────────────────────── 链上 IAP 的单线协议（`firmware/chain-iap`）─────────────
-#   宽度编码（`link.c`）：一个低脉冲 = 一个符号 —— 起始位 12 µs ｜ '0' 2 µs ｜ '1' 5 µs；
-#   字节 = 起始位 + 8 位（MSB 先出）；帧 = `AA 55 CMD LEN [LEN 载荷] CRC8`
-#   ★★ 2026-12-17 实测（`_work/la/iap-1master-1node.sr`）：线上**实际**脉宽 = 名义 + ~2 µs
-#      （发送端 `wait_ticks()` 的固定开销）⇒ '0' 3.0…4.0 µs ｜ '1' 6.0…8.0 ｜ 起始位 13.5…14.5
-#      ⇒ 门限**不写死**，拿抓到的脉宽自己分三簇取中点（见 `chain_thresholds` ✓）
-CH_T_START = 10.0       # µs 兜底门限（抓到的脉冲太少、分不出三簇时用）
-CH_T_ONE = 5.0
+#   宽度编码（`link.c`）：一个低脉冲 = 一个符号 —— 起始位 24 µs ｜ '0' 2 µs ｜ '1' 14 µs
+#   （位周期 18 µs ⇒ ≈45 kbit/s）；字节 = 起始位 + 8 位（MSB 先出）；
+#   帧 = `AA 55 CMD LEN [LEN 载荷] CRC8`
+#   ★★ 2026-12-17 实测（`_work/la/iap-1master-1node*.sr`）：线上**实际**脉宽 = 名义 + ~2 µs
+#      （发送端 `wait_ticks()` 的固定开销）⇒ 老版本（12/2/5）抓到 13.5…14.5 ｜ 3.0…4.0 ｜ 6.0…8.0
+#      —— 三档只差 2 µs ⇒ 收端 ±1 tick 就会判错 ⇒ 已把三档拉宽到 24/2/14（线上 ≈ 26 / 4 / 16 ✓）
+#   门限**不写死**，拿抓到的脉宽自己分三簇取中点（见 `chain_thresholds` ✓）
+CH_T_START = 21.0       # µs 兜底门限（抓到的脉冲太少、分不出三簇时用）
+CH_T_ONE = 10.0
 CH_CMD_NAME = {0x10: "BEGIN", 0x11: "DATA", 0x12: "END"}
 CH_MAX_PAYLOAD = 65     # 页号 1 + 64 字节
 
@@ -522,11 +540,13 @@ def report_chain(edges, rate):
         ws = sorted(widths)
         print("  脉宽 µs：min %.1f ｜ 中位 %.1f ｜ max %.1f" % (ws[0], ws[len(ws) // 2], ws[-1]))
         if z:
-            print("  '0' 类：%.1f … %.1f µs（名义 2；实测线上会宽 ~2 µs）" % (min(z), max(z)))
+            print("  '0' 类：%.1f … %.1f µs（现行名义 2）" % (min(z), max(z)))
         if o:
-            print("  '1' 类：%.1f … %.1f µs（名义 5）" % (min(o), max(o)))
+            print("  '1' 类：%.1f … %.1f µs（现行名义 14）" % (min(o), max(o)))
         if s:
-            print("  起始位：%.1f … %.1f µs（名义 12）" % (min(s), max(s)))
+            print("  起始位：%.1f … %.1f µs（现行名义 24）" % (min(s), max(s)))
+        print("  ★ 线上 = 名义 + ~2 µs ⇒ 现行固件应量到 ≈ 4 / 16 / 26 µs"
+              "（抓到 4 / 7 / 14 那种就是**旧固件**，见 README §5.1 ✓）")
     print(f"字节 {len(bs)} 个 ｜ 帧 {len(frames)} 个（坏帧 {bad}）")
     prev = None
     for t, cmd, pl in frames:
@@ -707,6 +727,7 @@ def _sniff_kind(path: str) -> str:
 
 
 def main(argv=None):
+    _utf8_stdout()
     ap = argparse.ArgumentParser(
         description="WS2812 遥测帧 → 12-bit 读数",
         epilog="三种输入都吃：(1) PulseView 的 .sr 会话文件（首选 ✓）；"
@@ -730,7 +751,7 @@ def main(argv=None):
 
     kind = "raw" if args.raw else _sniff_kind(args.src)
     if args.proto == "chain":
-        # ★ 链上 IAP 那根 DATA 线（节点 PC1 / PD2）：宽度编码，125 kbit/s ⇒ 2 MS/s 就够 ✓
+        # ★ 链上 IAP 那根 DATA 线（节点 PC1 / PD2）：宽度编码，≈45 kbit/s ⇒ 2 MS/s 就够 ✓
         if kind == "sr":
             edges, rate = load_sr_edges(args.src, channel=args.channel)
             print(f"会话文件      : {rate / 1e6:.3f} MS/s、通道 D{args.channel}、"
@@ -743,7 +764,7 @@ def main(argv=None):
         if not frames:
             print("没有解出任何帧。检查：\n"
                   "  · 夹的是不是 DATA 那条（节点 `PC1` = `(19,J)` 那条；主控在发的话一定有帧）\n"
-                  "  · 采样率 ≥ 1 MS/s（脉宽 2/5/12 µs）\n"
+                  "  · 采样率 ≥ 1 MS/s（脉宽 4/16/26 µs）\n"
                   "  · 线是不是一直高（= 主控没发帧）或一直低（= 接错/短路）", file=sys.stderr)
             return 1
         return 0

@@ -189,7 +189,7 @@ NOTES = {
     "la": [
         "★ 本图 = 运行 ＋ 逻辑分析仪（nanoDLA-V 插 col 50…54，落孔排左→右 GND CH6 CH4 CH2 CH0）",
         "① CH0（col 54）→ 节点 PC1 那条 = 看节点收到的帧；CH2（col 53）→ 节点 PD2 那条 = 看转发出去的帧",
-        "② 采样 2 MS/s 就够（脉宽 2/5/12 us）；存 .sr 后："
+        "② 采样 2 MS/s 就够（脉宽 4/16/26 us）；存 .sr 后："
         "py -3.13 hardware\\pixel\\bench_decode.py cap.sr --proto chain --channel 0",
         "③ 期望：PC1 上 BEGIN(len=640) → 每 100 ms 一帧 DATA(page=0…9) → END(crc16=…)（约 1.2 s 一轮）",
         "④ 若 PC1 一帧都没有 → 主控没发（改夹主控 PD2 看）；若转发停在第 N 页 → 节点 hang 在那页的擦/写",

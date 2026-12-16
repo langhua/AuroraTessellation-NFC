@@ -125,7 +125,7 @@ void main(void)
     uint16_t img_len = 0u, got = 0u, crc = 0xFFFFu;
     uint8_t expect_page = 0u;
     uint8_t cmd, plen, have = 0u;
-    uint32_t t;
+    uint32_t t0;
 
     ws_init();
     /* ★ 开机白闪 0.6 s = **这份固件真的在跑**（2026-12-17 加：先分清"没跑起来"和"收不到帧" ✓）
@@ -138,8 +138,12 @@ void main(void)
 
     led(0u, 0u, 32u);                  /* 暗蓝 = bootloader 在等 */
 
-    for (t = 0u; t < 2000u; t += 100u) {     /* 先听 2 s */
-        if (frame_recv(&cmd, payload, &plen, 100u)) {
+    /* 先听 2 s —— ★ 2026-12-17 修：原来是 `for (t = 0; t < 2000; t += 100)`，但 `frame_recv()`
+     * 在"这一字节不是 0xAA"时会**立刻**返回 ⇒ 那 20 圈其实只有几毫秒 ✗（现在按 SYSTICK 计时，
+     * 1 tick ≈ 1 µs ⇒ 2 s = 2 000 000 tick ✓）*/
+    t0 = SYSTICK_CNTL;
+    while ((uint32_t)(SYSTICK_CNTL - t0) < 2000000u) {
+        if (frame_recv(&cmd, payload, &plen, 50u)) {
             have = 1u;
             break;
         }
@@ -150,6 +154,12 @@ void main(void)
             led(0u, 255u, 0u);         /* 绿：app 有效 ⇒ 跳（上电直接跑新固件）*/
             delay_ms(100u);
             jump_to_app();
+        }
+        /* ★ 2026-12-17：2 s 听完了还没解出任何帧 ⇒ 用颜色说清"线上有没有信号"：
+         *   青 (0,120,120) = **量到过低脉冲**（线通了、但解码没过 ⇒ 我的问题）
+         *   仍暗蓝         = **一个脉冲都没量到**（没接线 / 主控没发 / 引脚不对）*/
+        if (rx_pulse_count != 0u) {
+            led(0u, 120u, 120u);
         }
     }
 
@@ -164,11 +174,11 @@ void main(void)
         frame_send(cmd, payload, plen);          /* 原样转发给下游（接力）*/
 
         /* ★ 2026-12-17：**阶段色**（用户：别再纠结蓝的深浅，用别的颜色说事 ✓）
-         *   白闪 25 ms = 收到**任一合法帧**（CRC8 过了 ⇒ 解码确实通了）
+         *   白闪 15 ms = 收到**任一合法帧**（CRC8 过了 ⇒ 解码确实通了）
          *   紫（120,0,120）= 正要写这一页 Flash（**卡在这儿就是 hang 在擦/写**）
-         *   绿 40 ms = 这一页写成功 → 再回蓝 */
+         *   绿 30 ms = 这一页写成功 → 再回蓝（闪灯时间别太长：帧间隔 112 ms，转发+写页还要占 ~20 ms）*/
         led(255u, 255u, 255u);
-        delay_ms(25u);
+        delay_ms(15u);
 
         if (cmd == CH_CMD_BEGIN) {
             if (plen >= 2u) {
@@ -188,8 +198,8 @@ void main(void)
                     crc = crc16_bytes(crc, &payload[1], CH_PAGE);
                     got = (uint16_t)(got + CH_PAGE);
                     expect_page++;
-                    led(0u, 200u, 0u);           /* 绿闪 = 这一页写完（留 40 ms 看得见）*/
-                    delay_ms(40u);
+                    led(0u, 200u, 0u);           /* 绿闪 = 这一页写完（留 30 ms 看得见）*/
+                    delay_ms(30u);
                     led(0u, 0u, 200u);
                 } else {
                     led(200u, 0u, 0u);           /* 红 = 读回校验不过 */
