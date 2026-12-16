@@ -123,7 +123,7 @@ static int rx_pulse(uint32_t timeout_us, uint32_t *w)
 
 int rx_byte(uint8_t *out, uint32_t timeout_us)
 {
-    uint32_t w;
+    uint32_t w, w_start, t_one, t_start;
 
     /* 找起始位（起始位之前若有杂散脉冲，丢掉继续找 ✓）*/
     for (;;) {
@@ -135,18 +135,30 @@ int rx_byte(uint8_t *out, uint32_t timeout_us)
         }
     }
 
+    /* ★★ 2026-12-17：数据位的门限**按这一个字节量到的起始位宽度按比例**算 ✓
+     *   线上实测（逻辑分析仪）：起始位 ~14 µs、'0' 4 µs、'1' 7 µs ⇒ 0.29 / 0.5 倍
+     *   ⇒ 0.40 倍当 '1' 的门限（13→5、14→5：'0'≤4 < 5 ≤ '1'≥6 ✓）、
+     *     0.70 倍当"又见起始位"（13/14→9：'1'≤8 < 9 ✓）
+     *   ⇒ tick 快慢、发送端 `wait_ticks()` 的固定开销都不用再去猜（写死的 5 / 10 是经验值 ✗）*/
+    w_start = w;
+    t_one = (w_start * 2u) / 5u;
+    t_start = (w_start * 7u) / 10u;
+
     uint32_t v = 0u;
     uint32_t n = 8u;
     while (n != 0u) {
         if (!rx_pulse(RX_INNER_US, &w)) {
             return 0;                                       /* 半截帧 ⇒ 丢 */
         }
-        if (w >= T_START_MIN) {
+        if (w >= t_start) {
             n = 8u;                                         /* 又见起始位 ⇒ 从这一位重新收 */
             v = 0u;
+            w_start = w;
+            t_one = (w_start * 2u) / 5u;
+            t_start = (w_start * 7u) / 10u;
             continue;
         }
-        v = (v << 1) | ((w >= T_ONE_MIN) ? 1u : 0u);
+        v = (v << 1) | ((w >= t_one) ? 1u : 0u);
         n--;
     }
     *out = (uint8_t)v;

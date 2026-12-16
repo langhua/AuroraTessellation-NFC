@@ -159,6 +159,13 @@ void main(void)
 
         frame_send(cmd, payload, plen);          /* 原样转发给下游（接力）*/
 
+        /* ★ 2026-12-17：**阶段色**（用户：别再纠结蓝的深浅，用别的颜色说事 ✓）
+         *   白闪 25 ms = 收到**任一合法帧**（CRC8 过了 ⇒ 解码确实通了）
+         *   紫（120,0,120）= 正要写这一页 Flash（**卡在这儿就是 hang 在擦/写**）
+         *   绿 40 ms = 这一页写成功 → 再回蓝 */
+        led(255u, 255u, 255u);
+        delay_ms(25u);
+
         if (cmd == CH_CMD_BEGIN) {
             if (plen >= 2u) {
                 img_len = (uint16_t)(payload[0] | ((uint16_t)payload[1] << 8));
@@ -172,11 +179,13 @@ void main(void)
         } else if (cmd == CH_CMD_DATA) {
             if (plen == CH_MAX_PAYLOAD && payload[0] == expect_page) {
                 uint32_t addr = APP_BASE + (uint32_t)expect_page * CH_PAGE;
+                led(120u, 0u, 120u);             /* 紫 = 开始写这一页 */
                 if (write_page(addr, &payload[1])) {
                     crc = crc16_bytes(crc, &payload[1], CH_PAGE);
                     got = (uint16_t)(got + CH_PAGE);
                     expect_page++;
-                    led(0u, 200u, 0u);           /* 绿闪 = 这一页写完 */
+                    led(0u, 200u, 0u);           /* 绿闪 = 这一页写完（留 40 ms 看得见）*/
+                    delay_ms(40u);
                     led(0u, 0u, 200u);
                 } else {
                     led(200u, 0u, 0u);           /* 红 = 读回校验不过 */
