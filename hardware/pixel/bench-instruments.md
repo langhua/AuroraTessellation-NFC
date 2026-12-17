@@ -3361,3 +3361,11 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - 重编：node **3728 B**（4 KB 限，余 368 B）｜master **2680 B**｜app 668 B
 - ⚠ 这版**只回 1 bit**（不是 10~12 bit ADC 读数）；index/位图在 RAM（没存 Flash）；max index = 8
 - 文档：README 新增 §5.5，§5.2 帧表、§4 颜色表同步；`bus-protocol.md` §4.4 注明「台架落地 = 简化版」
+
+★★ **2026-12-17 21:2x —— 回读（ACK）+ 位置枚举 一次通过 ✓**（用户：「都刷了一遍，上电后，3 个节点全部洋红色灯」）
+
+- 主控 `chain-master.hex`（2680 B）＋ 3 颗节点 `chain-node.hex`（3728 B）都刷了，4 块一起上电
+- 三颗节点**全部洋红** ⇒ 说明：`ENUM` 定 index → `QUERY(index)` → 节点在反向时隙**开漏拉低** →
+  中间节点**低脉冲接力** → 主控在 `GPIOD_INDR`(PD2) 看到低 → `REPORT(mask)` 的 bit 对上 ⇒ 跳 app ✓
+  （若 ACK 没通 ⇒ 节点会**红常亮**停在 bootloader）
+- 待用户确认：上电时三颗的**蓝闪次数**是不是 1 / 2 / 3（= 位置枚举的报数）
