@@ -216,12 +216,74 @@ static void jump_to_app(void)
     app();
 }
 
+/* ★★ 2026-12-17 晚（bus-protocol.md §4.2）：**位置枚举**的可见反馈 —— 蓝闪 `n+1` 下 = 我第几块 */
+static void blink_index(uint8_t n)
+{
+    uint32_t k = (uint32_t)n + 1u;
+
+    while (k-- != 0u) {
+        led(0u, 0u, 200u);
+        delay_ms(25u);
+        led(0u, 0u, 0u);
+        delay_ms(50u);
+    }
+}
+
+/* ★★ 2026-12-17 晚（bus-protocol.md §4.4 的台架简化版）：**反向时隙** —— 回读（ACK）
+ *
+ *   `QUERY(n)` 到了之后，**所有人都把 TX 脚松手**（→ 输入上拉，总线空闲高；4 块那版图没装
+ *   10 kΩ ⇒ 这个内部上拉就是唯一的上拉 ✓）。然后在这 `REV_WINDOW_US` 里：
+ *     · **被点名的**（`mine != 0`）在自己的 `REV_DELAY_US` 之后，把**自己的 RX 线开漏拉低**
+ *       `REV_LOW_US` ⇒ 这个「低」往上游传
+ *     · 谁**在下游那条线上看到低**（`GPIOD_INDR` 的 PD2 位）⇒ 立刻把自己上游的 RX 线也拉低
+ *       —— **只传不造**（不注入新脉冲 ✓）⇒ 主控那条线上也看得到 ✓
+ *   时间账（3 块，实测帧长 1.65 ms / 7 B；`QUERY` 之后还有一个 10 ms 白闪）：
+ *     第 k 块窗口起点 t_k = T + (k+1)×1.65 + 10 ms ⇒ 节点1 = T+13.3 ｜节点3 = T+16.6
+ *     被点名的节点3 在 t_3+2 = **T+18.6 ms** 拉低 0.5 ms；
+ *     节点1 的窗口 = [T+13.3, T+25.3] ✓ 罩得住；主控采样 [T+1.85, T+23.85] ✓ 看得到
+ *     （主控 `POLL_SAMPLE_US` = 22 ms、`POLL_QUIET_MS` = 8 ms ✓ 见 master.c —— 等节点的窗口走完再问下一个）*/
+#define REV_DELAY_US   2000u       /* 被点名的：收到后等这么久再拉（让上游都进窗口）*/
+#define REV_LOW_US      500u       /* 拉低多久（主控 2 MS/s 采样够看得见 ✓）*/
+#define REV_WINDOW_US 12000u       /* 整段窗口（接力也在这段时间里做；盖住 6 块以内 ✓）*/
+static void reverse_slot(uint8_t n, uint32_t rx_pin, uint8_t mine)
+{
+    uint32_t t0, dt;
+    int driving = 0;
+
+    (void)n;
+    link_tx_release();             /* 让出下游线（输入上拉）*/
+    link_rx_low(0);                /* 上游线也放开（输入上拉）*/
+
+    t0 = SYSTICK_CNTL;
+    while ((uint32_t)(SYSTICK_CNTL - t0) < REV_WINDOW_US) {
+        int want = 0;
+        dt = (uint32_t)(SYSTICK_CNTL - t0);
+
+        if (mine != 0u && dt >= REV_DELAY_US && dt < (REV_DELAY_US + REV_LOW_US)) {
+            want = 1;                             /* 我被点名 ⇒ 拉低 */
+        }
+        if ((GPIOD_INDR & (1u << PIN_TX)) == 0u) {
+            want = 1;                             /* 下游被拉低 ⇒ 接力 */
+        }
+        if (want != driving) {
+            driving = want;
+            link_rx_low(driving);
+        }
+    }
+    link_rx_low(0);
+    link_rx_init(rx_pin);          /* RX 回到浮空输入（平时那样）*/
+    link_tx_init();                /* 收回总线（推挽、空闲高）*/
+}
+
 void main(void)
 {
     uint8_t payload[CH_MAX_PAYLOAD];
     uint16_t img_len = 0u, got = 0u, crc = 0xFFFFu;
     uint8_t expect_page = 0u;
     uint8_t cmd, plen, have = 0u;
+    uint8_t my_index = 0xFFu;          /* 位置枚举给的位置（§4.2；0xFF = 还没枚举过）*/
+    uint8_t iap_ok = 0u;               /* 这一次 IAP 成没成（回读时要不要应答 ✓）*/
+    uint32_t ok_at = 0u;               /* END 成功的时刻（老主控不来回读 ⇒ 3 s 后自己跳）*/
     uint32_t rx_pin;
 
     ws_init();
@@ -299,12 +361,26 @@ void main(void)
     for (;;) {
         if (have == 0u) {
             if (!frame_recv(&cmd, payload, &plen, 100u)) {
+                /* ★ 2026-12-17 晚：IAP 成功之后**先等主控回读**（QUERY → 应答 → REPORT）；
+                 *   老主控/没回读 ⇒ 3 s 超时自己跳 app（退回以前的行为 ✓）*/
+                if (iap_ok != 0u && (uint32_t)(SYSTICK_CNTL - ok_at) > 3000000u) {
+                    *(volatile uint32_t *)CH_FRESH_ADDR = CH_FRESH_MAGIC;
+                    jump_to_app();
+                }
                 continue;
             }
         }
         have = 0u;
 
-        frame_send(cmd, payload, plen);          /* 原样转发给下游（接力）*/
+        if (cmd == CH_CMD_ENUM && plen >= 1u) {
+            /* 位置枚举：我认领 N，**下游发 N+1**（§4.2）*/
+            uint8_t n = payload[0];
+            payload[0] = (uint8_t)(n + 1u);
+            frame_send(cmd, payload, plen);
+            payload[0] = n;
+        } else {
+            frame_send(cmd, payload, plen);      /* 原样转发给下游（接力）*/
+        }
 
         /* ★ 2026-12-17：**阶段色**（用户：别再纠结蓝的深浅，用别的颜色说事 ✓）
          *   白闪 = 收到**任一合法帧**（CRC8 过了 ⇒ 解码确实通了）
@@ -348,16 +424,40 @@ void main(void)
                 uint16_t want = (uint16_t)(payload[0] | ((uint16_t)payload[1] << 8));
                 if (want == crc && got == img_len && got != 0u) {
                     if (write_meta(got, crc)) {
-                        led(255u, 120u, 0u);     /* 橙 = IAP 成了 */
-                        delay_ms(400u);
-                        /* 留给 app 的「刚被刷过」标记（app.c 读它 ⇒ 洋红常亮 ✓ 见 chain.h）*/
-                        *(volatile uint32_t *)CH_FRESH_ADDR = CH_FRESH_MAGIC;
-                        jump_to_app();
+                        /* ★ 2026-12-17 晚：不再立刻跳 —— 先等主控**回读**（QUERY/REPORT）
+                         *   确认；确认到 ⇒ 跳 app（洋红）；没人确认 ⇒ 红、停住 ✓ */
+                        led(255u, 120u, 0u);     /* 橙 = IAP 成了（等主控来问）*/
+                        iap_ok = 1u;
+                        ok_at = SYSTICK_CNTL;
                     } else {
                         led(200u, 0u, 0u);
                     }
                 } else {
                     led(200u, 0u, 0u);           /* 红 = CRC/长度不对 */
+                }
+            }
+        } else if (cmd == CH_CMD_ENUM) {
+            /* ★ 2026-12-17 晚（§4.2）：记下自己的位置；**变了才闪**（蓝 n+1 下）*/
+            if (plen >= 1u && payload[0] != my_index) {
+                my_index = payload[0];
+                blink_index(my_index);
+                led(0u, 0u, 32u);
+            }
+        } else if (cmd == CH_CMD_QUERY) {
+            /* 回读：被点名的（且这次成功）在反向时隙应答；其余人只做「低脉冲接力」✓ */
+            if (plen >= 1u) {
+                uint8_t mine = (iap_ok != 0u && payload[0] == my_index) ? 1u : 0u;
+                reverse_slot(payload[0], rx_pin, mine);
+            }
+        } else if (cmd == CH_CMD_REPORT) {
+            /* 主控汇总的应答位图：我的位是 1 ⇒ 它确实收到我的应答 ⇒ 跳 app（洋红）*/
+            if (plen >= 1u && iap_ok != 0u) {
+                if (my_index < 8u && ((payload[0] >> my_index) & 1u) != 0u) {
+                    *(volatile uint32_t *)CH_FRESH_ADDR = CH_FRESH_MAGIC;
+                    jump_to_app();
+                } else {
+                    iap_ok = 0u;
+                    led(200u, 0u, 0u);       /* 红 = 主控**没**收到我的应答（停住）*/
                 }
             }
         }

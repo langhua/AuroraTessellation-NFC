@@ -47,6 +47,7 @@
 
 /* ★ 2026-11-10 ✓：PD5（RC 节点的**放电脚**）需要 OUTDR/BSHR/BCR —— 与 GPIOC 同一套偏移 ✓ */
 #define GPIOD_OUTDR    REG32(GPIOD_BASE + 0x0C)
+#define GPIOD_INDR     REG32(GPIOD_BASE + 0x08)   /* 2026-12-17：反向时隙要读 PD2 那根线的电平 ✓ */
 #define GPIOD_BSHR     REG32(GPIOD_BASE + 0x10)
 #define GPIOD_BCR      REG32(GPIOD_BASE + 0x14)
 
@@ -60,6 +61,7 @@
 #define GPIO_CFG_SHIFT(pin)   (4u * (pin))
 /* 常用组合（MODE: 00=输入 10=输出2MHz 11=输出50MHz；CNF 在输入时: 00=模拟 01=浮空 10=上下拉；在输出时: 00=推挽 10=复用推挽） */
 #define GPIO_CFG_ANALOG       0x0u   /* MODE=00 CNF=00 ⇒ 模拟输入 */
+#define GPIO_CFG_IN_PU        0x8u   /* MODE=00 CNF=10 ⇒ **输入上拉**（反向时隙让出总线／空闲拉高 ✓）*/
 #define GPIO_CFG_OUT_OD_2M    0x6u   /* MODE=10 CNF=01 ⇒ **开漏**输出 2 MHz（PD5 放电用 ✓）*/
 #define GPIO_CFG_OUT_PP_2M    0x2u   /* MODE=10 CNF=00 ⇒ 推挽输出 2 MHz */
 #define GPIO_CFG_OUT_PP_50M   0x3u   /* MODE=11 CNF=00 ⇒ 推挽输出 50 MHz */

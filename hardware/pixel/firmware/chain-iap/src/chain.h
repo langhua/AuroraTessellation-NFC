@@ -22,6 +22,11 @@
 #define CH_CMD_BEGIN  0x10u        /* 载荷 2 B：镜像长度（小端）*/
 #define CH_CMD_DATA   0x11u        /* 载荷 65 B：页号 ＋ 64 B 数据 */
 #define CH_CMD_END    0x12u        /* 载荷 2 B：整幅 CRC-16（CCITT-FALSE）*/
+/* ★★ 2026-12-17 晚（bus-protocol.md §4.2 / §4.4 的台架落地版）：
+ *   **位置枚举** + **回读（ACK）** —— 之前只有灯说事，主控不知道谁成功了 */
+#define CH_CMD_ENUM   0x01u        /* 下行 1 B = 本帧要认领的位置 N；节点记下 N、转发 N+1 */
+#define CH_CMD_QUERY  0x03u        /* 下行 1 B = 问第 n 块（`index == n` 且成功的那块在反向时隙应答）*/
+#define CH_CMD_REPORT 0x04u        /* 下行 1 B = 主控汇总的应答位图（bit i = 第 i 块应答了）*/
 
 #define CH_PAGE       64u          /* fast 编程的页大小 = 64 B */
 #define CH_MAX_PAYLOAD (1u + CH_PAGE)
@@ -72,6 +77,9 @@ void chain_clock_init(void);
 /* ── 物理层 ＋ 帧层 ── */
 void link_tx_init(void);
 void link_rx_init(uint32_t pin);   /* 把 `pin`（0…7 = PC0…PC7）设成 RX 脚 ✓ */
+/* ★ 反向时隙（§4.4 的台架简化版）：TX 脚让出总线 / RX 脚开漏拉低再放开 */
+void link_tx_release(void);        /* 所有 TX 脚 → 输入上拉（总线交给下游）*/
+void link_rx_low(int on);          /* on=1：RX 脚开漏拉低；on=0：放开成输入上拉 */
 void tx_byte(uint8_t b);
 int  rx_byte(uint8_t *out, uint32_t timeout_us);
 uint8_t  crc8(uint8_t crc, uint8_t d);

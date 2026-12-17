@@ -124,6 +124,12 @@ sequenceDiagram
 - 传播延迟 = 逐级叠加（µs 级 ✓）⇒ 时隙预算不变 ✓（下面那行数字仍成立 ✓）
 - 10~12 bit ADC ⇒ 每轮 64 块 ≈ 640~768 个时隙 ✓ —— 慢，但场强成像不需要高帧率 ✓
 
+★ **台架落地（2026-12-17 晚，`firmware/chain-iap` ✓）**：先做了**简化版**（细节见
+[`firmware/chain-iap/README.md`](firmware/chain-iap/README.md) §5.5）——
+`0x01 ENUM`（位置枚举，节点认领 `N` 并往下发 `N+1`）＋ `0x03 QUERY(index)` / `0x04 REPORT(mask)`
+**只回 1 bit「成没成」**（不是 10~12 bit 读数）；反向时隙用「**TX 脚松手成输入上拉 ＋ RX 脚开漏拉低**」，
+中间节点做**低脉冲接力**（只传不造 ✓）—— 4 块台架已跑通（主控能说出「第 0/1/2 块都应答了」✓）。
+
 ```mermaid
 sequenceDiagram
     participant H as 主控

@@ -113,6 +113,8 @@ void tx_byte(uint8_t b)
 }
 
 /* ───────────────────────────── RX ───────────────────────────── */
+static uint32_t rx_pin_sel = PIN_RX;   /* 现在 RX 是哪只脚（反向时隙拉低要用 ✓）*/
+
 void link_rx_init(uint32_t pin)
 {
     RCC_APB2PCENR |= RCC_APB2EN_IOPC;
@@ -121,6 +123,36 @@ void link_rx_init(uint32_t pin)
     GPIOC_CFGLR = (GPIOC_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(pin)))
                 | (GPIO_CFG_IN_FLOAT << GPIO_CFG_SHIFT(pin));
     rx_mask = 1u << pin;
+    rx_pin_sel = pin;
+}
+
+/* ───────── 反向时隙（§4.4 的台架简化版，2026-12-17 晚 加 ✓）─────────
+ * 平时：TX（PD 脚）推挽驱动下游线、RX（PC 脚）浮空输入听上游线。
+ * 回读窗口里**所有人都松手**：TX 脚 → **输入上拉**（把线拉到高，也是唯一的上拉 ——
+ * 4 块那版图没装 10 kΩ），谁要「说话」就**开漏拉低**自己那条上游线（RX 脚）。
+ * ⇒ 大家轮流/逐级把「低」往上游传（低脉冲接力），主控在自己那条线上读得到 ✓ */
+void link_tx_release(void)
+{
+    uint32_t i;
+
+    for (i = 0u; i < 8u; i++) {
+        if ((TX_MASK & (1u << i)) != 0u) {
+            GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(i)))
+                        | (GPIO_CFG_IN_PU << GPIO_CFG_SHIFT(i));
+        }
+    }
+}
+
+void link_rx_low(int on)
+{
+    uint32_t sh = GPIO_CFG_SHIFT(rx_pin_sel);
+
+    if (on != 0) {
+        GPIOC_BCR = rx_mask;                    /* 先写 0 ⇒ 一开开漏就是低 */
+        GPIOC_CFGLR = (GPIOC_CFGLR & ~(0xFu << sh)) | (GPIO_CFG_OUT_OD_2M << sh);
+    } else {
+        GPIOC_CFGLR = (GPIOC_CFGLR & ~(0xFu << sh)) | (GPIO_CFG_IN_PU << sh);
+    }
 }
 
 /* 等一个低脉冲、量它的宽度（µs）。超时 ⇒ 0 */
