@@ -207,6 +207,8 @@ void main(void)
     uint32_t rx_pin;
 
     ws_init();
+    /* 先把上一次可能留下的「刚被刷过」标记清掉（复位不丢 RAM ⇒ 不清会误报 ✓）*/
+    *(volatile uint32_t *)CH_FRESH_ADDR = 0u;
     /* ★ 开机白闪 0.6 s = **这份固件真的在跑**（2026-12-17 加：先分清"没跑起来"和"收不到帧" ✓）
      *   用户：0.2 s 太短 ⇒ 放长到 0.6 s（还看得清，也不会吃掉后面的 2 s 听帧窗口 ✓）*/
     led(255u, 255u, 255u);
@@ -325,6 +327,8 @@ void main(void)
                     if (write_meta(got, crc)) {
                         led(255u, 120u, 0u);     /* 橙 = IAP 成了 */
                         delay_ms(400u);
+                        /* 留给 app 的「刚被刷过」标记（app.c 读它 ⇒ 洋红常亮 ✓ 见 chain.h）*/
+                        *(volatile uint32_t *)CH_FRESH_ADDR = CH_FRESH_MAGIC;
                         jump_to_app();
                     } else {
                         led(200u, 0u, 0u);

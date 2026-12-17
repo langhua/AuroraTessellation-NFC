@@ -38,6 +38,17 @@
  *   ⚠ PC6 是 LED、PC7 没用 ⇒ 不参与扫描。闪黄次数 = 选中的脚号 + 1（PC1 = 0 下 = 默认 ✓）*/
 #define PIN_RX_CANDS  6u
 
+/* ── 「这一次上电是刚被 IAP 刷过的」标记（bootloader 写 → app 读）──
+ * ★ 2026-12-17 晚：用户说「app 跑起来都是亮绿，分不出是正常启动还是刚刷成功」✓
+ *   bootloader 跳 `APP_BASE` 之前把 `CH_FRESH_MAGIC` 写到 `CH_FRESH_ADDR`，app 启动时读它：
+ *     有 magic ⇒ 洋红常亮 (255,0,120)（= 刚被链上烧过）｜ 没有 ⇒ 亮绿常亮 (= 直接跑老 app)
+ *   ⚠ 必须放在**两边都不用的 RAM 中段**：bootloader 的静态区只到 0x2000_00E4、
+ *     栈从 0x2000_0800 往下（用量 < 0x300）⇒ 0x2000_0400 够安全 ✓
+ *   ⚠ 跳转**不清 RAM** ⇒ 标记跨 jump 保留 ✓；掉电即失 ⇒ 下次上电自然变回亮绿 ✓
+ *     上电时 RAM 是随机值，撞上这个 32 位 magic 的概率 ≈ 2^-32 ⇒ 不会误报 ✓ */
+#define CH_FRESH_ADDR  0x20000400u
+#define CH_FRESH_MAGIC 0x49504132u
+
 /* ── 应用区 ── */
 /* bootloader 占 0x0000..0x0FFF（4 KB；先按 2 KB 划、实测链接溢出 356 B ⇒ 放到 4 KB）
  * ★ APP_BASE 必须 **1 KB 对齐**（`mtvec` 的要求）✓ —— 与 ld/ch32v003_app.ld 的 ORIGIN 一致
