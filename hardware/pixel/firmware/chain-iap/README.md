@@ -47,6 +47,7 @@
 | [`pixel-chain-iap-breadboard1_run.fzz`](../../pixel-chain-iap-breadboard1_run.fzz) | **拔掉**（空着）| 两块都刷完了、上电看灯（§4）| [png](../../pixel-chain-iap-breadboard1_run_preview.png) |
 | [`pixel-chain-iap-breadboard1_la.fzz`](../../pixel-chain-iap-breadboard1_la.fzz) | **拔掉**（空着）| 运行版 ＋ `nanoDLA-V`（col 50…54）：**CH0 → 节点 `PC1`**、**CH2 → 节点 `PD2`**（§4.1 分诊用 ✓）| [png](../../pixel-chain-iap-breadboard1_la_preview.png) |
 | [`pixel-chain-iap-breadboard1_relay.fzz`](../../pixel-chain-iap-breadboard1_relay.fzz) | **拔掉**（烧 `U3` 时插 `(51,B)`）| ★ **三颗接力**（2026-12-17 加 ✓）：`U3` 挂到 `U1` 的转发口上 ⇒ 验「转发后再收」| [png](../../pixel-chain-iap-breadboard1_relay_preview.png) |
+| [`pixel-chain-iap-breadboard4_4node.fzz`](../../pixel-chain-iap-breadboard4_4node.fzz) | **拔掉** | ★ **4 块接力**（§2.3，2026-12-17 加 ✓）：主控 → 节点1 → 节点2 → 节点3（换了摆位，另画一张）| [png](../../pixel-chain-iap-breadboard4_4node_preview.png) |
 
 ![链上 IAP 台架面包板图](../../pixel-chain-iap-breadboard1_preview.png)
 
@@ -83,6 +84,30 @@ BEGIN 1.66 ms、DATA 17.0 ms ✓ 逻辑分析仪 `-5.sr` 的 CH2 实测），第
 **3 块**（主控 `…-96-a6` → 节点1 → 节点2）照这张图接、三块一起上电 ⇒ **两颗灯的灯序各自走完**
 「白闪 →（闪黄）→ 暗蓝 → 亮蓝 → 绿闪 ×10 → 橙 → 亮绿常亮」⇒ **转发后再收 / 同幅镜像串过整串** 成立 ✓
 （用的固件 = `92c7b4d` 起带 RX 自动选的那版，节点 2896 B）
+
+### 2.3 ★ 4 块接力（`pixel-chain-iap-breadboard4_4node.fzz`，2026-12-17 加 ✓）
+
+主控 → **节点1 → 节点2 → 节点3**：3 块那版的摆位塞不下第 4 颗 ＋ 第 3 颗灯 ⇒ **另画一张**
+（生成器 [`build_chain_iap_breadboard4.py`](../../build_chain_iap_breadboard4.py)、判据
+[`pixel_iap_nets4.py`](../../pixel_iap_nets4.py)）。
+
+| 件 | 列 | 备注 |
+|---|---|---|
+| `LINK1`（竖插）| 3…7 | 供电：`5V0 (3,J)→(3,Y)`、`GND (5,J)→(5,Z)` |
+| `U2` 主控 | 11…20 | `chain-master.hex`；SWIO 备用孔 `(15,B)` |
+| `LED1` | 21/23 | 报 `U1` 进度 |
+| `U1` 节点1 | 25…34 | SWIO 备用孔 `(29,B)` |
+| `LED2` | 35/37 | 报 `U3` 进度 |
+| `U3` 节点2 | 39…48 | SWIO 备用孔 `(43,B)` |
+| `LED3` | 49/51 | 报 `U4` 进度 |
+| `U4` 节点3 | 53…62 | SWIO 备用孔 `(57,B)` |
+
+- 每段 DATA：`PD2` →（row A）**100 Ω** → 弯线 → 下一颗 `PC1`
+- ★ **这一版没有 10 kΩ 上拉**（63 列被「4 板 ×10 ＋ 3 灯 ×3 ＋ LinkE ×5」占满，摆不下那 4 列）
+  —— 不需要它：上游 `PD2` 是推挽、空闲一直拉高 ✓
+- 闸门：`bb_probe` **11/15**（4 张 `SWIO_*` 单脚 ✓）｜`bb_precheck` **①–⑨ 全过**（⑨ 抓过一次：
+  `U2` 放 col 9 时与 `LINK1` 叠 0.63 mm ⇒ 整体右移 2 列 ✓）｜`render_bb` **36 件 / 45 段** ✓
+  ｜`file_sanity` ✓｜`check_instance_tags` ✓
 
 ### 2.2 ★ RX 脚自动选（虚焊的软件活路，2026-12-17 加 ✓，11:10 扩到 6 只脚）
 

@@ -132,21 +132,22 @@ static int systick_runs(void)
  *   用途：某块转接板的 `PC1`（pin 8）针接触不上时，用户只要把 `DATA_B` 那根跳线**多并几根**
  *   到别的 PC 脚即可（孔位见 `chain.h` / README §2.2）—— ⚠ 不用动焊点 ✓
  *   报告：选中的脚不是 PC1 ⇒ 白闪后再闪黄，**闪黄次数 = 脚号 + 1**（PC0→1、PC2→3、PC3→4、PC4→5、PC5→6）*/
+/*  PC1 排最前：并了线（几只脚读到一样的边沿数）时取前者 ⇒ 默认还是 PC1 ✓ */
+static const uint8_t RX_CAND[PIN_RX_CANDS] = { PIN_RX, 0u, 2u, 3u, 4u, 5u };
+
 static uint32_t pick_rx_pin(void)
 {
-    /*  PC1 排最前：并了线（几只脚读到一样的边沿数）时取前者 ⇒ 默认还是 PC1 ✓ */
-    static const uint8_t cand[PIN_RX_CANDS] = { PIN_RX, 0u, 2u, 3u, 4u, 5u };
     uint32_t cnt[PIN_RX_CANDS], prev[PIN_RX_CANDS], i, t0, best = 0u;
 
     for (i = 0u; i < PIN_RX_CANDS; i++) {
-        link_rx_init(cand[i]);               /* 六只都先设成浮空输入（好一起盯）*/
-        prev[i] = (GPIOC_INDR >> cand[i]) & 1u;
+        link_rx_init(RX_CAND[i]);            /* 六只都先设成浮空输入（好一起盯）*/
+        prev[i] = (GPIOC_INDR >> RX_CAND[i]) & 1u;
         cnt[i] = 0u;
     }
     t0 = SYSTICK_CNTL;
     while ((uint32_t)(SYSTICK_CNTL - t0) < 600000u) {        /* 600 ms 扫描（> 轮间 500 ms 的静默 ✓）*/
         for (i = 0u; i < PIN_RX_CANDS; i++) {
-            uint32_t lv = (GPIOC_INDR >> cand[i]) & 1u;
+            uint32_t lv = (GPIOC_INDR >> RX_CAND[i]) & 1u;
             if (prev[i] != 0u && lv == 0u) {
                 cnt[i]++;
             }
@@ -158,7 +159,37 @@ static uint32_t pick_rx_pin(void)
             best = i;
         }
     }
-    return cand[best];                       /* 都没活动 ⇒ best=0 ⇒ 还是 PC1 ✓ */
+    return RX_CAND[best];                    /* 都没活动 ⇒ best=0 ⇒ 还是 PC1 ✓ */
+}
+
+/* 用了备用脚 ⇒ 闪黄 = 脚号 + 1 下（PC0→1、PC2→3 …；PC1 = 0 下 ✓）*/
+static void blink_alt(uint32_t pin)
+{
+    uint32_t n = pin + 1u;
+
+    if (pin == PIN_RX) {
+        return;
+    }
+    while (n-- != 0u) {
+        led(255u, 255u, 0u);
+        delay_ms(40u);
+        led(0u, 0u, 0u);
+        delay_ms(90u);
+    }
+}
+
+/* 听 `usec` 微秒；收到一帧就置 `*have = 1` 并返回 ✓ */
+static void listen_for(uint32_t usec, uint8_t *cmd, uint8_t *payload, uint8_t *plen,
+                       uint8_t *have)
+{
+    uint32_t t0 = SYSTICK_CNTL;
+
+    while ((uint32_t)(SYSTICK_CNTL - t0) < usec) {
+        if (frame_recv(cmd, payload, plen, 50u)) {
+            *have = 1u;
+            return;
+        }
+    }
 }
 
 static void jump_to_app(void)
@@ -173,7 +204,7 @@ void main(void)
     uint16_t img_len = 0u, got = 0u, crc = 0xFFFFu;
     uint8_t expect_page = 0u;
     uint8_t cmd, plen, have = 0u;
-    uint32_t t0;
+    uint32_t rx_pin;
 
     ws_init();
     /* ★ 开机白闪 0.6 s = **这份固件真的在跑**（2026-12-17 加：先分清"没跑起来"和"收不到帧" ✓）
@@ -188,31 +219,46 @@ void main(void)
         }
     }
     link_tx_init();
-    {
-        uint32_t rx_pin = pick_rx_pin();          /* PC1 / PC2 / PC4 谁有活动用谁 ✓ */
-        uint32_t nblink = 0u;
-        link_rx_init(rx_pin);
-        if (rx_pin != PIN_RX) {
-            nblink = rx_pin + 1u;             /* 闪黄次数 = 脚号 + 1（PC0→1、PC2→3 …）*/
-            for (t0 = 0u; t0 < nblink; t0++) {
-                led(255u, 255u, 0u);
-                delay_ms(40u);
-                led(0u, 0u, 0u);
-                delay_ms(90u);
-            }
-        }
-    }
+    rx_pin = pick_rx_pin();            /* PC0…PC5 谁有活动用谁 ✓（默认 PC1）*/
+    link_rx_init(rx_pin);
+    blink_alt(rx_pin);                 /* 用了备用脚 ⇒ 闪黄（次数 = 脚号 + 1）*/
 
     led(0u, 0u, 32u);                  /* 暗蓝 = bootloader 在等 */
 
     /* 先听 2 s —— ★ 2026-12-17 修：原来是 `for (t = 0; t < 2000; t += 100)`，但 `frame_recv()`
      * 在"这一字节不是 0xAA"时会**立刻**返回 ⇒ 那 20 圈其实只有几毫秒 ✗（现在按 SYSTICK 计时，
      * 1 tick ≈ 1 µs ⇒ 2 s = 2 000 000 tick ✓）*/
-    t0 = SYSTICK_CNTL;
-    while ((uint32_t)(SYSTICK_CNTL - t0) < 2000000u) {
-        if (frame_recv(&cmd, payload, &plen, 50u)) {
-            have = 1u;
-            break;
+    listen_for(2000000u, &cmd, payload, &plen, &have);
+
+    /* ★★ 2026-12-17 晚：**2 s 里一个脉冲都没量到 ⇒ 把其余候选脚各听 400 ms，挑"边沿最多"的那只**
+     *   为什么：接力链上**下游节点上电时上游还没开始转发**（它也在白闪/扫描）⇒ 开机那 0.6 s
+     *   的扫描看不到流量、只能默认 PC1；若这颗 PC1 不通就白等 ✗
+     *   ★ 判据用"谁边沿多"而不是"谁有边沿"：没接线的脚是浮空，可能偶发噪声边沿 ✗ */
+    if (have == 0u && rx_pulse_count == 0u) {
+        uint32_t k, best_cnt = 0u, best_pin = rx_pin;
+
+        for (k = 0u; k < PIN_RX_CANDS && have == 0u; k++) {
+            if (RX_CAND[k] == rx_pin) {
+                continue;                       /* 刚才听过的跳过 */
+            }
+            link_rx_init(RX_CAND[k]);
+            rx_pulse_count = 0u;
+            listen_for(400000u, &cmd, payload, &plen, &have);
+            if (have != 0u) {
+                best_pin = RX_CAND[k];          /* 直接收到帧 ⇒ 就是它 ✓ */
+                break;
+            }
+            if (rx_pulse_count > best_cnt) {
+                best_cnt = rx_pulse_count;
+                best_pin = RX_CAND[k];
+            }
+        }
+        if (have != 0u || best_cnt != 0u) {
+            rx_pin = best_pin;
+            link_rx_init(rx_pin);
+            blink_alt(rx_pin);
+        } else {
+            link_rx_init(rx_pin);               /* 六只都没信号 ⇒ 回到原来那只（暗蓝）*/
         }
     }
     if (have == 0u) {
