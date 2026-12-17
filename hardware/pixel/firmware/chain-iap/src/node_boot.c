@@ -127,23 +127,25 @@ static int systick_runs(void)
     return (a != b) ? 1 : 0;
 }
 
-/* ★★ 2026-12-17：**RX 引脚自动选**（用户：「虚焊我解决不了，从软件想办法」✓）
- *   开机 0.6 s 同时盯着三只候选脚（`PC1` 默认／`PC2`／`PC4`），**谁的下降沿多就用谁**当 RX。
- *   用途：某块转接板的 `PC1`（pin 8）针接触不上时，用户只要把 `DATA_B` 那根跳线**多并一根**
- *   到 `(18,J)`（= PC2，pin 9）或 `(17,J)`（= PC4，pin 11）即可 —— ⚠ 不用动焊点 ✓
- *   报告：用了备用脚 ⇒ 白闪后**再闪 1 下黄**（PC2）／**2 下黄**（PC4）；闪 0 下 = 还是 PC1。*/
+/* ★★ 2026-12-17：**RX 引脚自动选**（用户：「虚焊我解决不了，从软件想办法」✓ 11:10 又赞成扩到 6 只脚）
+ *   开机 0.6 s 同时盯着 **PC0…PC5 六只候选脚**，**谁的下降沿多就用谁**当 RX。
+ *   用途：某块转接板的 `PC1`（pin 8）针接触不上时，用户只要把 `DATA_B` 那根跳线**多并几根**
+ *   到别的 PC 脚即可（孔位见 `chain.h` / README §2.2）—— ⚠ 不用动焊点 ✓
+ *   报告：选中的脚不是 PC1 ⇒ 白闪后再闪黄，**闪黄次数 = 脚号 + 1**（PC0→1、PC2→3、PC3→4、PC4→5、PC5→6）*/
 static uint32_t pick_rx_pin(void)
 {
-    static const uint8_t cand[3] = { PIN_RX, PIN_RX_ALT1, PIN_RX_ALT2 };
-    uint32_t cnt[3] = { 0u, 0u, 0u }, prev[3], i, t0, best = 0u;
+    /*  PC1 排最前：并了线（几只脚读到一样的边沿数）时取前者 ⇒ 默认还是 PC1 ✓ */
+    static const uint8_t cand[PIN_RX_CANDS] = { PIN_RX, 0u, 2u, 3u, 4u, 5u };
+    uint32_t cnt[PIN_RX_CANDS], prev[PIN_RX_CANDS], i, t0, best = 0u;
 
-    for (i = 0u; i < 3u; i++) {
-        link_rx_init(cand[i]);               /* 三只都先设成浮空输入（好一起盯）*/
+    for (i = 0u; i < PIN_RX_CANDS; i++) {
+        link_rx_init(cand[i]);               /* 六只都先设成浮空输入（好一起盯）*/
         prev[i] = (GPIOC_INDR >> cand[i]) & 1u;
+        cnt[i] = 0u;
     }
     t0 = SYSTICK_CNTL;
     while ((uint32_t)(SYSTICK_CNTL - t0) < 600000u) {        /* 600 ms 扫描（> 轮间 500 ms 的静默 ✓）*/
-        for (i = 0u; i < 3u; i++) {
+        for (i = 0u; i < PIN_RX_CANDS; i++) {
             uint32_t lv = (GPIOC_INDR >> cand[i]) & 1u;
             if (prev[i] != 0u && lv == 0u) {
                 cnt[i]++;
@@ -151,7 +153,7 @@ static uint32_t pick_rx_pin(void)
             prev[i] = lv;
         }
     }
-    for (i = 1u; i < 3u; i++) {
+    for (i = 1u; i < PIN_RX_CANDS; i++) {
         if (cnt[i] > cnt[best]) {
             best = i;
         }
@@ -191,12 +193,12 @@ void main(void)
         uint32_t nblink = 0u;
         link_rx_init(rx_pin);
         if (rx_pin != PIN_RX) {
-            nblink = (rx_pin == PIN_RX_ALT1) ? 1u : 2u;    /* 1 下 = PC2、2 下 = PC4 */
+            nblink = rx_pin + 1u;             /* 闪黄次数 = 脚号 + 1（PC0→1、PC2→3 …）*/
             for (t0 = 0u; t0 < nblink; t0++) {
                 led(255u, 255u, 0u);
                 delay_ms(40u);
                 led(0u, 0u, 0u);
-                delay_ms(120u);
+                delay_ms(90u);
             }
         }
     }
