@@ -696,3 +696,52 @@ build.bat                     :: 找 MounRiver 自带 gcc + make，产出 build\
 5. 提速（100 k）列为**可选项**：真嫌 3.3 s 慢再上，那时要换细时基（循环计数 / TIM1 捕获）。
 
 （这份表只算「8×8 只刷机」；8×8 的颜色/回读帧不在这个预算内。）
+
+---
+
+## 10. 主控 + 配电面包板（台架 118，2026-12-17 用户定 ✓）
+
+图：[`pixel-master-breadboard.fzz`](../../pixel-master-breadboard.fzz)（预览 `pixel-master-breadboard_preview.png`）｜
+生成器 [`build_master_bb.py`](../../build_master_bb.py)｜判据 [`pixel_master_nets.py`](../../pixel_master_nets.py)
+
+### 10.1 方案
+
+- **不要蓝牙**：WCH 的 BLE 芯片全是 1.8–3.6 V（只有 CH572D 能 5 V 直供），而且 2.4 GHz 天线在面包板上
+  飞线不成立 ✗ ⇒ 用 **两根 USB-C**：一根从 `U2` 自己的 USB-C 供 5 V（台架小电流），另一根
+  （USBD = `PA11/PA12`）直连手机，**只传数据、不向手机取电**。
+- **主控 = nanoCH32V203（CH32V203C8T6）+ CH32V003F4U6 线驱动**：CH32V203 只能 3.3 V
+  （VDD 2.4–3.6 V，USB 需 ≥3.0 V），发链帧 3.3 V 过不了 5 V 节点的 VIH 3.5 V ⇒ 链 DATA 由
+  CH32V003（5 V，现成 `chain-master.hex` 时序已验证 ✓）从 `PD2` 出。两颗芯片用 USART1 连：
+  `PA9(TX) → PD6(RX)`、`PA10(RX) ← PD5(TX)`。
+- **5 V 配电**：`J1`/`J2` = 2 路 `PinHeader-1x2` 输出（pin1=5V、pin2=GND）；
+  `J3` = `SH-1.0-3P-V` 链首（**1=5V、2=GND、3=DATA**，与像素板 `J1`/`J2` 同脚序 ✓）。
+  上轨 `Z`=GND / `Y`=+5V，下轨 `X`=GND / `W`=+5V；两对轨各是一张网 ⇒ 用
+  `(58,W)→(58,Y)`、`(60,X)→(60,Z)` 两根线并起来 ✓。
+
+### 10.2 摆位
+
+| 件 | 位置 |
+|---|---|
+| `U2` nanoCH32V203（52×30 mm，**浮放**）| col 10…29，**一个孔都不插**（用户：左边也能悬空 ✓）|
+| `U1` CH32V003 转接板 | col 35…44；VDD=(39,G)、VSS=(41,G)、PD2=(40,C)、PD5=(43,C)、PD6=(44,C)、SWIO=(39,C) |
+| `J1` / `J2` | col 46/47、48/49（row J；`PinHeader-1x2` 转 90°，pin1=5V、pin2=GND）|
+| `J3` 链首 | col 51/52/53（row J）|
+
+### 10.3 `U2` 为什么插不进（2026-12-17 实测 ✓）
+
+- 库件两排排针相距 **26.25 mm ≈ 10.33 格**（不是 2.54 的整数倍）⇒ 单块 830 的孔条（7.62 mm）插不进；
+- **两块 SYB-120 并排也救不了**：那招要求排针间距是 2.54 整数倍（例：`ESP32-S3-DevKitC-1`
+  = 22.86 mm = 9 格 ✓，用户实拍证明 ✓）；
+- ⇒ 只能母对母杜邦线。实物：**下排 20 根针全焊 ✓、上排只焊 A1–A4**（悬空、不接）⇒ 见图 `②`。
+
+### 10.4 闸门
+
+- `bb_precheck`：① ✓ ② ✓ ④ ✓ ⑤ ✓ ⑥ ✓ ⑦ ✓（接导线的 4 只脚豁免）⑧ ✓ ⑨ ✓
+- `bb_probe --nets=pixel_master_nets.py`：6 张网（5V / GND / UA / UB / CHAIN_DATA / SWIO）✓
+
+### 10.5 还没做 ✗
+
+1. `U2`（CH32V203）固件：**一行都还没写** —— USB-CDC 上报 ＋ 把 64 字节热力图喂给 `U1`；
+2. `U1`（CH32V003）要在 `chain-master.hex` 上加一条 **UART 从机**（收 `U2` 的命令/数据）；
+3. 手机侧 App（USB OTG 主机，收 64 字节）；
+4. 4 A（64 颗）**不能**走 `U2` 的 USB-C ⇒ PCB 版要独立 5 V/5 A 入口（[`power-board.md`](../../power-board.md)）。
