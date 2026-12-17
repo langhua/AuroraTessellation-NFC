@@ -34,17 +34,11 @@ static uint32_t rx_mask = (1u << PIN_RX);
  *    ⇒ 拉宽：'1' 5→**14**、起始位 12→**24**、位周期 8→**18** ⇒ 线上 ≈ **4 / 16 / 26 µs**
  *      （相邻相隔 12 / 10 µs ⇒ 就算每档各自抖 ±1 µs 也错不了 ✓）。
  *   代价：位周期 18 µs ⇒ ≈ **45 kbit/s**（台架够用；一帧 ~15 ms，主控那 100 ms 间隔照样够 ✓）
- *
- * ★★ 2026-12-17 晚 **第三次改（提速第一步，选项 A）**：位周期 18→**12**（线上 24→18 µs ⇒ **≈56 kbit/s**）
- *    三档同步缩：起始 24→**16**、'1' 14→**8**、'0' 不动（2）⇒ 线上 ≈ **4 / 10 / 18 µs**
- *    余量：'0'↔'1' 6 µs、'1'↔起始 8 µs（收端 1 tick = 1 µs ⇒ 还有 2.5~4 tick）✓
- *    ⚠ 这是「**只缩位周期**」那一步：收端门限仍由起始位反推（见下），没有换编码方式。
- *      想再快（400 k/800 k）就得换边沿间隔编码 / TIM1 捕获 / USART（见 README §8 第 3 条）
  */
-#define W_START       16u
+#define W_START       24u
 #define W_ZERO         2u
-#define W_ONE          8u
-#define W_BIT         12u         /* 位周期 */
+#define W_ONE         14u
+#define W_BIT         18u         /* 位周期 */
 #define W_START_GAP    4u
 
 /* 判别门限（µs）—— 宽度编码的好处：只看单个脉冲、不用比相邻位
@@ -53,12 +47,12 @@ static uint32_t rx_mask = (1u << PIN_RX);
  *    线上**实际**脉宽 = 名义值 + **~2 µs**（`wait_ticks()` 每次的固定开销：函数进出 ＋
  *    读 `SYSTICK_CNTL` ＋ 收尾，24 MHz 下 ~48 个周期）⇒ 当时（2 / 5 / 12、位周期 8）实测
  *      '0'  **3.0…4.0 µs**   '1'  **6.0…8.0 µs**   起始位 **13.5…14.5 µs**
- *    ⇒ 三档只差 2 µs ⇒ 收端 ±1 tick（1 µs）就能判错 ⇒ 原来已把三档拉宽（24/2/14/18）：
- *      线上 ≈ **4 / 16 / 26 µs** ⇒ 余量 5 µs 以上 ✓；**现在**（16/2/8/12）≈ **4 / 10 / 18 µs** ✓
+ *    ⇒ 三档只差 2 µs ⇒ 收端 ±1 tick（1 µs）就能判错 ⇒ 现在已把三档拉宽（见上面 24/2/14/18）：
+ *      线上 ≈ **4 / 16 / 26 µs** ⇒ 余量 5 µs 以上 ✓
  *    ⚠ 收端的数据位门限**不写死**：由**这一个字节量到的起始位宽度**反推（见 `rx_byte` ✓）
  *      ⇒ 线上是几 µs、tick 快慢、`wait_ticks` 的开销多少，都不用再去猜 ✓
  */
-#define T_START_MIN    14u         /* 找起始位（绝对门限）：线上 '1' ≤ 10 µs、起始位 ≥ 18 µs ⇒ 取 14 ✓ */
+#define T_START_MIN    20u         /* 找起始位（绝对门限）：线上 '1' ≤ 18 µs、起始位 ≥ 24 µs ✓ */
 
 /* 字节内两个脉冲之间最长的高电平（≤20 µs）＋ 大量余量 ⇒ 收一半超时就放弃这一帧 */
 #define RX_INNER_US  200u
@@ -75,9 +69,7 @@ void chain_clock_init(void)
     SYSTICK_CTLR = 1u;             /* STRE=1、STCLK=0 ⇒ 计数就跑起来（≈1 MHz，实测）*/
 }
 
-/* ★ 2026-12-17 晚：`always_inline` —— 提速第一步顺手把每次调用的固定开销（jal/ret + 重读
- *   SYSTICK + 建常数）压掉一点（原来每档多在 +2 µs 里有一部分就是它）*/
-static inline void __attribute__((always_inline)) wait_ticks(uint32_t t)
+static inline void wait_ticks(uint32_t t)
 {
     uint32_t t0 = SYSTICK_CNTL;
     while ((uint32_t)(SYSTICK_CNTL - t0) < t) {
@@ -202,14 +194,14 @@ int rx_byte(uint8_t *out, uint32_t timeout_us)
     /* ★★ 2026-12-17：数据位的门限**由这一个字节量到的起始位反推**（不用写死的 µs ✓）
      *
      *   线上的宽度 = 名义 + **固定开销 k**（`wait_ticks()` 进出）
-     *     ⇒ '0' ≈ k+2 ｜ '1' ≈ k+8 ｜ 起始位 ≈ k+16（名义 2 / 8 / 16，线上 ≈ 4 / 10 / 18）
-     *   两个门限取**相邻两档的中点**：
-     *     t_one   = ('0' + '1') / 2      = k + 5  = **w_start - 11**
-     *     t_start = ('1' + 起始位) / 2    = k + 12 = **w_start - 4**
+     *     ⇒ '0' ≈ k+2 ｜ '1' ≈ k+14 ｜ 起始位 ≈ k+24，而 k = w_start - 24
+     *   两个门限取**相邻两档的中点**（各留 ~5 µs 余量，收端 ±1 tick 完全吃得下 ✓）：
+     *     t_one   = ('0' + '1') / 2      = k + 8  = **w_start - 16**
+     *     t_start = ('1' + 起始位) / 2    = k + 19 = **w_start - 5**
      *   ⚠ 别再写成"起始位的百分比"（0.40 / 0.70 ✗）—— 开销是**加**上去的，不是乘出来的 */
     w_start = w;
-    t_one = w_start - 11u;
-    t_start = w_start - 4u;
+    t_one = w_start - 16u;
+    t_start = w_start - 5u;
 
     uint32_t v = 0u;
     uint32_t n = 8u;
@@ -221,8 +213,8 @@ int rx_byte(uint8_t *out, uint32_t timeout_us)
             n = 8u;                                         /* 又见起始位 ⇒ 从这一位重新收 */
             v = 0u;
             w_start = w;
-            t_one = w_start - 11u;
-            t_start = w_start - 4u;
+            t_one = w_start - 16u;
+            t_start = w_start - 5u;
             continue;
         }
         v = (v << 1) | ((w >= t_one) ? 1u : 0u);
