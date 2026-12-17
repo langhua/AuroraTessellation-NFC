@@ -15,13 +15,25 @@
 #include "chain.h"
 #include "app_img.h"
 
-#define GAP_ENUM_MS    400u        /* ENUM 之后等：节点要闪「蓝 n+1 下」报位置（3 下 ≤ 240 ms）*/
+#define GAP_ENUM_MS    400u        /* ENUM 之后等：节点要闪「蓝 n+1 下」报位置（≤ 8 块也够 ✓）*/
 #define GAP_BEGIN_MS   100u
 #define GAP_PAGE_MS    100u
+/* ★★ 2026-12-17 晚（用户：「然后 3 —— 扩大链长」）：**`END` 之前要多等一会儿**
+ *   瓶颈：`DATA10 → END` 在**主控**那里只隔 `17.08(帧) + GAP_PAGE_MS(100) = 117.08 ms`，
+ *   而第 k 颗节点要：「转发 17.08 ＋ 白闪 10 ＋ 写页 8.2 ＋ 绿闪 12 = 47.3 ms」才开始听；
+ *   每多一跳整体再晚 17.08 ms ⇒ 不等式（k = 第几颗，从 1 数）：
+ *     (k+1)·17.08 + 30.2 ≤ (17.08 + 100 + GAP_END_MS) + (k-1)·1.65
+ *     ⇒ **k ≤ (68.15 + GAP_END_MS) / 15.43**
+ *   `GAP_END_MS = 0`（之前）⇒ 最多 **4 颗**（第 4 颗只剩 6.4 ms 余量，实测 3 颗时 21.9 ms ✓）
+ *   ⇒ 现在取 **120 ms** ⇒ **k ≤ 12 颗** ✓（每轮多花 120 ms，无所谓 ✓）*/
+#define GAP_END_MS     120u
 #define GAP_ROUND_MS   500u
 
 #define POLL_INDEXES   8u          /* 最多问 8 个位置（位图就 1 字节）*/
-#define POLL_SAMPLE_US 22000u      /* 回读采样窗：盖住最远那块的回传（3 块 ≈ 9 ms、6 块 ≈ 14 ms ✓）*/
+/* ★ 回读窗也要跟着链长放大：第 k 颗的窗口起点 = T + (k+1)·1.65 + 10 ms（白闪），被点名后 2 ms 拉低 ⇒
+ *   主控采样要盖住 `(k+1)·1.65 + 12.5 ms`；`POLL_SAMPLE_US = 34000` ⇒ **k ≤ 14 颗** ✓
+ *   （节点那边的窗口 `REV_WINDOW_US = 24000` 同理 ⇒ k ≤ 14 ✓）*/
+#define POLL_SAMPLE_US 34000u
 #define POLL_QUIET_MS  8u
 
 /* 问第 `idx` 块：发 QUERY，然后**松手 + 采样**，看到低 ⇒ 1 */
@@ -87,6 +99,7 @@ void main(void)
 
         payload[0] = (uint8_t)(crc & 0xFFu);
         payload[1] = (uint8_t)((crc >> 8) & 0xFFu);
+        delay_ms(GAP_END_MS);                 /* ★ 链越长、最后一颗越晚才听得见 ⇒ 这里多等 ✓ */
         frame_send(CH_CMD_END, payload, 2u);
         delay_ms(20u);                        /* 让节点写完元数据页（~8 ms）再回读 */
 

@@ -216,16 +216,18 @@ static void jump_to_app(void)
     app();
 }
 
-/* ★★ 2026-12-17 晚（bus-protocol.md §4.2）：**位置枚举**的可见反馈 —— 蓝闪 `n+1` 下 = 我第几块 */
+/* ★★ 2026-12-17 晚（bus-protocol.md §4.2）：**位置枚举**的可见反馈 —— 蓝闪 `n+1` 下 = 我第几块
+ *   ⚠ 每下 50 ms（15 + 35）：链长了也要在 `GAP_ENUM_MS`(400 ms) 里闪完（k ≤ 8 ⇒ 450 ms 略超，
+ *     第 1 轮可能错过 `BEGIN`，下一轮就对齐了 ✓）*/
 static void blink_index(uint8_t n)
 {
     uint32_t k = (uint32_t)n + 1u;
 
     while (k-- != 0u) {
         led(0u, 0u, 200u);
-        delay_ms(25u);
+        delay_ms(15u);
         led(0u, 0u, 0u);
-        delay_ms(50u);
+        delay_ms(35u);
     }
 }
 
@@ -244,7 +246,9 @@ static void blink_index(uint8_t n)
  *     （主控 `POLL_SAMPLE_US` = 22 ms、`POLL_QUIET_MS` = 8 ms ✓ 见 master.c —— 等节点的窗口走完再问下一个）*/
 #define REV_DELAY_US   2000u       /* 被点名的：收到后等这么久再拉（让上游都进窗口）*/
 #define REV_LOW_US      500u       /* 拉低多久（主控 2 MS/s 采样够看得见 ✓）*/
-#define REV_WINDOW_US 12000u       /* 整段窗口（接力也在这段时间里做；盖住 6 块以内 ✓）*/
+/* ★ 2026-12-17 晚：窗口按**链长**放大 —— node1 的窗口 [T+13.3, T+13.3+W] 要罩住最远那颗
+ *   拉低的时刻 `(k+1)·1.65 + 12 ms` ⇒ `W ≥ 1.65(k+1) − 1.3` ⇒ W=24000 ⇒ **k ≤ 14 颗** ✓ */
+#define REV_WINDOW_US 24000u
 static void reverse_slot(uint8_t n, uint32_t rx_pin, uint8_t mine)
 {
     uint32_t t0, dt;
