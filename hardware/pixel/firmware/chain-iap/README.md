@@ -745,3 +745,64 @@ build.bat                     :: 找 MounRiver 自带 gcc + make，产出 build\
 2. `U1`（CH32V003）要在 `chain-master.hex` 上加一条 **UART 从机**（收 `U2` 的命令/数据）；
 3. 手机侧 App（USB OTG 主机，收 64 字节）；
 4. 4 A（64 颗）**不能**走 `U2` 的 USB-C ⇒ PCB 版要独立 5 V/5 A 入口（[`power-board.md`](../../power-board.md)）。
+
+### 10.6 空白片怎么烧：主控板当脱机烧录器（2026-12-18 ✓）
+
+#### 结论先说
+
+1. **空白 CH32V003 唯一首烧口 = SWIO**（`PD1`，单线半双工）。串口 ISP 不行：出厂 1920 B
+   BootLoader 走 USART1（`PD5`/`PD6`，固定 **115200 8N1**），但 **CH32V003 没有 BOOT0/BOOT1 脚**，
+   进 BootLoader 只能由**用户程序**写 `FLASH_STATR.MODE=1`（先写 `FLASH_BOOT_MODEKEYR` 解锁）+ 软件复位
+   ⇒ 空白片（没程序）进不去。
+   ⇒ **「把空白片串起来一次刷」不成立** —— SWIO 一条线一颗，点对点。
+2. 但 SWIO 的线协议是**公开文档化的**（《RISC-V QingKeV2 Microprocessor Debug Manual》：
+   1 bit start + 7 bit addr + 1 bit rw + 32 bit data）⇒ 社区有现成**位反转**实现
+   ⇒ **主控板自己可以当脱机烧录器**（不用电脑 + WCH‑LinkE ✓）：
+   - `cnlohr/ch32fun` → `minichlink/funprog/funprog_rvswdio.h`（SWIO 位反转参考，单线/两线都支持）；
+   - `cnlohr/rv003usb` → `rvswdio_programmer`（**用一颗 CH32V003 烧另一颗 CH32V003** ✓）；
+   - 官方：`openwch/ch32v003` → `CH32V003_1Line_Base_on_CH32F103`（把编程代码放目标 RAM 里跑）。
+3. ⚠ 别混淆 WCH EVT 的 `CH32V003_IAP`（460800、`PC0` 控制）—— 它要先烧到 `0x1FFFF000`
+   （会盖掉出厂 BootLoader），**不是**空白片的首烧口。
+
+#### 一颗 CH32V003 兼任「主控 ＋ 烧录器」够不够？（2026-12-18 算的 ✓）
+
+CH32V003：**16 KB Flash ／ 2 KB SRAM**（48 MHz，**无 DMA**）
+
+| 占用 | 大小 |
+|---|---|
+| `chain-master.hex`（现行 5 V 链主控）| **2.7 KB**（2688 B）|
+| 待烧节点镜像 `chain-node.hex`（烧录器得存在自己 Flash 里）| **3.7 KB**（3728 B）|
+| SWIO 位反转 ＋ Flash 编程流程 | ~**2 KB** |
+| 像素 app（顺带）| 0.7 KB（668 B）|
+| **合计** | **≈ 9 KB / 16 KB** ⇒ 放得下，但只剩 ~7 KB |
+| SRAM | 2 KB ✓（位反转只要 64 B 页缓冲 + 小栈）|
+
+- 功能上不冲突：主控模式 / 烧录模式**分时**（一个 GPIO 跳线或按键切）。
+- **结论：不建议一颗兼任** —— 余量太小；而且 CH32V003 无 DMA、48 MHz，位反转是紧循环 + 定时器的活。
+
+#### 分工（板子上正好两颗 MCU ✓）
+
+| 角色 | 芯片 | 理由 |
+|---|---|---|
+| 5 V 链主控 | `U1` **CH32V003** | 现成 `chain-master.hex` 零改动；5 V 电平天然匹配（节点 VIH 3.5 V）|
+| 脱机／联机烧录器 | `U2` **CH32V203** | 64 KB Flash ／ 20 KB SRAM ／ 144 MHz ／ **有 USB**（插电脑就是自制 WCH‑LinkE）／ 有 DMA |
+
+⚠ **电平坑**：`U2` 是 3.3 V，驱动 5 V 空片的 `SWIO`（VIH = 0.7×5 V = 3.5 V）又压线 ⇒
+① 烧录时**目标供 3.3 V**（Flash 内容与供电电压无关 ✓）；或 ② 加一颗 NMOS 抬电平。
+（反过来用 `U1`（5 V）当烧录器没这个坑，但空间紧 ✗。）
+
+#### 下一步（按顺序）
+
+1. `U2`（CH32V203）**SWIO 位反转**：拿一颗已知好的 CH32V003 当目标，验证 halt → 写 Flash → 校验；
+2. 把待烧镜像（3.7 KB）编进 `U2` 固件 ⇒ 「一键烧 1 颗」（脱机）；
+3. 要「一条排线 16 块自动逐块烧」：加 **`CD74HC4067`（16 选 1，库里已有 ✓）+ 16P 排线到 4×4 阵列板的 16 个 `TP1`(SWIO)**；
+4. 联机模式（USB‑CDC，插电脑当 WCH‑LinkE）可作可选加分项。
+
+#### 参考
+
+- SWIO 位反转：`cnlohr/ch32fun`（`minichlink/funprog/funprog_rvswdio.h`）、`cnlohr/rv003usb`（`rvswdio_programmer/`）；
+- 官方单线编程例程：`openwch/ch32v003` → `CH32V003_1Line_Base_on_CH32F103/`；
+- BootLoader 口径（115200 8N1、命令 `0xA1`–`0xA8`、进 BootLoader 的序列、无 BOOT0）：
+  `basilhussain/ch32v003-bootloader-docs`、`ch32-rs/wchisp`；
+- 手册：`CH32V003RM` §16.3.4（`FLASH_STATR.MODE`）、§16.5（`START_MODE` 选项字）；
+  `CH32V003DS0`（SWIO = `PD1`、上电默认开启）。
