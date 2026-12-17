@@ -18,7 +18,10 @@
 #include "chain.h"
 
 #define TX_MASK       (1u << PIN_TX)       /* PD2 */
-#define RX_MASK       (1u << PIN_RX)       /* PC1 */
+
+/* ★ 2026-12-17：RX 脚不再写死 —— `link_rx_init(pin)` 设 `rx_mask`，节点开机时自己挑
+ *   （PC1 / PC2 / PC4 三只里谁有信号用谁 ✓ 见 node_boot.c 的 `pick_rx_pin()`）*/
+static uint32_t rx_mask = (1u << PIN_RX);
 
 /* 符号宽度（µs = SYSTICK ticks）
  *
@@ -102,13 +105,14 @@ void tx_byte(uint8_t b)
 }
 
 /* ───────────────────────────── RX ───────────────────────────── */
-void link_rx_init(void)
+void link_rx_init(uint32_t pin)
 {
     RCC_APB2PCENR |= RCC_APB2EN_IOPC;
     (void)RCC_APB2PCENR;
 
-    GPIOC_CFGLR = (GPIOC_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(PIN_RX)))
-                | (GPIO_CFG_IN_FLOAT << GPIO_CFG_SHIFT(PIN_RX));
+    GPIOC_CFGLR = (GPIOC_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(pin)))
+                | (GPIO_CFG_IN_FLOAT << GPIO_CFG_SHIFT(pin));
+    rx_mask = 1u << pin;
 }
 
 /* 等一个低脉冲、量它的宽度（µs）。超时 ⇒ 0 */
@@ -117,13 +121,13 @@ static int rx_pulse(uint32_t timeout_us, uint32_t *w)
     uint32_t t0 = SYSTICK_CNTL;
     uint32_t t1;
 
-    while ((GPIOC_INDR & RX_MASK) != 0u) {                 /* 等下降沿 */
+    while ((GPIOC_INDR & rx_mask) != 0u) {                 /* 等下降沿 */
         if ((uint32_t)(SYSTICK_CNTL - t0) > timeout_us) {
             return 0;
         }
     }
     t1 = SYSTICK_CNTL;
-    while ((GPIOC_INDR & RX_MASK) == 0u) {                 /* 等上升沿 */
+    while ((GPIOC_INDR & rx_mask) == 0u) {                 /* 等上升沿 */
         if ((uint32_t)(SYSTICK_CNTL - t1) > RX_LOW_MAX_US) {
             return 0;
         }

@@ -114,6 +114,51 @@ static int app_valid(uint16_t *plen)
     return 1;
 }
 
+static int systick_runs(void)
+{
+    uint32_t a, b, i;
+
+    chain_clock_init();
+    a = SYSTICK_CNTL;
+    for (i = 0u; i < 400u; i++) {
+        __asm__ volatile("nop");
+    }
+    b = SYSTICK_CNTL;
+    return (a != b) ? 1 : 0;
+}
+
+/* ★★ 2026-12-17：**RX 引脚自动选**（用户：「虚焊我解决不了，从软件想办法」✓）
+ *   开机 0.6 s 同时盯着三只候选脚（`PC1` 默认／`PC2`／`PC4`），**谁的下降沿多就用谁**当 RX。
+ *   用途：某块转接板的 `PC1`（pin 8）针接触不上时，用户只要把 `DATA_B` 那根跳线**多并一根**
+ *   到 `(18,J)`（= PC2，pin 9）或 `(17,J)`（= PC4，pin 11）即可 —— ⚠ 不用动焊点 ✓
+ *   报告：用了备用脚 ⇒ 白闪后**再闪 1 下黄**（PC2）／**2 下黄**（PC4）；闪 0 下 = 还是 PC1。*/
+static uint32_t pick_rx_pin(void)
+{
+    static const uint8_t cand[3] = { PIN_RX, PIN_RX_ALT1, PIN_RX_ALT2 };
+    uint32_t cnt[3] = { 0u, 0u, 0u }, prev[3], i, t0, best = 0u;
+
+    for (i = 0u; i < 3u; i++) {
+        link_rx_init(cand[i]);               /* 三只都先设成浮空输入（好一起盯）*/
+        prev[i] = (GPIOC_INDR >> cand[i]) & 1u;
+    }
+    t0 = SYSTICK_CNTL;
+    while ((uint32_t)(SYSTICK_CNTL - t0) < 600000u) {        /* 600 ms 扫描（> 轮间 500 ms 的静默 ✓）*/
+        for (i = 0u; i < 3u; i++) {
+            uint32_t lv = (GPIOC_INDR >> cand[i]) & 1u;
+            if (prev[i] != 0u && lv == 0u) {
+                cnt[i]++;
+            }
+            prev[i] = lv;
+        }
+    }
+    for (i = 1u; i < 3u; i++) {
+        if (cnt[i] > cnt[best]) {
+            best = i;
+        }
+    }
+    return cand[best];                       /* 都没活动 ⇒ best=0 ⇒ 还是 PC1 ✓ */
+}
+
 static void jump_to_app(void)
 {
     void (*app)(void) = (void (*)(void))APP_BASE;
@@ -133,9 +178,28 @@ void main(void)
      *   用户：0.2 s 太短 ⇒ 放长到 0.6 s（还看得清，也不会吃掉后面的 2 s 听帧窗口 ✓）*/
     led(255u, 255u, 255u);
     delay_ms(600u);
-    chain_clock_init();
+    /* ★ 2026-12-17：**先把"时间基准死没死"问清楚** —— SYSTICK 不走的话收/发都不会工作，
+     *   而且我会在下面的 2 s 窗口里死等（看着就像"卡暗蓝"）⇒ 直接**常亮黄 (255,255,0)** 停机 ✓ */
+    if (!systick_runs()) {
+        led(255u, 255u, 0u);
+        for (;;) {
+        }
+    }
     link_tx_init();
-    link_rx_init();
+    {
+        uint32_t rx_pin = pick_rx_pin();          /* PC1 / PC2 / PC4 谁有活动用谁 ✓ */
+        uint32_t nblink = 0u;
+        link_rx_init(rx_pin);
+        if (rx_pin != PIN_RX) {
+            nblink = (rx_pin == PIN_RX_ALT1) ? 1u : 2u;    /* 1 下 = PC2、2 下 = PC4 */
+            for (t0 = 0u; t0 < nblink; t0++) {
+                led(255u, 255u, 0u);
+                delay_ms(40u);
+                led(0u, 0u, 0u);
+                delay_ms(120u);
+            }
+        }
+    }
 
     led(0u, 0u, 32u);                  /* 暗蓝 = bootloader 在等 */
 

@@ -27,9 +27,14 @@
 #define CH_MAX_PAYLOAD (1u + CH_PAGE)
 
 /* ── 引脚 ── */
-#define PIN_RX        1u           /* PC1 */
+#define PIN_RX        1u           /* PC1（默认 RX）*/
 #define PIN_TX        2u           /* PD2 */
 #define PIN_LED       6u           /* PC6（ws2812_gpio.c 里写死同一个数）*/
+/* ★ 2026-12-17 加：**备用 RX 脚** —— 某块转接板的 PC1 针虚焊/没接上时，程序自己换脚收
+ *   （开机 0.4 s 同时盯这三只脚，谁有活动用谁 ✓ 用户只需多并一根跳线，不用动焊点）：
+ *     PC2 = pin 9 → 节点 U1 的 `(18,J)`／PC4 = pin 11 → `(17,J)`（与 `DATA_B` 并一起）*/
+#define PIN_RX_ALT1   2u           /* PC2 */
+#define PIN_RX_ALT2   4u           /* PC4 */
 
 /* ── 应用区 ── */
 /* bootloader 占 0x0000..0x0FFF（4 KB；先按 2 KB 划、实测链接溢出 356 B ⇒ 放到 4 KB）
@@ -42,7 +47,7 @@ void chain_clock_init(void);
 
 /* ── 物理层 ＋ 帧层 ── */
 void link_tx_init(void);
-void link_rx_init(void);
+void link_rx_init(uint32_t pin);   /* 把 `pin`（0…7 = PC0…PC7）设成 RX 脚 ✓ */
 void tx_byte(uint8_t b);
 int  rx_byte(uint8_t *out, uint32_t timeout_us);
 uint8_t  crc8(uint8_t crc, uint8_t d);
