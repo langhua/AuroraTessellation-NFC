@@ -128,38 +128,56 @@ static int systick_runs(void)
 }
 
 /* ★★ 2026-12-17：**RX 引脚自动选**（用户：「虚焊我解决不了，从软件想办法」✓ 11:10 又赞成扩到 6 只脚）
- *   开机 0.6 s 同时盯着 **PC0…PC5 六只候选脚**，**谁的下降沿多就用谁**当 RX。
+ *   同时盯着 **PC0…PC5 六只候选脚**，**谁的下降沿多就用谁**当 RX。
  *   用途：某块转接板的 `PC1`（pin 8）针接触不上时，用户只要把 `DATA_B` 那根跳线**多并几根**
  *   到别的 PC 脚即可（孔位见 `chain.h` / README §2.2）—— ⚠ 不用动焊点 ✓
  *   报告：选中的脚不是 PC1 ⇒ 白闪后再闪黄，**闪黄次数 = 脚号 + 1**（PC0→1、PC2→3、PC3→4、PC4→5、PC5→6）*/
 /*  PC1 排最前：并了线（几只脚读到一样的边沿数）时取前者 ⇒ 默认还是 PC1 ✓ */
 static const uint8_t RX_CAND[PIN_RX_CANDS] = { PIN_RX, 0u, 2u, 3u, 4u, 5u };
 
+/* ★★ 2026-12-17 20:2x（`-10.sr` 抓到的）：接力链上**上游转发开始得晚** —— 节点3 开机那 0.6 s
+ *   扫描时段（3.755…4.355 s）总线上**一条边沿都没有**（节点1 还没开始转发；第一帧 4.468 s 才出现）
+ *   ⇒ 那次扫描只能按默认选 PC1；等真信号来了，2 s 窗口已经钉在 PC1 上 ⇒ **备用脚并了也选不上** ✗
+ *   ⇒ 扫描改成 **300 ms 一轮、最多 10 轮**：哪一轮某只脚量到足够的边沿就定它 ✓
+ *   （`PICK_MIN_EDGES 8` = 至少 8 个下降沿 ⇒ 挡掉浮空脚偶发的噪声边沿）*/
+#define PICK_ROUND_US  300000u
+#define PICK_ROUNDS    10u
+#define PICK_MIN_EDGES 8u
+
 static uint32_t pick_rx_pin(void)
 {
-    uint32_t cnt[PIN_RX_CANDS], prev[PIN_RX_CANDS], i, t0, best = 0u;
+    uint32_t cnt[PIN_RX_CANDS], prev[PIN_RX_CANDS], i, t0, best = 0u, round;
 
-    for (i = 0u; i < PIN_RX_CANDS; i++) {
-        link_rx_init(RX_CAND[i]);            /* 六只都先设成浮空输入（好一起盯）*/
-        prev[i] = (GPIOC_INDR >> RX_CAND[i]) & 1u;
-        cnt[i] = 0u;
-    }
-    t0 = SYSTICK_CNTL;
-    while ((uint32_t)(SYSTICK_CNTL - t0) < 600000u) {        /* 600 ms 扫描（> 轮间 500 ms 的静默 ✓）*/
+    for (round = 0u; round < PICK_ROUNDS; round++) {
         for (i = 0u; i < PIN_RX_CANDS; i++) {
-            uint32_t lv = (GPIOC_INDR >> RX_CAND[i]) & 1u;
-            if (prev[i] != 0u && lv == 0u) {
-                cnt[i]++;
+            link_rx_init(RX_CAND[i]);        /* 六只都先设成浮空输入（好一起盯）*/
+            prev[i] = (GPIOC_INDR >> RX_CAND[i]) & 1u;
+            cnt[i] = 0u;
+        }
+        t0 = SYSTICK_CNTL;
+        while ((uint32_t)(SYSTICK_CNTL - t0) < PICK_ROUND_US) {
+            for (i = 0u; i < PIN_RX_CANDS; i++) {
+                uint32_t lv = (GPIOC_INDR >> RX_CAND[i]) & 1u;
+                if (prev[i] != 0u && lv == 0u) {
+                    cnt[i]++;
+                }
+                prev[i] = lv;
             }
-            prev[i] = lv;
+        }
+        best = 0u;
+        for (i = 1u; i < PIN_RX_CANDS; i++) {
+            if (cnt[i] > cnt[best]) {
+                best = i;
+            }
+        }
+        if (cnt[best] >= PICK_MIN_EDGES) {
+            break;                           /* 这一轮量到信号了 ⇒ 就这只脚 ✓ */
         }
     }
-    for (i = 1u; i < PIN_RX_CANDS; i++) {
-        if (cnt[i] > cnt[best]) {
-            best = i;
-        }
+    if (cnt[best] < PICK_MIN_EDGES) {
+        return PIN_RX;                       /* 10 轮都没信号 ⇒ 默认 PC1 ✓ */
     }
-    return RX_CAND[best];                    /* 都没活动 ⇒ best=0 ⇒ 还是 PC1 ✓ */
+    return RX_CAND[best];
 }
 
 /* 用了备用脚 ⇒ 闪黄 = 脚号 + 1 下（PC0→1、PC2→3 …；PC1 = 0 下 ✓）*/
