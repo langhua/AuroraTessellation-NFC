@@ -17,7 +17,9 @@
 #include "regs.h"
 #include "chain.h"
 
-#define TX_MASK       (1u << PIN_TX)       /* PD2 */
+/* ★ 2026-12-17 晚：TX 改成**多只 PD 脚一起驱动**（PD0 / PD2…PD7，PD1 = SWIO 不碰 ✓）
+ *   掩码在 chain.h 的 `PIN_TX_MASK`（缘由见那里的长注释）*/
+#define TX_MASK       PIN_TX_MASK
 
 /* ★ 2026-12-17：RX 脚不再写死 —— `link_rx_init(pin)` 设 `rx_mask`，节点开机时自己挑
  *   （PC1 / PC2 / PC4 三只里谁有信号用谁 ✓ 见 node_boot.c 的 `pick_rx_pin()`）*/
@@ -77,11 +79,17 @@ static inline void wait_ticks(uint32_t t)
 /* ───────────────────────────── TX ───────────────────────────── */
 void link_tx_init(void)
 {
+    uint32_t i;
+
     RCC_APB2PCENR |= RCC_APB2EN_IOPD;
     (void)RCC_APB2PCENR;
 
-    GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(PIN_TX)))
-                | (GPIO_CFG_OUT_PP_50M << GPIO_CFG_SHIFT(PIN_TX));
+    for (i = 0u; i < 8u; i++) {                 /* 掩码里每只脚都设成推挽输出 50 MHz */
+        if ((TX_MASK & (1u << i)) != 0u) {
+            GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(i)))
+                        | (GPIO_CFG_OUT_PP_50M << GPIO_CFG_SHIFT(i));
+        }
+    }
     GPIOD_BSHR = TX_MASK;          /* 空闲 = 高 */
 }
 
