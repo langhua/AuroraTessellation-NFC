@@ -331,10 +331,11 @@ rc_release(); delay_ms(3);    // ← 3 ms 低电平 ⇒ 又锁存 ⇒ 灯还是�
 
 ```bat
 build.bat            ← 推荐：自动找 MounRiver Studio 2 自带的 RISC-V gcc **和它自带的 GNU make**
-build.bat probes     ← 正常固件 + 全部探针（含 build\min-bringup-probe4.hex / -stream.hex）
+build.bat probes     ← 正常固件 + 全部探针（含 build\min-bringup-probe4.hex / -stream.hex / -two.hex）
 make                 ← 工具链已在 PATH 时
 make probe           ← 万用表探针版：PC6 当普通输出翻 1 Hz（build/min-bringup-probe.hex）
 make stream          ← ★ 逻辑分析仪数据流版（build/min-bringup-stream.hex）
+make two             ← ★ 两段式启动（build/min-bringup-two.hex，见 §8）—— 无源闪一下 / 有源正常版
 make clean
 ```
 
@@ -345,6 +346,7 @@ make clean
 | `min-bringup.hex` | **WCH-LinkUtility 直接烧这个** ✓ |
 | `min-bringup-stream.hex` | ★ 逻辑分析仪数据流（`R=0x5A` 标记 ＋ 暗蓝帧，**修好后 ≈96–155 Hz**）—— 台架 Phase D 用 ✓ |
 | `min-bringup-probe4.hex` | `PD5` 放电脚探针（`build.bat probes` 才编）—— 表笔搭 `PD6`，看 0 V ↔ 漂着的电平交替 ✓ |
+| `min-bringup-two.hex` | ★ **两段式启动**（`build.bat two` 才编）—— 无源只闪一下 / 有源 = 正常版，见 **§8** |
 | `min-bringup.bin` / `.elf` / `.map` | 备份 / 看符号 |
 
 > ★ **探针 hex 不是默认产物**：只有 `build.bat probes` / `make probes` 才会编出来 ✗
@@ -412,3 +414,36 @@ py -3.13 -X utf8 hardware\pixel\bench_decode.py 你的逻辑分析仪导出.csv
 | 5 | 窗口最大值对**单次尖峰**没有免疫力 | 16 次过采样后 500 mV 的尖峰已不现实；若台架出现静电尖峰，再改"两次确认" ✓ |
 | 6 | 部分逻辑分析仪解码器**只在复位时输出一帧** | 那样会丢掉 T0/T1/T2 ✗ ⇒ 用 PulseView 的 `ws2812`（按 24 位输出）✓ |
 | 7 | 无看门狗、无链上协议 | 台架最小件，故意 ✗ |
+
+## 8. 两段式启动（`min-bringup-two.hex`，2026-12-18 ✓）
+
+**为什么**：无源（能量采集）和有源（5 V 供电）要的行为正好相反 —— 无源只有 ~10 mW、
+`C3 = 10 µF` 在 2.7 V 只存 **36 µJ** ⇒ **只能闪一下**；有源才跑得起 ADC 循环。
+⇒ 开机**先量 VDD** 再分岔：
+
+| 段 | 判据 | 行为 |
+|---|---|---|
+| **段 1 无源** | VDD < ~4 V | 采一次 RC → 按档**闪 5 ms** → 关灯 → 等 200 ms（每 10 ms 查一次 VDD）|
+| **段 2 有源** | VDD ≥ ~4 V | = `main.c` 那版（自检 红→绿→蓝 → 标定 → 123 Hz ADC 循环）|
+
+- **判据 = VDD**，不是「延时能不能撑住」—— RC522 常载波下 MCU 能一直在 2.76 V 上跑 ✗
+  （实测 `BR+` 2.76 V ＋ 441 mV p-p / 463 Hz 纹波 = MCU 在 2.7 V 上「起—塌—起」打嗝，
+  `I = C·dV/dt = 10 µF × 0.44 V ÷ 1.1 ms ≈ 4 mA` ✓）
+- 怎么量：**ADC ch8 = `Vrefint`**（内部 ≈1.2 V；SDK `ADC_Channel_Vrefint = ch8`）
+  ⇒ 10-bit 码 ∝ 1.2 / VDD：
+
+| VDD | 5.0 V | 4.5 V | 4.0 V | 3.3 V | 2.7 V |
+|---|---|---|---|---|---|
+| ch8 码（≈）| 246 | 273 | 307 | 372 | 455 |
+
+  ⇒ 阈值 **300**（`VDD_ACTIVE_CODE`）落在 4.5 V 与 3.3 V 之间，两侧各留 ≥20% 余量；
+  `Vrefint` 实际值 ±20% 也不影响分区 ✓。
+  ⚠ ch8 的采样时间在 `SAMPTR2` 的 **bits 24..26**（`ch6` 在 18..20；`SAMPTR2` 管 ch0..9）⇒ 一样给 241 周期 ✓
+- **段 1 的显示仍用 `main.c` 那张档位表**（`rc_code_to_mv` 按 `Vref = 5 V` 算）⇒ 无源时 VDD 只有
+  2.7–3.3 V ⇒ 显示**偏低 ≈1 档**（只当「有场 / 多强」的指示，别当数值读 ✓）
+- 段 1 平均负载 ≈ **1.5 mA**（MCU）＋ 9 mA × 5 ms / 200 ms ≈ 0.23 mA（灯）—— 比「打嗝态」的 ≈4 mA 低
+  ⇒ 让 `C3` 有机会充到 3.3 V 以上（**WS2812B 的门限 ≈3.3 V**，手机上 0.5 cm 峰值 3.32 V 才够 ✓）。
+  ★ 能不能真的升到 3.3 V 只能实测（见 §13 记账）。
+- 产物检查同 §6：入口 `0x00000000: j reset`、向量表指向 `trap` ✓
+  ⇒ `two`：**text 2772 B / data 0 / bss 512 B**（`main` 是 2300 B）
+- 触发时机：无源段里若**后来插上 5 V** ⇒ 读到 VDD ≥ 4 V ⇒ **立刻转段 2**（不必重新上电）✓

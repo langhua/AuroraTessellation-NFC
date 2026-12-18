@@ -3440,3 +3440,27 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - 落图：`swap_c3_10uf.py`（只改 `capacitance` 属性）⇒ **`pixel-breadboard116.fzz`**（+ `_preview.png/.svg`）；
   `bb_probe` ✓ 15/15、`audit_layout` 12 = 115 基线 ✓、`render_bb` 35 件 / 76 段 ✓
 - 文档：README 新 **§9f** ＋ §8 加一行指针；`swap_c3_10uf.py` 头部有完整推算
+
+★ **2026-12-18 10:5x–11:3x —— 台架：RC522 场源（常载波）点不亮无源 pixel；手机 vs RC522 的 BR+ 波形对比；两段式固件**
+
+- 用户按 115/116 装完件（含 `R7` 220 Ω ＋ 4 颗 `TVS`），**烧 `min-bringup.hex` 成功**；`C3` 100 → 33 → **10 µF**
+- 用户：**手机亮屏**能把**无源** pixel 的灯闪红；**RC522（ESP8266 + `esp8266-rc522-modes`，菜单「13.56MHz 信号源」= CW）**
+  0.5 cm **点不亮**
+- 排障结论（写下来省得再踩）：
+  · **MFRC522 没有发射功率寄存器**（只有 `TxControlReg` 的 Tx1RFEn/Tx2RFEn 开关 ＋ `RFCfgReg` 的 **RxGain**
+    = 只影响接收）。`RxGain_max`（48 dB）**不会**加强发射；
+  · 两版字 **字段不一样**：`esp8266-rc522-modes` = **软 SPI（D1/D2/D4/D0，RST = UNUSED）**；
+    `esp8266-rc522-field-on` = 硬 SPI（D8/D5/D7/D6，RST = D3）⇒ 用 modes 的接线跑 field-on ⇒ **`0xFF`**（实测 ✓）；
+  · `modes` 版「读卡」是 `every 120 ms` 一次 REQA（ASK 调制、发完就关场）⇒ 占空几个 %；要场用**信号源**（FN_SRC）
+- 换了一张 RC522 后（同一 0.5 cm、CW）：`BR+` **1.05 V**（纯 DC，峰峰 0 mV）→ **2.76 V**（峰峰 441 mV、纹波 463 Hz）
+  ⇒ **换模块本身就差 2.6 倍** ⇒ 场源/耦合是主因
+  · 441 mV/463 Hz = MCU 在 2.7 V 上 **「起—塌—起」打嗝**：`I = C·dV/dt = 10 µF × 0.44 V ÷ 1.1 ms ≈ 4 mA` ✓
+- **手机 0.5 cm、无源**：**峰值 3.32 V** / 平均 422 mV、脉冲周期 **≈1.1 s**（= NFC 轮询周期 ✓ 与 §8 的「每包 0.25–0.4 mJ」一致）
+  ⇒ RC522 CW 峰值 ≈2.98 V 只比手机 **低 ~10%** —— 「差一口气」不是差很远
+  ⇒ 卡在 **WS2812B 的门限 ≈3.3 V**（手机上 3.32 V 刚好能亮）
+- ⇒ 新固件 **`min-bringup-two.hex`**（两段式，`src/two.c` ＋ `Makefile` 的 `two` 目标 ✓ text 2772 B / bss 512）
+  · **判据 = VDD**（ADC **ch8 = Vrefint**）：ch8 码 < 300 ⇒ VDD ≳ 4 V ⇒ 有源；否则无源
+  · 段 1（无源）：采一次 RC → 按档**闪 5 ms** → 关灯 → 等 200 ms（每 10 ms 查 VDD；插上 5 V ⇒ 立刻转段 2）
+  · 段 2（有源）：= `main.c` 全流程
+  · 文档：`firmware/min-bringup/README.md` 新增 **§8**；§4 的产物表/打法补 `two`
+- 待实测：段 1 能不能把 `BR+` 从 2.76 V 抬到 ≥3.3 V（MCU 不再打嗝 ⇒ 充电电流 4 mA 里 3.9 mA 都进 `C3`）

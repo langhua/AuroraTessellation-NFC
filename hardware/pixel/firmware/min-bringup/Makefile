@@ -107,6 +107,17 @@ clean:
 	$(RMDIR)
 # 一次把正常固件 + 全部探针都编出来（★ `make clean` 会删掉整个 build/，
 # 包括探针 hex —— 所以清过之后请用 make probes 重编）
-probes: all probe probe2 probe3 probe4 stream
+probes: all probe probe2 probe3 probe4 stream two
 
-.PHONY: all clean probe probe2 probe3 probe4 stream probes
+# ── ★ 「两段式」启动（2026-12-18 ✓）──
+# 无源（能量采集，VDD < ~4 V）⇒ 只闪一下；有源（5 V 供电）⇒ = `main.c` 全流程。
+# 判据：ADC ch8 = Vrefint（码 ∝ 1.2/VDD）⇒ 见 `src/two.c` 顶部。
+two: $(BUILD)/$(TARGET)-two.hex
+
+$(BUILD)/$(TARGET)-two.hex: src/startup.S src/two.c src/rc.c src/ws2812_gpio.c $(HDRS)
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) $(LDFLAGS) -Wl,-Map=$(BUILD)/$(TARGET)-two.map -o $(BUILD)/$(TARGET)-two.elf src/startup.S src/two.c src/rc.c src/ws2812_gpio.c -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/$(TARGET)-two.elf $(BUILD)/$(TARGET)-two.hex
+	@"$(SIZE)" $(BUILD)/$(TARGET)-two.elf
+
+.PHONY: all clean probe probe2 probe3 probe4 stream two probes
