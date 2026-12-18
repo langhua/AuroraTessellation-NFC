@@ -43,7 +43,7 @@
 | 图 | DIO 插哪 | 用在哪一步 | 预览 |
 |---|---|---|---|
 | [`pixel-chain-iap-breadboard1.fzz`](../../pixel-chain-iap-breadboard1.fzz) | 节点 `(21,B)` | 烧 **`chain-node.hex`**（§3 步 1）| [png](../../pixel-chain-iap-breadboard1_preview.png) |
-| [`pixel-chain-iap-breadboard1_flash-master.fzz`](../../pixel-chain-iap-breadboard1_flash-master.fzz) | 主控 `(6,B)` | 烧 **`chain-master.hex`**（§3 步 2）| [png](../../pixel-chain-iap-breadboard1_flash-master_preview.png) |
+| [`pixel-chain-iap-breadboard1_flash-master.fzz`](../../pixel-chain-iap-breadboard1_flash-master.fzz) | 主控 `(6,A)` | 烧 **`chain-master.hex`**（§3 步 2）| [png](../../pixel-chain-iap-breadboard1_flash-master_preview.png) |
 | [`pixel-chain-iap-breadboard1_run.fzz`](../../pixel-chain-iap-breadboard1_run.fzz) | **拔掉**（空着）| 两块都刷完了、上电看灯（§4）| [png](../../pixel-chain-iap-breadboard1_run_preview.png) |
 | [`pixel-chain-iap-breadboard1_la.fzz`](../../pixel-chain-iap-breadboard1_la.fzz) | **拔掉**（空着）| 运行版 ＋ `nanoDLA-V`（col 50…54）：**CH0 → 节点 `PC1`**、**CH2 → 节点 `PD2`**（§4.1 分诊用 ✓）| [png](../../pixel-chain-iap-breadboard1_la_preview.png) |
 | [`pixel-chain-iap-breadboard1_relay.fzz`](../../pixel-chain-iap-breadboard1_relay.fzz) | **拔掉**（烧 `U3` 时插 `(51,B)`）| ★ **三颗接力**（2026-12-17 加 ✓）：`U3` 挂到 `U1` 的转发口上 ⇒ 验「转发后再收」| [png](../../pixel-chain-iap-breadboard1_relay_preview.png) |
@@ -51,7 +51,7 @@
 
 ![链上 IAP 台架面包板图](../../pixel-chain-iap-breadboard1_preview.png)
 
-![烧主控版（DIO → (6,B)）](../../pixel-chain-iap-breadboard1_flash-master_preview.png)
+![烧主控版（DIO → (6,A)）](../../pixel-chain-iap-breadboard1_flash-master_preview.png)
 
 ![运行版（DIO 拔掉）](../../pixel-chain-iap-breadboard1_run_preview.png)
 
@@ -240,7 +240,7 @@ USB 朝上 ⇒ **落孔那排左→右 = `5V0 3V3 GND DIO CLK`**（用户实测 
 
 | 元件 | 插在哪（引脚 → 那条 5 孔条 → 跳线）|
 |---|---|
-| **`U2` 主控 A**（`col 2…11`）| `VDD`(pin6) = `(6,G)` → 跳线 `(6,I)`→`(6,Y)`=5V ｜ `VSS`(pin4) = `(8,G)` → 跳线 `(8,I)`→**`(9,Z)`**=GND（col 8 无轨孔 ✓）｜ `PD2`(pin16) = `(7,C)` → 给 `R100` ｜ `PD1`(pin15) = `(6,C)` → **SWIO 备用孔 `(6,B)`**（烧主控时 LinkE 的 DIO 插这儿 ✓）|
+| **`U2` 主控 A**（`col 2…11`）| `VDD`(pin6) = `(6,G)` → 跳线 `(6,I)`→`(6,Y)`=5V ｜ `VSS`(pin4) = `(8,G)` → 跳线 `(8,I)`→**`(9,Z)`**=GND（col 8 无轨孔 ✓）｜ `PD2`(pin16) = `(7,C)` → 给 `R100` ｜ `PD1`(pin15) = `(6,C)` → **SWIO 备用孔 `(6,B)`／`(6,A)`**（烧主控时 LinkE 的 DIO 弯线落 **`(6,A)`** ✓ 跟 `(6,B)` 同一条 A…E 铜片）|
 | **`U1` 节点 B**（`col 17…26`）| `VDD`(pin6) = `(21,G)` → 跳线 `(21,I)`→`(21,Y)`=5V ｜ `VSS`(pin4) = `(23,G)` → 跳线 `(23,I)`→`(23,Z)`=GND ｜ `PC1`(pin8) = `(19,G)` → 跳线 **`(19,J)`**（DATA）｜ `PC6`(pin13) = `(19,C)` → 跳线 **`(19,A)`**（LED）｜ `PD1`(pin15) = `(21,C)` → **SWIO `(21,B)`：图上 LinkE 的 DIO 就插这儿** ✓ ｜ `PD2`(pin16) = `(22,C)` → **RELAY `(22,A)`/`(22,B)`**（分析仪 CH1）|
 | **`R100` = 100 Ω**（400 mil ⇒ 4 列）| 腿 **`(7,A)`** ↔ **`(11,A)`**（`(7,A)` 与 `U2.PD2` 同一 5 孔条；`(11,A)` 那条 = `DATA_B`）|
 | **`R10k` = 10 kΩ**（4 列）| 腿 **`(11,B)`** ↔ **`(15,B)`**（`(11,B)` 与 `(11,A)` 同条 = `DATA_B` ✓）；再从同条的 `(15,C)` 跳一根到 `(15,Y)`=5V |
@@ -248,7 +248,7 @@ USB 朝上 ⇒ **落孔那排左→右 = `5V0 3V3 GND DIO CLK`**（用户实测 
 | **`LINK1` = WCH‑LinkE（竖插版）**（`col 40…44`、`row F`）| 落孔那排**左→右**：`5V0`=`(40,F)`／`3V3`=`(41,F)`／`GND`=`(42,F)`／`DIO`=`(43,F)`／`CLK`=`(44,F)`；**接了三根：`DIO`（烧录）＋ `GND` ＋ `5V0`（供电）**；`CLK`/`3V3` 空着 ✅；**中缝那排**（`RST 3V3 GND TX RX`）落在 `y=90` 的中缝里（无孔）、也空着 |
 | **LinkE `GND` 跳线**（黑）| `(42,J)` → **`(42,Z)`**（Z 轨 = GND ✓）|
 | **LinkE `5V0` 跳线**（红）| `(40,J)` → **`(40,Y)`**（Y 轨 = 5V ✓，**这张台架的电就从这来**；`col 40` 在 `39…43` 那组 ⇒ 有轨孔 ✓）|
-| **LinkE `DIO` 弯线**（紫）| 烧**节点**（`node`）：`(43,J)` →（`y=49.5` 横过 J/I 之间 → `x=293` 下行 → `y=139.5` 横过 B/A 之间）→ **`(21,B)`**<br>烧**主控**（`flash-master`）：`(43,J)` →（`y=49.5` 只横到 `x=337.5`（col 37/38 之间）→ **就地往下**到底带 `y=157.5`（row A 144 与 X 轨 171 的正中）→ 沿底带往西到 `x=49.5`（col 5/6 之间）→ 上行进 row B → 右拐 4.5）→ **`(6,B)`** ✅ 长 477、只交叉 1 处（LED 的 GND `29A→29X`）|
+| **LinkE `DIO` 弯线**（紫）| ★ 两根都由库仓 `tools/bb_autoroute.py` 算的（等价孔一起搜 ＋ 栅格 A\* ✓ 2026-12-19）：<br>烧**节点**（`node`）：**`(43,H)`** →（沿 **row H** 往西 → `x=247.5`（col 27/28 之间）下行 → 沿 row B 往西）→ **`(21,B)`** ✅ 拐 2 次、长 270、0 交叉<br>烧**主控**（`flash-master`）：**`(43,H)`** →（沿 **row H** 往西 → `x=139.5`（col 15/16 之间）下行 → 底带 `y=157.5`（row A 144 与 X 轨 171 的正中）往西 → **col 6 正下方直着往上**）→ **`(6,A)`** ✅ 拐 3 次、长 441、0 交叉<br>★ 起孔用 `(43,H)` 不用 `(43,J)`、止孔用 `(6,A)` 不用 `(6,B)` —— 同一条铜片上**电气完全等价** ✓ 省掉两个"半个孔距"的小折 |
 | **DATA_B 跳线**（蓝）| `(11,C)` →（**一头夹在 `U2` 的 pin 上**：col 11 那条 5 孔条 `A/B` 被电阻腿占、`C` 是芯片脚、`D/E` 在本体底下 ⇒ 腾不出孔 ✓ → `x=130` 上行 → `y=45` 横向）→ **`(19,J)`** |
 | **LED_DIN 跳线**（绿）| `(19,A)` →（**从 row A 下方 `y=150` 绕**：沿 row A 直连会盖住 `(29,A)` ✗）→ **`(31,A)`** |
 | **下轨并上轨**（黑）| `(60,X)` → **`(60,Z)`** —— ⚠ `X` 与 `Z` 是**两条独立的 bus** ✗（不相连）⇒ 一定要这一根，否则灯的 GND 悬空。★ 原来在 col 48 ⇒ 压在 `nanoDLA-V`（la 版）/`U3`（relay 版）本体上 ✗ ⇒ 挪到 col 60 ✓ |
@@ -288,7 +288,7 @@ SWIO **不能一拖多**（[`../../bus-protocol.md`](../../bus-protocol.md) §9.
 | 焊/插 | 落在哪 |
 |---|---|
 | LinkE **`GND`** | 跳线 **`(42,J)` → `(42,Z)`**（Z 轨 = GND；**不动**）|
-| LinkE **`DIO`** | **弯线 → `(21,B)`**（= 节点 `U1.PD1` 那条 5 孔条）← 烧节点那张图上就这么接；**烧主控那张图接 `(6,B)`**、**运行那张图拔掉** ✓ |
+| LinkE **`DIO`** | **弯线 → `(21,B)`**（= 节点 `U1.PD1` 那条 5 孔条）← 烧节点那张图上就这么接；**烧主控那张图接 `(6,A)`**、**运行那张图拔掉** ✓ |
 | LinkE **`5V0`** | 跳线 **`(40,J)` → `(40,Y)`**（Y 轨 = 5 V）← ★ **这块台架的电就从这来**（USB 直通）|
 | LinkE `CLK` / `3V3` | **都不接** ✓ |
 | LinkE 中缝那排（`RST/TX/RX/GND/3V3`）| 落在**中缝**（`y=90`，没有孔），**空着不接** ✓ |
@@ -299,7 +299,7 @@ SWIO **不能一拖多**（[`../../bus-protocol.md`](../../bus-protocol.md) §9.
 | 步 | 动作 | 看哪张图 |
 |---|---|---|
 | 1 | 烧**节点**：WCH‑LinkUtility → 目标 `CH32V003`、接口 `SWIO` → `build/chain-node.hex` | `pixel-chain-iap-breadboard1.fzz`（DIO = `(21,B)`）|
-| 2 | 把 **DIO 从 `(21,B)` 拔下来、改插 `(6,B)`**（= 主控 `U2.PD1` 那条 5 孔条）→ 烧 `build/chain-master.hex` | `pixel-chain-iap-breadboard1_flash-master.fzz` |
+| 2 | 把 **DIO 从 `(21,B)` 拔下来、改插 `(6,A)`**（= 主控 `U2.PD1` 那条 5 孔条；`(6,B)` 也等价 ✓）→ 烧 `build/chain-master.hex` | `pixel-chain-iap-breadboard1_flash-master.fzz` |
 | 3 | 把 DIO 拔掉（之后 SWIO 谁都不接 ✓）| `pixel-chain-iap-breadboard1_run.fzz` |
 
 ★ 两块板都**先上电再点"连接"**（`bench-instruments.md` 的老规矩 ✓）——本图插上 LinkE 的 USB
@@ -339,7 +339,7 @@ ESP32‑S3 板子还没进元件库 ✗（[`../../README.md`](../../README.md) �
 | `(7,A)` ↔ `(11,A)` | **≈ 100 Ω**（`R100`）| 别值 ⇒ 两只电阻插反了 |
 | `(11,A)` ↔ `(19,G)`（或 `(19,J)`）| **≈ 0 Ω**（`DATA_B` 蓝线 `(11,C)`→`(19,J)`）| 不通 ⇒ 蓝线 |
 | `(21,B)` ↔ `(43,F)` | **≈ 0 Ω**（DIO 紫弯线）| 不通 ⇒ 紫线 |
-| `(6,B)` ↔ `(21,B)` | **不通** ⚠（两颗的 SWIO 绝不能连一起）| 通 ⇒ 弯线插歪了 |
+| `(6,A)` ↔ `(21,B)` | **不通** ⚠（两颗的 SWIO 绝不能连一起）| 通 ⇒ 弯线插歪了 |
 | `(42,F)` ↔ `Z` 轨 | **≈ 0 Ω** | 不通 ⇒ `(42,J)`→`(42,Z)` 那根 |
 | `(40,F)` ↔ `Y` 轨 | **≈ 0 Ω** | 不通 ⇒ `(40,J)`→`(40,Y)` 那根（5V）|
 
@@ -366,7 +366,7 @@ LinkUtility 握不上手的通用报错，不是真的"型号不符"）⇒ 按�
 | ④ | **断电**：`(43,F)`（DIO）↔ `U1` 的 pin15 = **`(21,C)`** | **≈ 0 Ω** | 不通 ⇒ 弯线松/插错列（要 `col 21`）|
 | ⑤ | **断电**：`(42,F)`（LinkE GND）↔ `Z` 轨 | ≈ 0 Ω | 不通 ⇒ `(42,J)`→`(42,Z)` 那根 |
 | ⑥ | 软件：目标 `CH32V003`、接口 **`SWIO`**；**先上电再点连接**；旧款 LinkE 有开关要拨 **RISC-V** | — | — |
-| ⑦ | 换一颗试：把 DIO 改插 **`(6,B)`**（主控 `U2.PD1`）再连 | 能连上 ⇒ 问题在 `U1` 那颗或 `(21,B)` 那条 | 两颗都连不上 ⇒ 回到 ①–⑤ |
+| ⑦ | 换一颗试：把 DIO 改插 **`(6,A)`**（主控 `U2.PD1`）再连 | 能连上 ⇒ 问题在 `U1` 那颗或 `(21,B)` 那条 | 两颗都连不上 ⇒ 回到 ①–⑤ |
 
 ★ 还不行就：拔插 USB 重来（LinkE 重新枚举）＋ 把 DIO 那根线缩到 10 cm 内（`README.md` §66 的老规矩 ✓）。
 
