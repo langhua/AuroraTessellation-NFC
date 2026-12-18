@@ -36,19 +36,19 @@ def _tables(variant):
     nets = {
         # ★ 这张图的 5 V **就由 `LINK1`（WCH-LinkE）的 `5V0` 供**（USB 直通 ≤500 mA ✓）：插电脑即上电 ✓
         #   ⚠ 另外接了外部 5 V（或 ESP32-S3 供 5 V）⇒ 要把 `5V0` 那根拔掉（两个 5 V 源不能并联 ✗）
-        "5V":       [("U2", "VDD"), ("U1", "VDD"), ("R10k", "#2"), ("LED1", "VDD"),
+        "5V":       [("U2", "VDD"), ("U1", "VDD"), ("R10k", "#1"), ("LED1", "VDD"),
                      ("LINK1", "5V0")],
         "GND":      [("U2", "VSS"), ("U1", "VSS"), ("LED1", "GND"), ("LINK1", "GND")],
         "DATA_A":   [("U2", "PD2"), ("R100", "#1")],
-        "DATA_B":   [("R100", "#2"), ("R10k", "#1"), ("U1", "PC1")],
+        "DATA_B":   [("R100", "#2"), ("R10k", "#2"), ("U1", "PC1")],
         "LED_DIN":  [("U1", "PC6"), ("LED1", "DI")],
     }
     expect = {
-        "5V":      {"U2.connector5", "U1.connector5", "R10k.connector1", "LED1.connector3",
+        "5V":      {"U2.connector5", "U1.connector5", "R10k.connector0", "LED1.connector3",
                     "LINK1.connector9"},
         "GND":     {"U2.connector3", "U1.connector3", "LED1.connector1", "LINK1.connector7"},
         "DATA_A":  {"U2.connector15", "R100.connector0"},
-        "DATA_B":  {"R100.connector1", "R10k.connector0", "U1.connector7"},
+        "DATA_B":  {"R100.connector1", "R10k.connector1", "U1.connector7"},
         "LED_DIN": {"U1.connector12", "LED1.connector2"},
     }
     color = {"GND": "#404040", "5V": "#cc1414", "DATA_B": "#418dd9", "LED_DIN": "#25cc35"}
@@ -86,15 +86,15 @@ def _tables(variant):
         #   · `DATA_C` = `R100b.#2` ＋ `R10kb.#1`（上拉）＋ `U3.PC1` ⇒ 就是 `DATA_B` 的翻版 ✓
         #   · `LED_DIN2` = `U3.PC6` → `LED2.DI`（节点2 自己的灯 ✓）
         #   ⚠ 这一版**没有 LA**（面包板右边那 10 列给 `U3` 用了 ✓）
-        nets["5V"] += [("U3", "VDD"), ("R10kb", "#2"), ("LED2", "VDD")]
-        expect["5V"] |= {"U3.connector5", "R10kb.connector1", "LED2.connector3"}
+        nets["5V"] += [("U3", "VDD"), ("R10kb", "#1"), ("LED2", "VDD")]
+        expect["5V"] |= {"U3.connector5", "R10kb.connector0", "LED2.connector3"}
         nets["GND"] += [("U3", "VSS"), ("LED2", "GND")]
         expect["GND"] |= {"U3.connector3", "LED2.connector1"}
         nets["RELAY"] = [("U1", "PD2"), ("R100b", "#1")]
         expect["RELAY"] = {"U1.connector15", "R100b.connector0"}
         color["RELAY"] = "#33ffc5"                           # 官方 cyan（与 `la` 版同一含义 ✓）
-        nets["DATA_C"] = [("R100b", "#2"), ("R10kb", "#1"), ("U3", "PC1")]
-        expect["DATA_C"] = {"R100b.connector1", "R10kb.connector0", "U3.connector7"}
+        nets["DATA_C"] = [("R100b", "#2"), ("R10kb", "#2"), ("U3", "PC1")]
+        expect["DATA_C"] = {"R100b.connector1", "R10kb.connector1", "U3.connector7"}
         color["DATA_C"] = "#ef6100"                          # 官方 orange（`DATA_B` 是蓝 ✓）
         nets["LED_DIN2"] = [("U3", "PC6"), ("LED2", "DI")]
         expect["LED_DIN2"] = {"U3.connector12", "LED2.connector2"}
