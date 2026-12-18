@@ -60,6 +60,10 @@ TOOLS = Path(os.environ.get("FRITZING_TOOLS", r"F:\git\fritzing-parts-langhua\to
 LEGEND_ARGS = ["590", "12", "12", "19", "-3"]        # ★ 与 pixel 那套同参数 ✓（见 README §五十六）
 
 BOARD_MI = "5785"
+# ★ 2026-12-18：板子件的 moduleId / fzp 路径改成变量 —— SYB-170 迷你板那张图
+#   （build_tnode_bb.py）要换成 "Breadboard-SYB170-ModuleID" + 用户目录里的 SYB-170.fzp；
+#   830 那套图的默认值不变 ✓。
+BOARD_MODULE_ID = "Breadboard-RSR03MB102-ModuleID"
 CANON_BOARD_XY = (-4.6484, 0.0)          # bb_compare.CANON_BOARD ✓ ⇒ 孔坐标 = (9*列, ROW_Y[行])
 ROW_Y = {"Z": 9.0, "Y": 18.0, "J": 45.0, "I": 54.0, "H": 63.0, "G": 72.0, "F": 81.0,
          "E": 108.0, "D": 117.0, "C": 126.0, "B": 135.0, "A": 144.0, "X": 171.0, "W": 180.0}
@@ -500,8 +504,8 @@ def bent_wire(mi0, a, bends, b, color):
 
 def board_block(peers):
     """面包板：只写**用到的**孔（Fritzing 也是这么存的 ✓ 没连的孔不写 ✓）。"""
-    out = ['        <instance moduleIdRef="Breadboard-RSR03MB102-ModuleID" modelIndex="%s" '
-           'path="%s">' % (BOARD_MI, BOARD_PATH),
+    out = ['        <instance moduleIdRef="%s" modelIndex="%s" '
+           'path="%s">' % (BOARD_MODULE_ID, BOARD_MI, BOARD_PATH),
            '            <title>Breadboard1</title>',
            '            <views>',
            '                <breadboardView layer="breadboardbreadboard">',

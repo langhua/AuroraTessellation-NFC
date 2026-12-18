@@ -1,23 +1,34 @@
 # -*- coding: utf-8 -*-
 r"""**T 节点小板**（甲案，4×4 子板要做 4 块）的面包板图 —— `pixel-tnode-breadboard.fzz`
 
-拓扑（`power-board.md` §0.3 / §0.3b ✓）：
-```
+★ 2026-12-18 用户定：**T 板独立**，用**小尺寸面包板**当载体 ⇒ 用本库的
+  **`SYB-170`**（170 点 = 17 列 × A-E ＋ 17 列 × F-J；`Breadboard-SYB170-ModuleID`，
+  孔名 `pin{列}{行}`、孔位网格与 830 那块**完全一样** ⇒ `bb_probe`/`bb_precheck`
+  一行不用改 ✓）。不直接用 Fritzing core 的 `MiniBreadboardModuleID`：它孔名是
+  `A1…J17`（行在前）＋孔位刻在自己的 svg 里，本仓工具链认不了 ✗。
+
+拓扑（`power-board.md` §0.3 / §0.3b）：
+
    3P 插头尾线（焊在 PIG 上，插上游 J2）
         │
-   ┌────┴─────┐   3P 座（下游电缆 → 下一块的 J1）
-   │ PIG ──── X1 │
-   └──────────┴──┘
+   ┌────┴──────┐   3P 座（下游电缆 → 下一块的 J1）
+   │ PIG ───── X1 │
+   └───────────┴──┘
         X2 = 2P 座（回配电板 Jk：5V/GND）
-```
-| 件 | 落地孔（row F） | 说明 |
-|---|---|---|
-| `PIG` `PinHeader-1x3`（转 90°）| (3,F) / (4,F) / (5,F) | 3P **插头尾线**的焊盘：1=5V、2=GND、3=DATA |
-| `X1` `SH-1.0-3P-V` | (9,F) / (10,F) / (11,F) | 下游 3P 座：1=5V、2=GND、3=DATA（与像素板 J1/J2 同序 ✓）|
-| `X2` `MX-1.25-2P-H` | (15,F) / (16,F) | 2P 抽头 → 配电板 `Jk`：1=5V、2=GND |
 
-网：`NODE_5V` = PIG.1+X1.1+X2.1（row G 两段）｜`NODE_GND` = PIG.2+X1.2+X2.2（row H 两段）｜
-`NODE_DATA` = PIG.3+X1.3（row F 一段，直通 ✓）
+| 件 | 落在哪颗孔（row J）| 说明 |
+|---|---|---|
+| `PIG` `PinHeader-1x3`（转 90°）| `J3` / `J4` / `J5` | 3P **插头尾线**的焊盘：1=5V、2=GND、3=DATA |
+| `X1` `SH-1.0-3P-V` | `J9` / `J10` / `J11` | 下游 3P 座：1=5V、2=GND、3=DATA（与像素板 J1/J2 同序 ✓）|
+| `X2` `MX-1.25-2P-H` | `J15` / `J16` | 2P 抽头 → 配电板 `Jk`：1=5V、2=GND |
+
+★ 为什么插 **row J**（F-J 那半最上面一行）：这三件的转接板**本体在脚那一侧往上
+  长**（脚在 PCB 下沿，本体盖住脚往上的 4 行）⇒ 插 row J 时本体**甩到板外**，
+  同列只剩 row F/G/H 三颗孔还空着 ⇒ 导线插那儿 ✓。若插 row A，本体正好压住同列
+  A-E 的另 4 颗孔 ⇒ **物理上插不进线** ✗。
+
+摆法：件插 **row J**（脚），导线全插 **row F**（同列 F-J 是一条铜片 ✓）；
+A-E 那半整块空着当走线区（5 根折线各占一条道：y = 93 / 112.5 / 121.5 / 130.5 / 139.5）。
 
 用法: `py -3.13 -X utf8 build_tnode_bb.py`
       ⇒ `render_bb.py pixel-tnode-breadboard.fzz pixel-tnode-breadboard_preview.png`
@@ -34,46 +45,48 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import build_chain_iap_breadboard1 as B1                                     # noqa: E402
 
-SRC = HERE / "pixel-breadboard115.fzz"
+SRC = HERE / "pixel-breadboard115.fzz"          # 只借它的 `<module>` 头（title/date…）
 OUT = HERE / "pixel-tnode-breadboard.fzz"
 FZ_NAME = "pixel-tnode-breadboard.fz"
 BUILD = HERE / "_work" / "_build_tnode_bb.fzz"
 TOOLS = B1.TOOLS
-LEGEND_ARGS = B1.LEGEND_ARGS
+# ★ 小板只有 17 列（x −4.6…167）⇒ 图例挪到板子右边紧挨着（x0=200, y0=30）；
+#   830 那套的 (590, 12) 是给 63 列的大板用的，放这儿会空一大片 ✗。
+LEGEND_ARGS = ["200", "30", "12", "22", "-3"]
 UI = "C:/Users/huaru/Documents/Fritzing/parts/user/"
+
+BOARD_MOD = "SYB-170"
 
 MI = {"PIG": 90025001, "X1": 90025002, "X2": 90025003}
 MI_WIRE0 = 90025101
 
-# ── 摆位：件 → 各脚的孔（connector 顺序与 .fzp 一致 ✓）──────────────────────────
+# ── 摆位：件 → 各脚的孔（connector 顺序与 .fzp 一致 ✓）＋ 是否转 90° ────────────
 #   `PIG` 是竖排（本地脚 (6.27,6.27)/(6.27,15.27)/(6.27,24.27)）⇒ 转 90° 才横过来
 PLACE = [
-    ("PIG", "PinHeader-1x3", ["pin3F", "pin4F", "pin5F"], True),
-    ("X1", "SH-1.0-3P-V", ["pin9F", "pin10F", "pin11F"], False),
-    ("X2", "MX-1.25-2P-H", ["pin15F", "pin16F"], False),
+    ("PIG", "PinHeader-1x3", ["pin3J", "pin4J", "pin5J"], True),
+    ("X1", "SH-1.0-3P-V", ["pin9J", "pin10J", "pin11J"], False),
+    ("X2", "MX-1.25-2P-H", ["pin15J", "pin16J"], False),
 ]
 
-# ── 导线（三张网各占一行，互不重叠）────────────────────────────────────────────
-WIRES = [
-    ("NODE_DATA", "pin5F", "pin11F"),     # PIG.3 → X1.3（row F 直通）
-    ("NODE_5V", "pin3G", "pin9G"),        # PIG.1 → X1.1（row G）
-    ("NODE_5V", "pin9G", "pin15G"),       # X1.1 → X2.1（row G 续）
-    ("NODE_GND", "pin4H", "pin10H"),      # PIG.2 → X1.2（row H）
-    ("NODE_GND", "pin10H", "pin16H"),     # X1.2 → X2.2（row H 续）
+# ── 导线：两端都在 row E（≡ 同列 row A 的孔 ✓），走 F-J 那半当走线区 ────────────
+#   (网, 起点孔, 终点孔, 道 y)
+BENT = [
+    ("NODE_5V",   "pin3F", "pin9F",  93.0),      # PIG.1 → X1.1（道在板中缝）
+    ("NODE_GND",  "pin4F", "pin10F", 112.5),     # PIG.2 → X1.2
+    ("NODE_DATA", "pin5F", "pin11F", 121.5),     # PIG.3 → X1.3（直通 ✓）
+    ("NODE_5V",   "pin9F", "pin15F", 130.5),     # X1.1 → X2.1
+    ("NODE_GND",  "pin10F", "pin16F", 139.5),    # X1.2 → X2.2
 ]
 
 NOTES = [
-    "★ T 节点小板（甲案 ×4）：插在链上每个注入点（链首→板1、板4 J2→板5 之前…）",
-    "① PIG = PinHeader-1x3（转 90°）：3P 插头**尾线**焊这儿 → 插上游板的 J2（第一块插主控链首 3P）",
-    "② X1 = SH-1.0-3P-V：下游 3P 电缆插进来 → 下一块（或板1/5/9/13）的 J1；脚序 1=5V、2=GND、3=DATA",
-    "③ X2 = MX-1.25-2P-H：2 芯线回配电板 Jk（1=5V、2=GND）—— 5V/GND 从这里补进链里",
-    "④ 接线：DATA 直通（row F）；5V = PIG.1-X1.1-X2.1（row G 两段）；GND = PIG.2-X1.2-X2.2（row H 两段）",
-    "⑤ DATA 不碰 5V/GND ✓；网表定义见 power-board-nets.py 的 TNODE_NETS（本图判据 tnode-nets.py 只是投影）",
+    "★ T 节点小板（甲案 ×4）：独立一块 **SYB-170 迷你面包板（170 点，17 列 × A-E / F-J，无电源轨）** 当载体",
+    "① PIG = PinHeader-1x3（转 90°）落 J3/J4/J5：3P 插头**尾线**焊这儿 → 插上游板的 J2（第一块插主控链首 3P）",
+    "② X1 = SH-1.0-3P-V 落 J9/J10/J11：下游 3P 电缆插进来 → 下一块（或板1/5/9/13）的 J1；脚序 1=5V、2=GND、3=DATA",
+    "③ X2 = MX-1.25-2P-H 落 J15/J16：2 芯线回配电板 Jk（1=5V、2=GND）—— 5V/GND 从这里补进链里",
+    "④ 接线：DATA = PIG.3-X1.3；5V = PIG.1-X1.1-X2.1；GND = PIG.2-X1.2-X2.2；图上导线两端画在 row F（同列 F≡J 是一条铜片）",
+    "⑤ 件插 row J（本体在脚上面，往板外甩出去，同列 row F/G/H 还空着）；导线走空着的 A-E 那半：道 y = 93/112.5/121.5/130.5/139.5",
+    "⑥ DATA 不碰 5V/GND；判据 tnode-nets.py（定义仍在 power-board-nets.py 的 TNODE_NETS）",
 ]
-
-
-def hole_xy(hid):
-    return B1.hole_xy(hid)
 
 
 def num(v):
@@ -123,6 +136,13 @@ def lib_part(module, title, mi, holes, xy=None, tf=None):
             % (module, mi, UI, module, title, geo, conns))
 
 
+def bent_wire(mi0, hole_a, hole_b, lane_y, color):
+    """一根「下潜到 lane_y、横过去、再上来」的折线：3 段（Fritzing 就是这么存折线的 ✓）"""
+    pa, pb = B1.hole_xy(hole_a), B1.hole_xy(hole_b)
+    bends = [(pa[0], lane_y), (pb[0], lane_y)]
+    return B1.bent_wire(mi0, hole_a, bends, hole_b, color)
+
+
 def _nets():
     spec = importlib.util.spec_from_file_location("tn_nets", str(HERE / "tnode-nets.py"))
     mod = importlib.util.module_from_spec(spec)
@@ -134,11 +154,11 @@ def main():
     z = zipfile.ZipFile(SRC)
     fz = [n for n in z.namelist() if n.endswith(".fz")][0]
     text = z.read(fz).decode("utf-8")
-    blocks = B1.src_blocks(text)
-    geo = re.search(r'<geometry z="[-\d.]+" x="([-\d.]+)" y="([-\d.]+)"', blocks["Breadboard1"])
-    B1.BOFF = (B1.CANON_BOARD_XY[0] - float(geo.group(1)),
-               B1.CANON_BOARD_XY[1] - float(geo.group(2)))
-    B1.BOARD_PATH = re.search(r'path="([^"]+)"', blocks["Breadboard1"]).group(1)
+
+    # 板子件换成 SYB-170；板实例几何写基准板位 (-4.6484, 0) ⇒ 孔坐标 = (9*列, ROW_Y[行]) ✓
+    #   用户目录里的 fzp 文件名 = moduleId（不是部件名）⇒ `Breadboard-SYB170-ModuleID.fzp` ✓
+    B1.BOARD_MODULE_ID = "Breadboard-SYB170-ModuleID"
+    B1.BOARD_PATH = UI + B1.BOARD_MODULE_ID + ".fzp"
 
     anc_cache = {}
     peers = {}
@@ -151,7 +171,7 @@ def main():
         if module not in anc_cache:
             anc_cache[module] = anchors(module)
         anc = anc_cache[module]
-        h0 = hole_xy(holes[0])
+        h0 = B1.hole_xy(holes[0])
         a0 = anc["connector0"]
         if rotated:
             # 本地脚是**竖**的（x 相同、y 递增）⇒ 用 master 那套 m11=0 m12=-1 m21=1 m22=0：
@@ -161,7 +181,7 @@ def main():
             for i, h in enumerate(holes):
                 ax, ay = anc["connector%d" % i]
                 got = (ay + (h0[0] - a0[1]), -ax + (h0[1] + a0[0]))
-                want = hole_xy(h)
+                want = B1.hole_xy(h)
                 if abs(got[0] - want[0]) > 0.6 or abs(got[1] - want[1]) > 0.6:
                     raise SystemExit("✗ %s connector%d 落不到 %s（算得 %s）" % (title, i, h, got))
             parts.append(lib_part(module, title, MI[title], holes, tf=tf))
@@ -170,7 +190,7 @@ def main():
             for i, h in enumerate(holes):
                 ax, ay = anc["connector%d" % i]
                 got = (xy[0] + ax, xy[1] + ay)
-                want = hole_xy(h)
+                want = B1.hole_xy(h)
                 if abs(got[0] - want[0]) > 0.6 or abs(got[1] - want[1]) > 0.6:
                     raise SystemExit("✗ %s connector%d 落不到 %s（算得 %s）" % (title, i, h, got))
             parts.append(lib_part(module, title, MI[title], holes, xy=xy))
@@ -180,25 +200,31 @@ def main():
     col = _nets().COLOR
     wires = []
     mi = MI_WIRE0
-    for net, a, b in WIRES:
-        wires.append(B1.wire_block(mi, a, b, col[net]))
+    segs = 0
+    for net, a, b, lane in BENT:
+        xml, n = bent_wire(mi, a, b, lane, col[net])
+        wires.append(xml)
+        segs += n
         plug(a, "connector0", mi, "breadboardWire")
-        plug(b, "connector1", mi, "breadboardWire")
-        mi += 1
+        plug(b, "connector1", mi + n - 1, "breadboardWire")
+        mi += n
 
     head = text[:text.index("<instances>") + len("<instances>")]
     head = re.sub(r"\s*<boards>.*?</boards>", "", head, flags=re.S)
     body = (head + "\n" + B1.board_block(peers) + "".join(parts) + "".join(wires)
             + "\n    </instances>\n</module>\n")
 
-    embed = ["PinHeader-1x3", "SH-1.0-3P-V", "MX-1.25-2P-H"]
+    embed = [BOARD_MOD, "PinHeader-1x3", "SH-1.0-3P-V", "MX-1.25-2P-H"]
     part_files = []
     for mod in embed:
         cands = list((TOOLS.parent / "svg").glob("*/part.%s.fzp" % mod))
         if not cands:
             raise SystemExit("✗ 库仓里缺 part.%s.fzp" % mod)
         d = cands[0].parent
-        part_files.append((cands[0], cands[0].name))
+        #  包里的 fzp 文件名要跟实例 `path=` 的 basename 一致（Fritzing 自己存也是这么写 ✓）：
+        #  用户目录里 SYB-170 落成的名字是 moduleId ⇒ `part.Breadboard-SYB170-ModuleID.fzp` ✓
+        part_files.append((cands[0],
+                           "part." + (B1.BOARD_MODULE_ID if mod == BOARD_MOD else mod) + ".fzp"))
         for pat in ("svg.breadboard.%s_*" % mod, "svg.icon.%s_*" % mod):
             for p in d.glob(pat):
                 if "byHand" in p.name:
@@ -211,10 +237,10 @@ def main():
         for p_, n_ in part_files:
             zo.writestr(n_, p_.read_bytes())
 
-    print("零件 %d 个（板子 1 + 件 %d）｜导线 %d 根｜用到的孔 %d 颗"
-          % (len(parts) + 1, len(parts), len(wires), len(peers)))
-    for net, a, b in WIRES:
-        print("   %-9s %s → %s" % (net, a, b))
+    print("零件 %d 个（板子 1 + 件 %d）｜折线 %d 根 / %d 段｜用到的孔 %d 颗"
+          % (len(parts) + 1, len(parts), len(BENT), segs, len(peers)))
+    for net, a, b, lane in BENT:
+        print("   %-9s %s → %s（道 y=%g）" % (net, a, b, lane))
 
     tmpl = None
     for cand in sorted(HERE.glob("pixel-*.fzz")):
@@ -235,7 +261,7 @@ def main():
           [tmpl, "--nets=%s" % (HERE / "tnode-nets.py")]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     print("图例:", res.stdout.strip().splitlines()[-1] if res.stdout else res.stderr.strip())
-    B1.add_notes(OUT, NOTES, y0=250.0)
+    B1.add_notes(OUT, NOTES, y0=172.0)      # 小板的板子下沿在 y=154 ⇒ 脚注紧贴它下面 ✓
     print("wrote %s" % OUT)
     return 0
 
