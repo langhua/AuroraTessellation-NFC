@@ -39,6 +39,14 @@ CH1..4: Fk.2 → Jk.1          （每路一条网，k = 1..4）
 
 ### 0.3 T 节点小板 ×4（甲案的抽头件）
 
+**面包板图已画 ✓**（2026-12-18）：`pixel-tnode-breadboard.fzz`（生成器 `build_tnode_bb.py`、
+预览 `pixel-tnode-breadboard_preview.png`）；判据 `tnode-nets.py`（**只是把本文件
+`TNODE_NETS` 投影出来**，定义仍只有这一处 ✓）。
+摆位（全在 row F）：`PIG` 3/4/5 ｜ `X1` 9/10/11 ｜ `X2` 15/16；
+接线：`DATA` row F 直通、`5V` row G 两段、`GND` row H 两段。
+闸门：`bb_probe` 3/3 张网 ✓、`bb_precheck` ①–⑨ 全过 ✓、`render_bb` 13 件 / 8 段 ✓。
+
+
 插在**每个注入点**（链头 → 板1 之间 1 块 ＋ 板1→2、2→3、3→4 各 1 块）：
 
 | 位号 | 件 | 作用 |
