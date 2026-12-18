@@ -214,6 +214,50 @@ U2 的 4 根杜邦线（26 / 45 / 42 / 54 mm）——**其中 GND/5V 那两根�
 `M_U1` 脚位（挪完列后的表）：VDD=57G、VSS=59G、PD2=58C（链 DATA）、PD5=61C、PD6=62C、
 **PD1/SWIO=57C**（烧 hex 用，图上单脚没接）。
 
+### 0.3e **主控 ＋ 1.9″ 屏点亮台架**（2026-12-19 用户定）
+
+用户手头是 **1.9″ 170×320 ST7789 的 8 脚模块**（2.54 排针：`GND VCC SCL SDA RES DC CS BLK`），
+要用它给**未来的主控（nanoCH32V203）** 当显示（热力图）。
+⚠ nanoCH32V203 板上那个屏口 **J4 是 12P 0.5 mm FPC**（`GND, LEDK, LEDA, VDD, GND, GND, DC, CS,
+SCK, SDA, RESET, GND`）—— 针数/针序都对不上，**插不上**（而且 J4 没背光控制脚）。
+⇒ **走排针 / 面包板**：库仓已有件 **`TFTSPI1.9in`**（"8Pin 1.9inch TFT LCD"，8 脚在**短边** ✓）。
+
+文件：`pixel-display-breadboard.fzz`（生成器 `build_display_bb.py`、预览
+`pixel-display-breadboard_preview.png`、判据 `display-nets.py`）。
+
+| 件 | 落地孔 | 说明 |
+|---|---|---|
+| `LCD1` `TFTSPI1.9in` | **3J…10J**（`connector0…7` 左→右）| GND / VCC / SCL / SDA / RES / DC / CS / BLK；本体往下盖住板子中段 |
+| `U2` `CH32V203C8T6`（nanoCH32V203）| **悬空**（浮放在板子右边 x≈600…784）| 8 根杜邦线（脚 → 孔）|
+
+| 网 | 屏 | nano 脚 | 板上排针 |
+|---|---|---|---|
+| `GND` | `connector0`（pin 1）| `connector22`（VSS_1）| J5-20 |
+| `3V3` | `connector1`（pin 2）| `connector23`（VDD_VIO_1）| J5-2 |
+| `SCK` | `connector2`（pin 3）| `connector25`（PB13 = SPI2_SCK）| J6-17 |
+| `MOSI` | `connector3`（pin 4）| `connector27`（PB15 = SPI2_MOSI）| J6-15 |
+| `RESET` | `connector4`（pin 5）| `connector21`（PB11）| J5-18 |
+| `DC` | `connector5`（pin 6）| `connector20`（PB10）| J5-17 |
+| `CS` | `connector6`（pin 7）| `connector24`（PB12）| J6-18 |
+| `BLK` | `connector7`（pin 8）| `connector45`（PB9）| J5-3 |
+
+★ 这 6 根信号脚和 WCH 官方 `SPI_LCD` 例程（`LCD_LED=PB9, DC=PB10, RST=PB11, CS=PB12, SCK=PB13,
+MOSI=PB15`）**逐脚一致** ✓ ⇒ 官方例程搬过来就能点。
+⚠ 屏逻辑 **3.3 V**：`VCC` 接 `3V3`（J5-2），别接 `5V_USB`；`BLK` 接 PB9 可 PWM 调光。
+
+走线：8 根各自一条**横道**（y = 19.5…34.2，全在板顶边/nano 顶边之**上**）；`U2` 第一排脚（y=45）
+从脚往上→左→下落进孔；第二排脚（y=137.9）先**往下**出模块（y=152/160/164）→左→上→左→下落。
+（横道顺序是搜出来的：按列号排会多 6 个交叉，22 → **16** ✓；三条绕行 y 必须各不相同，
+否则三段共线 ⇒ `bb_compare` 报「重叠」✗。）
+
+闸门：`bb_probe … --nets=display-nets.py` ⇒ **8/8 张网** ✓；`bb_precheck` ①–⑨ ✓；
+`bb_compare` ⇒ 交叉 **16**、**搭线 0 / 穿元件 0 / 重叠 0 / 斜线 0 / 遮挡 0 / 端点压插脚孔 0**；
+`render_bb` 脚位自检 8 只脚全落孔（最大 Δ=0.22 单位 ✓）。
+
+固件备注（CH32V203 + ST7789 170×320）：`CASET` 列 **35…204**（0x23…0xCC）、`RASET` 行 0…319；
+4 线 SPI 走 **SPI2**（PB13/PB15），发像素用 **DMA1 通道 5**；**SRAM 只有 20 KB**（170×320×2 B =
+108.8 KB 放不下帧缓冲）⇒ 热力图按**格子**刷（或条带双缓冲）；全屏 170×320 @36 MHz 约 24 ms。
+
 ### 0.4 还没定的（出 v1 摆位时再定）
 
 1. 板尺寸 / 安装孔 / 装哪（v0 §4.3 未答）；
