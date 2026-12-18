@@ -147,8 +147,10 @@ R100B_HOLES = ("pin22A", "pin26A")
 R10KB_HOLES = ("pin26B", "pin30B")
 RELAY_WIRES = [
     #   ⚠ 别在 `R10kb` 两条腿之间再拉一根 `DATA_C` 线 —— 电阻本身就是那两点之间的连接 ✗（会短掉它）
-    ("5V",       "pin30B", "pin34B"),    # R10kb 右腿 → col 34（避开 LED1 那 3 列 ✗）
-    ("5V",       "pin34B", "pin34Y"),    # col 34 下半个 → Y 轨（col 34 有轨孔 ✓）
+    # ★ 2026-12-19「一孔一样东西」：`30B` 是 R10kb 的腿、`34B` 又被两根线共用 ✗
+    #   ⇒ 改走同一铜片的**另一颗孔**：`30C`（col 30 A–E 那条）→ `34C`；`34D` → Y 轨 ✓
+    ("5V",       "pin30C", "pin34C"),    # R10kb 右腿那条（30B）→ col 34（避开 LED1 那 3 列 ✗）
+    ("5V",       "pin34D", "pin34Y"),    # col 34 下半个的另一颗孔 → Y 轨（col 34 有轨孔 ✓）
     ("5V",       "pin51I", "pin51Y"),    # U3 VDD → Y 轨（col 51 在 51…55 那组 ✓）
     ("GND",      "pin53I", "pin53Z"),    # U3 VSS → Z 轨
     ("LED_DIN2", "pin49B", "pin59B"),    # U3 PC6(col 49 下半) → LED2 DI(col 59 下半)
@@ -649,14 +651,52 @@ def build(cfg):
 
     wires = []
     wires_all = WIRES + cfg.get("wires", [])
+    # ★★ 2026-12-19「一孔一样东西」：`DATA_B` 那根线的起点 `pin11C` 其实是 **U2 的脚**
+    #   （connector19 = PD6）✗ —— `col 11` 那条 A–E 铜片上 4 个孔：11D/11E 在 U2 本体底下、
+    #   11A/11B 被 R100/R10k 的腿占着 ⇒ **腾不出孔**给导线。
+    #   ⇒ 这根线改成**夹在 U2 的 pin 上**（`breadboard` 层，不占孔 —— 跟 U2 nano 那几根杜邦线一样 ✓）。
     for k, (net, a, b) in enumerate(wires_all):
         mi = MI_WIRE0 + k
+        if a == "pin11C":
+            wires.append(wire_seg(mi, hole_xy(a), hole_xy(b), NET_COLOR[net],
+                                  ("connector19", MI["U2"], "breadboard"),
+                                  (b, BOARD_MI, "breadboardbreadboard")))
+            plug(b, "connector1", mi, "breadboardWire")
+            spec = ('<connect connectorId="pin11C" modelIndex="%s" '
+                    'layer="breadboardbreadboard"/>' % BOARD_MI)
+            extra = (spec + '\n                                <connect connectorId="connector0" '
+                     'modelIndex="%d" layer="breadboardWire"/>' % mi)
+            parts = [p.replace(spec, extra) if ("<title>U2</title>" in p) else p
+                     for p in parts]
+            continue
         wires.append(wire_block(mi, a, b, NET_COLOR[net]))
         plug(a, "connector0", mi, "breadboardWire")
         plug(b, "connector1", mi, "breadboardWire")
     mi = MI_WIRE0 + len(wires_all)
     nseg = 0
     for net, a, bends, b in BENT:
+        if a == "pin26C":
+            # ★★ 2026-12-19「一孔一样东西」：relay 版那根 `DATA_C` 的起点 `pin26C` 也是 U1 的脚
+            #   （connector19 = PD6）—— col 26 那条 A–E 铜片同样被 R100b/R10kb 占满（D/E 在 U1 本体底下）
+            #   ⇒ 跟 `DATA_B` 一样：线**夹在 pin 上**（`breadboard` 层，不占孔 ✓）。
+            pts = [hole_xy(a)] + list(bends) + [hole_xy(b)]
+            for k in range(len(pts) - 1):
+                c0 = ("connector19", MI["U1"], "breadboard") if k == 0 else \
+                     ("connector1", mi + k - 1, "breadboardWire")
+                c1 = (b, BOARD_MI, "breadboardbreadboard") if k == len(pts) - 2 else \
+                     ("connector0", mi + k + 1, "breadboardWire")
+                wires.append(wire_seg(mi + k, pts[k], pts[k + 1], NET_COLOR[net], c0, c1))
+            n = len(pts) - 1
+            plug(b, "connector1", mi + n - 1, "breadboardWire")
+            spec = ('<connect connectorId="pin26C" modelIndex="%s" '
+                    'layer="breadboardbreadboard"/>' % BOARD_MI)
+            extra = (spec + '\n                                <connect connectorId="connector0" '
+                     'modelIndex="%d" layer="breadboardWire"/>' % mi)
+            parts = [p.replace(spec, extra) if ("<title>U1</title>" in p) else p
+                     for p in parts]
+            mi += n
+            nseg += n
+            continue
         xml, n = bent_wire(mi, a, bends, b, NET_COLOR[net])
         wires.append(xml)
         plug(a, "connector0", mi, "breadboardWire")

@@ -10,8 +10,11 @@ r"""**「主控 + 配电」**面包板图（`U2` nanoCH32V203 → `U1` CH32V003 
 |---|---|---|
 | `U2` nanoCH32V203（52×30 mm）| 浮放在 col 10…29 上方 | **整块悬空**（用户：左排 A1–A4 也不用插 ✓）→ 4 根母对母杜邦线：`G`(connector46) / `5V`(49) / `A9`(29) / `A10`(30) |
 | `U1` CH32V003F4U6（20 脚转接板）| col 35…44 | `chain-master.hex`；VDD=(39,G)、VSS=(41,G)、PD2=(40,C)、PD5=(43,C)、PD6=(44,C)、PD1=(38→39,C) |
-| `J1` / `J2` 5 V 输出 | col 46/47、48/49（row J）| `PinHeader-1x2`（转 90°：pin1=5V、pin2=GND）|
-| `J3` 链首 | col 51/52/53（row J）| `SH-1.0-3P-V`（与像素板 J1/J2 同脚序：1=5V、2=GND、3=DATA）|
+| `J1` / `J2` 5 V 输出 | col 46/47、48/49（**row F**）| `PinHeader-1x2`（转 90°：pin1=5V、pin2=GND）|
+| `J3` 链首 | col 51/52/53（**row F**）| `SH-1.0-3P-V`（与像素板 J1/J2 同脚序：1=5V、2=GND、3=DATA）|
+
+★ **一孔一样东西**（2026-12-19）：件脚插 **row F**（J1/J2/J3）；导线插**同列 row J**。
+  U1 转接板的脚在 row G / row C ⇒ 导线分别插同列 **row J**（`39J`/`41J`）和 **row B**（`44B`/`43B`/`40B`）。
 
 ★ 为什么 `U2` 只有一排能插：它两排排针相距 **26.25 mm ≈ 10.33 格**（不是 2.54 的整数倍）
   ⇒ 单块 830（孔条 7.62 mm）插不进 ✗；两块 SYB‑120 并排也插不进（要整数格才行 ✗，对比
@@ -53,16 +56,20 @@ MI_WIRE0 = 90023101
 COLOR_NET = {"5V": "#cc1414", "GND": "#404040", "UA": "#1f9d9d", "UB": "#8f4fd6",
              "CHAIN_DATA": "#418dd9"}
 
+# ★★ 2026-12-19「一孔一样东西」：**件脚一行、导线同一铜片的另一颗孔** ✓
+#   J1/J2/J3 的脚改插 **row F**（原来 row J）⇒ 导线插同列 **row J**（这两条就是原来那些孔 ✓）；
+#   U1 转接板脚在 row G → 导线插同列 **row J**（`pin39J` / `pin41J`）；
+#   它的 row C 脚 → 导线插同列 **row B**（见下面 `BENT` 的终点 `pin44B/43B/40B`）。
 # ── 孔 → 孔 的直跳线 ───────────────────────────────────────────────────────────
 HOLE_WIRES = [
-    ("5V",  "pin46J", "pin46Y"),      # J1.1
-    ("GND", "pin47J", "pin47Z"),      # J1.2
-    ("5V",  "pin48J", "pin48Y"),      # J2.1
-    ("GND", "pin49J", "pin49Z"),      # J2.2
-    ("5V",  "pin51J", "pin51Y"),      # J3.1
-    ("GND", "pin52J", "pin52Z"),      # J3.2
-    ("5V",  "pin39G", "pin39Y"),      # U1 VDD
-    ("GND", "pin41G", "pin41Z"),      # U1 VSS
+    ("5V",  "pin46J", "pin46Y"),      # J1.1（J1 的脚在 46F）
+    ("GND", "pin47J", "pin47Z"),      # J1.2（47F）
+    ("5V",  "pin48J", "pin48Y"),      # J2.1（48F）
+    ("GND", "pin49J", "pin49Z"),      # J2.2（49F）
+    ("5V",  "pin51J", "pin51Y"),      # J3.1（51F）
+    ("GND", "pin52J", "pin52Z"),      # J3.2（52F）
+    ("5V",  "pin39J", "pin39Y"),      # U1 VDD（脚在 39G）
+    ("GND", "pin41J", "pin41Z"),      # U1 VSS（脚在 41G）
     ("5V",  "pin58W", "pin58Y"),      # 5V 轨：下轨 W 并到上轨 Y
     ("GND", "pin60X", "pin60Z"),      # GND 轨：下轨 X 并到上轨 Z
 ]
@@ -76,27 +83,27 @@ BENT = [
     # G（右排第 1 脚）→ 下轨 X（col 34）
     ("GND", ("pin", "U2", "connector46"),
      [(90.0, 163.0), (306.0, 163.0)], (306.0, 171.0), "pin34X"),
-    # UA = A9 → U1.PD6（col 44, row C）
+    # UA = A9 → U1.PD6 那一列（col 44）的同片孔 **row B**（脚在 44C）
     ("UA",  ("pin", "U2", "connector29"),
-     [(153.0, 153.0), (396.0, 153.0), (396.0, 130.5)], (396.0, 126.0), "pin44C"),
-    # UB = A10 → U1.PD5（col 43, row C）
+     [(153.0, 153.0), (396.0, 153.0)], (396.0, 135.0), "pin44B"),
+    # UB = A10 → U1.PD5 那列（col 43）的 row B（脚在 43C）
     ("UB",  ("pin", "U2", "connector30"),
-     [(162.0, 158.0), (387.0, 158.0), (387.0, 130.5)], (387.0, 126.0), "pin43C"),
-    # CHAIN_DATA = J3.3 → U1.PD2（col 40, row C）：从转接板右边绕到下面
+     [(162.0, 158.0), (387.0, 158.0)], (387.0, 135.0), "pin43B"),
+    # CHAIN_DATA = J3.3（53F）→ 同列 53J → 绕到 U1.PD2 那列（col 40）的 row B（脚在 40C）
     ("CHAIN_DATA", ("hole", "pin53J"),
-     [(477.0, 49.5), (400.5, 49.5), (400.5, 131.5), (360.0, 131.5)], (360.0, 126.0),
-     "pin40C"),
+     [(477.0, 49.5), (400.5, 49.5), (400.5, 141.0), (360.0, 141.0)], (360.0, 135.0),
+     "pin40B"),
 ]
 
 NOTES = [
     "★ 主控 + 配电（2026-12-17）：U2 nanoCH32V203 → U1 CH32V003（5 V 线驱动，避开 VIH 3.5 V）→ J3 链首",
     "① U2：5 V 从它自己的 USB-C 进来（台架小电流）；另一只 USB-C（USBD PA11/PA12）接手机只传数据、不取电",
-    "② U2 整块悬空（不插孔）→ 4 根母对母杜邦线：G→X 轨(34,X) ｜ 5V→W 轨(33,W) ｜ A9→U1.PD6(44,C) ｜ "
-    "A10→U1.PD5(43,C)",
-    "③ U1 CH32V003 转接板（col 35–44）：VDD=(39,G)→Y ｜ VSS=(41,G)→Z ｜ PD2=(40,C) 出链 DATA ｜ "
-    "SWIO 烧录孔 =(39,C)、PD5=(43,C)、PD6=(44,C)",
-    "④ J1/J2 = 2 路 5 V 输出（PinHeader-1x2，pin1=5V、pin2=GND）；J3 = 链首 SH-1.0-3P-V（1=5V、2=GND、3=DATA，"
-    "与像素板 J1/J2 同脚序）",
+    "② U2 整块悬空（不插孔）→ 4 根母对母杜邦线：G→X 轨(34,X) ｜ 5V→W 轨(33,W) ｜ A9→U1.PD6(44,B) ｜ "
+    "A10→U1.PD5(43,B)",
+    "③ U1 CH32V003 转接板（col 35–44）：脚 VDD=(39,G)、VSS=(41,G)、PD2=(40,C)、PD5=(43,C)、PD6=(44,C)；"
+    "导线接同片孔 (39,J)/(41,J) 和 (40,B)/(43,B)/(44,B)；SWIO 烧录孔 =(39,C)",
+    "④ J1/J2 = 2 路 5 V 输出（PinHeader-1x2，脚在 46F/47F、48F/49F，线在 46J..49J）；"
+    "J3 = 链首 SH-1.0-3P-V（脚 51F/52F/53F，线 51J/52J/53J；1=5V、2=GND、3=DATA）",
     "⑤ 上下轨要并：5V (58,W)->(58,Y) ｜ GND (60,X)->(60,Z)（X/Z、W/Y 本来是两张网）",
     "⑥ U2 两排排针 26.25 mm ≈ 10.33 格（非 2.54 整数倍）→ 插不进 830 的孔条；两块 SYB-120 并排也不行",
     "⑦ 链协议/时序见 firmware/chain-iap/README.md §5；U2↔U1 的 UART 桥（UA/UB）固件还没写",
@@ -207,8 +214,8 @@ def main():
         ax0, ay0 = anc_j2["connector0"]
         hx = 9.0 * col
         tf = ('m11="0" m12="-1" m13="0" m21="1" m22="0" m23="0" '
-              'm31="%s" m32="%s" m33="1"' % (num(hx - ay0), num(45.0 + ax0)))
-        h0, h1 = "pin%dJ" % col, "pin%dJ" % (col + 1)
+              'm31="%s" m32="%s" m33="1"' % (num(hx - ay0), num(81.0 + ax0)))
+        h0, h1 = "pin%dF" % col, "pin%dF" % (col + 1)      # ★ 脚落 row F（线在 row J ✓）
         parts.append(lib_part("PinHeader-1x2", ttl, MI[ttl], (0.0, 0.0),
                               [("connector0", h0), ("connector1", h1)], transform=tf))
         plug(h0, "connector0", MI[ttl], "breadboard")
@@ -216,10 +223,10 @@ def main():
 
     # ── J3：SH-1.0-3P-V 链首 ────────────────────────────────────────────────────
     ax0, ay0 = anc_j3["connector0"]
-    j3_xy = (9.0 * J3_COL - ax0, 45.0 - ay0)
+    j3_xy = (9.0 * J3_COL - ax0, 81.0 - ay0)            # ★ 脚落 row F（线在 row J ✓）
     j3_conns = []
     for k in range(3):
-        hole = "pin%dJ" % (J3_COL + k)
+        hole = "pin%dF" % (J3_COL + k)
         j3_conns.append(("connector%d" % k, hole))
         plug(hole, "connector%d" % k, MI["J3"], "breadboard")
     parts.append(lib_part("SH-1.0-3P-V", "J3", MI["J3"], j3_xy, j3_conns))

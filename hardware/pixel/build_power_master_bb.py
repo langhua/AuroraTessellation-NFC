@@ -11,7 +11,7 @@ r"""**「主控（烧录板）＋ 配电（4 路）」合并板**（同为一块
     `J1`(46/47) 撞 `F4`、`J2`(48/49) 撞 `J4`，轨 `W` 上 col 33 两边也要用。
   ⇒ **配电板一个字不动**，只把主控那半边挪到空列里：
     `U1` → **col 53…62**（配电板够不到的右端，A–E / F–J 两边都空）；
-    `M_J1` → 34J/35J；`M_J2` → 16J/17J；`M_J3` → 48A/49A/50A（A–E 半区 row A）（都是配电板没占的列）；
+    `M_J1` → 34F/35F；`M_J2` → 16F/17F；`M_J3` → 48E/49E/50E（A–E 半区 row E）（都是配电板没占的列）；
     `M_U2`（nanoCH32V203，本来就悬空）→ 浮放在**板子下面**。
   ⇒ 主控那 **35 根线全部重布**（配电板那 18 根原样不动 ✓）。
 
@@ -19,11 +19,11 @@ r"""**「主控（烧录板）＋ 配电（4 路）」合并板**（同为一块
 
 | 件 | 孔 | 备注 |
 |---|---|---|
-| 配电板 11 件 | row F，列 3…49 | 与 `pixel-power-breadboard.fzz` **完全一致** ✓ |
+| 配电板 11 件 | **row J**（线在 row F），列 3…49 | 与 `pixel-power-breadboard.fzz` **完全一致** ✓ |
 | `M_U1` `CH32V003F4U6` | col 51…60（C 行 10 脚 ＋ G 行 10 脚）| 原 col 35…44 **右移 16 列**（dx=+144）|
-| `M_J1` `PinHeader-1x2` | 34J / 35J | 原 46J/47J（dx=−108）|
-| `M_J2` `PinHeader-1x2` | 16J / 17J | 原 48J/49J（dx=−288）|
-| `M_J3` `SH-1.0-3P-V` | 48A / 49A / 50A | **链首**（放 A–E 半区：原来 row J 会压 `C_BULK`） |
+| `M_J1` `PinHeader-1x2` | 34F / 35F（线在 34J/35J）| 原 46F/47F（dx=−108）|
+| `M_J2` `PinHeader-1x2` | 16F / 17F（线在 16J/17J）| 原 48F/49F（dx=−288）|
+| `M_J3` `SH-1.0-3P-V` | 48E / 49E / 50E（线在 48D/49D/50D）| **链首**（A–E 半区 row E；body 76.5…112.5 往上长）|
 | `M_U2` `CH32V203C8T6` | 悬空（浮放在**板子右边** x≈600…784）| 4 根杜邦线：G→(61,X)、5V→(59,W)、A9→(62,C)、A10→(61,C) |
 
 线（新加的 10 根直跳线 ＋ 5 根折线）：
@@ -66,23 +66,27 @@ MOVE = {
     #    （原来放 row J 时压着 `C_BULK` 1.47 mm ✗，而且 DATA 脚那一列下面全是 PPTC 本体）
     "U1": ("M_U1", ["pin%dG" % (62 - i) for i in range(10)] +
                    ["pin%dC" % (53 + i) for i in range(10)]),      # 20 脚（EPAD 不在面包板视图里）
-    "J1": ("M_J1", ["pin34J", "pin35J"]),
-    "J2": ("M_J2", ["pin16J", "pin17J"]),
-    "J3": ("M_J3", ["pin48A", "pin49A", "pin50A"]),   # ★ 让开配电那半的竖线列（3..47）和轨并线（51/52）✓
+    # ★★ 2026-12-19「一孔一样东西」：
+    #   M_J1/M_J2 的线是接**上轨** Y/Z（在脚上面）⇒ 脚插 **row F**、线插同列 **row J** ✓；
+    #   M_J3 放 **A–E 半区 row E**（body 76.5…112.5，往**上**长）⇒ 线插同列 **row D**，
+    #   再往下接 W/X 轨（不跨过自己的脚孔 ✓）。
+    "J1": ("M_J1", ["pin34F", "pin35F"]),
+    "J2": ("M_J2", ["pin16F", "pin17F"]),
+    "J3": ("M_J3", ["pin48E", "pin49E", "pin50E"]),
 }
 #  U2 = nanoCH32V203：整块悬空 ⇒ 只挪位置（原来 (83.342, 38.342)）
 U2_XY = (600.0, 38.342)     # ★ 浮放在板子**右边**（放板子下面时，系统总图里那些跨板线会压着它 ✗）
 
 # ── 新加的直跳线（孔↔孔）─────────────────────────────────────────────────────
 HOLE_WIRES = [
-    ("5V_IN", "pin57G", "pin57Y"),      # M_U1 VDD
-    ("GND",   "pin59G", "pin59Z"),      # M_U1 VSS
-    ("5V_IN", "pin34J", "pin34Y"),      # M_J1.1
-    ("GND",   "pin35J", "pin35Z"),      # M_J1.2
-    ("5V_IN", "pin16J", "pin16Y"),      # M_J2.1
-    ("GND",   "pin17J", "pin17Z"),      # M_J2.2
-    ("5V_IN", "pin48A", "pin48W"),      # M_J3.1 → W 轨
-    ("GND",   "pin49A", "pin49X"),      # M_J3.2 → X 轨
+    ("5V_IN", "pin57J", "pin57Y"),      # M_U1 VDD（脚在 57G）
+    ("GND",   "pin59J", "pin59Z"),      # M_U1 VSS（脚在 59G）
+    ("5V_IN", "pin34J", "pin34Y"),      # M_J1.1（脚在 34F）
+    ("GND",   "pin35J", "pin35Z"),      # M_J1.2（脚在 35F）
+    ("5V_IN", "pin16J", "pin16Y"),      # M_J2.1（脚在 16F）
+    ("GND",   "pin17J", "pin17Z"),      # M_J2.2（脚在 17F）
+    ("5V_IN", "pin48D", "pin48W"),      # M_J3.1 → W 轨（脚在 48E）
+    ("GND",   "pin49D", "pin49X"),      # M_J3.2 → X 轨（脚在 49E）
     # ★ 轨并线挪到 col 51 / 52（`J4` 与 `M_U1` 之间那条空列 ✓）：原来放 58/60 列时，
     #   这两根竖线正好从 `M_U1`（col 53…62）的脚上穿过去 ⇒ `bb_compare` 报「遮挡接线孔」✗。
     ("5V_IN", "pin51W", "pin51Y"),      # 轨并线 W↔Y（主控 5V → 配电板 W）
@@ -91,11 +95,11 @@ HOLE_WIRES = [
 
 NOTES = [
     "★ 主控（烧录板）＋ 配电（4 路）**合并板**（2026-12-18 用户定）：一块 830 装下两块 —— 配电板那一半**一个字没动**，主控挪列",
-    "① 配电板（row F，col 3…49）：5V_IN → 470µF+100nF → 4×0.5A PPTC → J1…J4（2P 座，1=CHk_5V、2=GND）",
-    "② 主控：M_U2 nanoCH32V203（浮放在板右边，4 根杜邦线）→ M_U1 CH32V003（col 53…62，5V 线驱动）→ M_J3 链首 3P（48A/49A/50A）",
-    "③ 主控 5V/GND 先跳上轨 Y/Z（M_U1 57G/59G、M_J1 34J/35J、M_J2 16J/17J），再用 51W-51Y、52X-52Z 两根并进配电板的 W/X",
+    "① 配电板：件脚插 row J（col 3…49）、导线插同列 row F；5V_IN → 470µF+100nF → 4×0.5A PPTC → J1…J4（2P 座，1=CHk_5V、2=GND）",
+    "② 主控：M_U2 nanoCH32V203（浮放在板右边，4 根杜邦线）→ M_U1 CH32V003（col 53…62，5V 线驱动）→ M_J3 链首 3P（脚 48E/49E/50E）",
+    "③ 主控 5V/GND 上轨 Y/Z：M_U1 脚 57G/59G → 线 57J/59J；M_J1 脚 34F/35F → 线 34J/35J；M_J2 脚 16F/17F → 线 16J/17J；再 51W-51Y、52X-52Z 并进 W/X",
     "④ 5V 由主控 USB-C 供（用户定）：主控 5V 与配电板 5V_IN 是同一张网；JIN 端子只当备用/监测，**外面不接 5V**",
-    "⑤ M_U2 杜邦线：G→(61,X) ｜ 5V→(59,W) ｜ A9→(62,C)=M_U1.PD6 ｜ A10→(61,C)=M_U1.PD5 ｜ M_J3.3(50A)→(58,C)=M_U1.PD2（链 DATA）",
+    "⑤ M_U2 杜邦线：G→(61,X) ｜ 5V→(59,W) ｜ A9→(62,B) ｜ A10→(61,B)（同片孔，脚在 C 行）｜ M_J3.3 线孔(50D)→(58,B)（链 DATA）",
     "⑥ 原来的两块板（pixel-power-breadboard / pixel-master-breadboard）仍单独留着；网表见 power-master-nets.py",
 ]
 
@@ -361,14 +365,15 @@ def main():
     j3 = ms_parts["J3"]
     a9, a10 = pin_xy(u2, "connector29"), pin_xy(u2, "connector30")
     p5v, pgnd = pin_xy(u2, "connector49"), pin_xy(u2, "connector46")
-    pd2 = B1.hole_xy("pin58C")        # M_U1.PD2 = connector15（原 40C → +18 ⇒ 58C ✓）
+    # ★ 2026-12-19「一孔一样东西」：M_U1 的 C 行脚（53C…62C）⇒ 导线插**同列 row B**
+    #   （`58B` 等）—— 同一 5 孔铜片 ✓（原来直接插在 58C 的脚孔上 ✗）
+    pd2 = B1.hole_xy("pin58B")        # M_U1.PD2 那一列（58）的 row B
 
-    # 链 DATA：M_J3.3 的孔 (47A) → M_U1.PD2 的孔 (58C)。
+    # 链 DATA：M_J3.3 的线孔 (50D) → M_U1.PD2 那列的 58B。
     #   ★ 两头都声明成**孔**（不是件脚）⇒ `bb_compare` 才认得出两头在哪两颗孔 ✓
-    #     （声明成件脚时它以为线从孔外面过来，会报「遮挡接线孔 pin47A」✗）
-    h47a = B1.hole_xy("pin50A")
-    mi = wire_holes_path(insts, mi, [h47a, (h47a[0], 152.0), (pd2[0], 152.0), pd2],
-                         col["CHAIN_DATA"], "pin50A", "pin58C")
+    h50d = B1.hole_xy("pin50D")
+    mi = wire_holes_path(insts, mi, [h50d, (h50d[0], 140.0), (pd2[0], 140.0), pd2],
+                         col["CHAIN_DATA"], "pin50D", "pin58B")
     n_wire += 3
     # U2 的 4 根杜邦线：脚 → 下去 → 横走 → 竖着上去 → 目标
     mi = wire_to_hole(insts, mi, [pgnd, (pgnd[0], 170.0), (549.0, 170.0), B1.hole_xy("pin61X")],
@@ -377,12 +382,12 @@ def main():
     mi = wire_to_hole(insts, mi, [p5v, (p5v[0], 196.0), (531.0, 196.0), B1.hole_xy("pin59W")],
                       col["5V_IN"], ("connector49", u2), "pin59W")
     n_wire += 3
-    p62c, p61c = B1.hole_xy("pin62C"), B1.hole_xy("pin61C")   # PD6=62C、PD5=61C
-    mi = wire_to_hole(insts, mi, [a9, (a9[0], 150.0), (p62c[0], 150.0), p62c], col["UA"],
-                      ("connector29", u2), "pin62C")
+    p62b, p61b = B1.hole_xy("pin62B"), B1.hole_xy("pin61B")   # PD6 那列(62)/PD5 那列(61) 的 row B
+    mi = wire_to_hole(insts, mi, [a9, (a9[0], 150.0), (p62b[0], 150.0), p62b], col["UA"],
+                      ("connector29", u2), "pin62B")
     n_wire += 3
-    mi = wire_to_hole(insts, mi, [a10, (a10[0], 162.0), (p61c[0], 162.0), p61c], col["UB"],
-                      ("connector30", u2), "pin61C")
+    mi = wire_to_hole(insts, mi, [a10, (a10[0], 162.0), (p61b[0], 162.0), p61b], col["UB"],
+                      ("connector30", u2), "pin61B")
     n_wire += 3
 
     nholes = rebuild_board(insts, board)
