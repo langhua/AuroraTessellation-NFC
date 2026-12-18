@@ -10,8 +10,13 @@ r"""**主控 ＋ 1.9″ 屏点亮台架**的面包板图 —— `pixel-display-b
 
 | 件 | 孔 | 备注 |
 |---|---|---|
-| `LCD1` `TFTSPI1.9in` | `3J…10J`（`connector0…7` 左→右）| GND / VCC / SCL / SDA / RES / DC / CS / BLK |
+| `LCD1` `TFTSPI1.9in` | **`3F…10F`**（`connector0…7` 左→右）| GND / VCC / SCL / SDA / RES / DC / CS / BLK；本体往**下**甩到板外 |
 | `U2` `CH32V203C8T6` | 悬空（浮放在板子右边 x≈600…784）| 8 根杜邦线（脚 → 孔）|
+
+★ **一孔一样东西**（2026-12-19 用户：「面包板的每个孔，只允许接一根线」✓）：
+  屏脚插 **row F**，导线插**同列 row J**（`3J…10J`）—— 同列 F–J 是一条 5 孔铜片 ⇒ 电气还是同一张网 ✓，
+  但**没有哪个孔插了两样** ✓（`bb_precheck` ⑩ 就是查这个：`pin3F` 是 LCD1 的脚、`pin3J` 是导线端点）。
+  ✗ 不能像原来那样把线和脚都放 `3J`（一个孔只有一根弹片，实物插不进去）。
 
 脚位（`U2` 的 connector 号 → 板上排针，见 `.fzp` 的 40 只排针）：
   `connector22` = J5-20（GND）｜`connector23` = J5-2（3V3）｜`connector25` = J6-17（PB13）
@@ -21,7 +26,7 @@ r"""**主控 ＋ 1.9″ 屏点亮台架**的面包板图 —— `pixel-display-b
    MOSI=PB15` **逐脚一致** ✓。
 
 走线：8 根线各自一条**横道**（`lane` = 19.5…34.2，全在板子顶边以**上**、nano 顶边之上）
-  · `U2` 第一排脚（y=45）⇒ 从脚往上到 lane → 左 → 下落进屏的孔 ✓（3 段）
+  · `U2` 第一排脚（y=45）⇒ 从脚往上到 lane → 左 → 下落进导线的孔（row J）✓（3 段）
   · `U2` 第二排脚（y=137.9）⇒ 先**往下**出模块（y=`ky` = 150/156/162）→ 左到 x=K → 上到 lane
     → 左 → 下落（5 段）（★ 不往上穿：往上会横穿 nano 的板面 ✗；三条 `ky` 必须各不相同 ✓）
 
@@ -59,9 +64,13 @@ U2_XY = (600.0, 38.342)
 MI = {"LCD": 90027101, "U2": 90027102}
 MI_WIRE0 = 90027201
 
-# 屏的 8 只脚 → 孔（row J，col 3…10）
+# 屏的 8 只脚 → 孔（**row F**，col 3…10）；导线接**同列 row J** 的孔（同一 5 孔铜片 ✓）
+#   ★ 2026-12-19 用户：「面包板的每个孔，只允许接一根线」—— 一个孔只能插**一样**东西 ✓
+#   ⇒ 屏脚插 row F、本体往**下**甩到板外（row J 那些孔在它上面、没被压住 ✓）；
+#     导线插同列 row J 的孔（F–J 是一条铜片 ⇒ 电气上还是同一张网 ✓）。
 LCD_COL0 = 3
-LCD_HOLES = ["pin%dJ" % (LCD_COL0 + i) for i in range(8)]
+LCD_HOLES = ["pin%dF" % (LCD_COL0 + i) for i in range(8)]
+WIRE_HOLES = ["pin%dJ" % (LCD_COL0 + i) for i in range(8)]
 
 # (网, 屏的 connector, U2 的 connector, 横道 y, 绕行 x, 绕行 y（第一排脚 = None, None）)
 #   ★ 三根第二排脚的「绕行 y」必须各不相同：同一条 y 上三段共线 ⇒ `bb_compare` 报「重叠」✗
@@ -81,11 +90,12 @@ WIRES = [
 
 NOTES = [
     "★ 主控 + 1.9 寸屏点亮台架（2026-12-19）：屏 = 库仓件 TFTSPI1.9in（ST7789、170x320、8 脚 2.54 排针、脚在短边）",
-    "① 屏插 row J 的 col 3…10（左→右 = GND VCC SCL SDA RES DC CS BLK = connector0…7），本体往下盖住板子中段",
+    "① 屏脚插 row F 的 col 3…10（左→右 = GND VCC SCL SDA RES DC CS BLK = connector0…7），本体往下甩到板子外",
     "② 主控 U2 = nanoCH32V203（浮放在板子右边）：GND→J5-20、3V3→J5-2、PB13→J6-17、PB15→J6-15、PB11→J5-18、PB10→J5-17、PB12→J6-18、PB9→J5-3",
-    "③ 8 根杜邦线：GND(22)、3V3(23)、SCK(25)、MOSI(27)、RESET(21)、DC(20)、CS(24)、BLK(45) = WCH 官方 SPI_LCD 例程那套脚位",
-    "④ BLK 接 PB9 可 PWM 调光；VCC 只接 3V3（别接 5V_USB）；屏逻辑 3.3V；走线各自一条横道 y=19.5…34.2（在板子上方）",
-    "⑤ 170x320 初始化：CASET 列 35…204（0x23…0xCC）、RASET 行 0…319；横屏换个向就是 Y 偏移 35",
+    "③ 8 根杜邦线接**同列 row J** 的孔（3J…10J）—— 同列 F–J 是一条 5 孔铜片；一个孔只插一样东西",
+    "④ 脚位：GND(22)、3V3(23)、SCK(25)、MOSI(27)、RESET(21)、DC(20)、CS(24)、BLK(45) = WCH 官方 SPI_LCD 例程那套",
+    "⑤ BLK 接 PB9 可 PWM 调光；VCC 只接 3V3（别接 5V_USB）；屏逻辑 3.3V；走线各自一条横道 y=19.5…34.2（在板子上方）",
+    "⑥ 170x320 初始化：CASET 列 35…204（0x23…0xCC）、RASET 行 0…319；横屏换个向就是 Y 偏移 35",
 ]
 
 
@@ -200,7 +210,7 @@ def main():
     mi = MI_WIRE0
     nseg = 0
     for net, lcd_i, u2_cid, lane, kx, ky in WIRES:
-        hole = LCD_HOLES[lcd_i]
+        hole = WIRE_HOLES[lcd_i]             # ★ 导线插的孔（同列 row J）；屏脚在 row F（同一铜片 ✓）
         hp = B1.hole_xy(hole)
         px, py = PM.pin_xy(u2, u2_cid)
         pts = [(px, py)]
@@ -252,8 +262,8 @@ def main():
     print("件 3 个（板 1 + 屏 1 + 主控 1）｜导线 8 根 / %d 段｜用到孔 %d 颗"
           % (nseg, len(peers)))
     for net, lcd_i, u2_cid, lane, kx, ky in WIRES:
-        print("   %-6s LCD1.connector%d ← U2.%s（孔 %s，横道 y=%g%s）"
-              % (net, lcd_i, u2_cid, LCD_HOLES[lcd_i], lane,
+        print("   %-6s LCD1.connector%d（脚 %s）← 线在 %s ← U2.%s（横道 y=%g%s）"
+              % (net, lcd_i, LCD_HOLES[lcd_i], WIRE_HOLES[lcd_i], u2_cid, lane,
                  "，绕行 x=%g / y=%g" % (kx, ky) if kx else ""))
 
     cmd = [sys.executable, "-W", "ignore", str(TOOLS / "bb_legend3.py"),
@@ -264,7 +274,7 @@ def main():
     print("图例:", lines[0] if lines else res.stderr.strip())
     if res.returncode != 0:
         raise SystemExit("✗ bb_legend3 失败 rc=%d\n%s%s" % (res.returncode, res.stdout, res.stderr))
-    B1.add_notes(OUT, NOTES, y0=272.0)      # 屏本体下沿 ≈ y=259 ⇒ 脚注从 272 起 ✓
+    B1.add_notes(OUT, NOTES, y0=306.0)      # 屏本体下沿 ≈ y=295（插 row F 往板外甩）⇒ 脚注从 306 起 ✓
     print("wrote %s" % OUT)
     return 0
 
