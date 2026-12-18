@@ -83,15 +83,17 @@ HOLE_WIRES = [
     ("GND",   "pin17J", "pin17Z"),      # M_J2.2
     ("5V_IN", "pin45A", "pin45W"),      # M_J3.1 → W 轨
     ("GND",   "pin46A", "pin46X"),      # M_J3.2 → X 轨
-    ("5V_IN", "pin58W", "pin58Y"),      # 轨并线 W↔Y（主控 5V → 配电板 W）
-    ("GND",   "pin60X", "pin60Z"),      # 轨并线 X↔Z
+    # ★ 轨并线挪到 col 51 / 52（`J4` 与 `M_U1` 之间那条空列 ✓）：原来放 58/60 列时，
+    #   这两根竖线正好从 `M_U1`（col 53…62）的脚上穿过去 ⇒ `bb_compare` 报「遮挡接线孔」✗。
+    ("5V_IN", "pin51W", "pin51Y"),      # 轨并线 W↔Y（主控 5V → 配电板 W）
+    ("GND",   "pin52X", "pin52Z"),      # 轨并线 X↔Z
 ]
 
 NOTES = [
     "★ 主控（烧录板）＋ 配电（4 路）**合并板**（2026-12-18 用户定）：一块 830 装下两块 —— 配电板那一半**一个字没动**，主控挪列",
     "① 配电板（row F，col 3…49）：5V_IN → 470µF+100nF → 4×0.5A PPTC → J1…J4（2P 座，1=CHk_5V、2=GND）",
     "② 主控：M_U2 nanoCH32V203（浮放在板右边，4 根杜邦线）→ M_U1 CH32V003（col 53…62，5V 线驱动）→ M_J3 链首 3P（45A/46A/47A）",
-    "③ 主控 5V/GND 先跳上轨 Y/Z（M_U1 57G/59G、M_J1 34J/35J、M_J2 16J/17J），再用 58W-58Y、60X-60Z 两根并进配电板的 W/X",
+    "③ 主控 5V/GND 先跳上轨 Y/Z（M_U1 57G/59G、M_J1 34J/35J、M_J2 16J/17J），再用 51W-51Y、52X-52Z 两根并进配电板的 W/X",
     "④ 5V 由主控 USB-C 供（用户定）：主控 5V 与配电板 5V_IN 是同一张网；JIN 端子只当备用/监测，**外面不接 5V**",
     "⑤ M_U2 杜邦线：G→(61,X) ｜ 5V→(59,W) ｜ A9→(62,C)=M_U1.PD6 ｜ A10→(61,C)=M_U1.PD5 ｜ M_J3.3(47A)→(58,C)=M_U1.PD2（链 DATA）",
     "⑥ 原来的两块板（pixel-power-breadboard / pixel-master-breadboard）仍单独留着；网表见 power-master-nets.py",
@@ -198,6 +200,18 @@ def wire_path(insts, mi0, pts, color, pa, pb):
         insts.append(ET.fromstring(B1.wire_seg(mi0 + i, pts[i], pts[i + 1], color, c0, c1)))
     add_wire_ref(pa[1], pa[0], mi0, "connector0")
     add_wire_ref(pb[1], pb[0], mi0 + last, "connector1")
+    return mi0 + last + 1
+
+
+def wire_holes_path(insts, mi0, pts, color, hole_a, hole_b):
+    """折线：**两端都落在孔上**（孔↔孔）✓ —— 让 `bb_compare` 认得出「这根线的两头在哪两颗孔」"""
+    last = len(pts) - 2
+    for i in range(len(pts) - 1):
+        c0 = (hole_a, B1.BOARD_MI, "breadboardbreadboard") if i == 0 else \
+             ("connector1", mi0 + i - 1, "breadboardWire")
+        c1 = (hole_b, B1.BOARD_MI, "breadboardbreadboard") if i == last else \
+             ("connector0", mi0 + i + 1, "breadboardWire")
+        insts.append(ET.fromstring(B1.wire_seg(mi0 + i, pts[i], pts[i + 1], color, c0, c1)))
     return mi0 + last + 1
 
 
@@ -349,10 +363,12 @@ def main():
     p5v, pgnd = pin_xy(u2, "connector49"), pin_xy(u2, "connector46")
     pd2 = B1.hole_xy("pin58C")        # M_U1.PD2 = connector15（原 40C → +18 ⇒ 58C ✓）
 
-    # 链 DATA：M_J3.3 (47A) → M_U1.PD2 (58C)。走 A 行下面那条空带 ✓
+    # 链 DATA：M_J3.3 的孔 (47A) → M_U1.PD2 的孔 (58C)。
+    #   ★ 两头都声明成**孔**（不是件脚）⇒ `bb_compare` 才认得出两头在哪两颗孔 ✓
+    #     （声明成件脚时它以为线从孔外面过来，会报「遮挡接线孔 pin47A」✗）
     h47a = B1.hole_xy("pin47A")
-    mi = wire_to_hole(insts, mi, [h47a, (h47a[0], 152.0), (pd2[0], 152.0), pd2], col["CHAIN_DATA"],
-                      ("connector2", j3), "pin58C")
+    mi = wire_holes_path(insts, mi, [h47a, (h47a[0], 152.0), (pd2[0], 152.0), pd2],
+                         col["CHAIN_DATA"], "pin47A", "pin58C")
     n_wire += 3
     # U2 的 4 根杜邦线：脚 → 下去 → 横走 → 竖着上去 → 目标
     mi = wire_to_hole(insts, mi, [pgnd, (pgnd[0], 170.0), (549.0, 170.0), B1.hole_xy("pin61X")],
