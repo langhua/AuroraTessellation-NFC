@@ -21,7 +21,7 @@ r"""像素链**配电板（4 路）** 与 **T 节点小板** 的项目数据（�
 #   JIN     = KF301-5.08-2P（5V 输入：1=5V、2=GND）
 #   C_BULK  = 470 µF/10V 电解（core `MediumElectrolyticCapacitorModuleID`：connector1="+"、connector0="-"）
 #   C_HF    = 100 nF 0603（connector0="1"、connector1="2"）
-#   F1..F4  = PPTC-0.5A-1206（1→2 串在每一路上）
+#   F1..F4  = core `SparkFun-PowerIC-PTC-0603`（0603 / 0.5A / 16V；1→2 串在每一路上 ✓ 转 90° 插）
 #   J1..J4  = MX-1.25-2P-H（每路 2P 出线座：1=5V、2=GND）
 NETS = {
     "5V_IN": [("JIN", "1"), ("C_BULK", "+"), ("C_HF", "1"),
