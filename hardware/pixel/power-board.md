@@ -23,7 +23,13 @@
 | `F1…F4` | `PPTC-0.5A-1206` | 4 | 每路 0.5 A 自恢复保险丝（2× 额定） |
 | `J1…J4` | `MX-1.25-2P-H` | 4 | 每路 2P 出线座（**1 = 5V、2 = GND**） |
 
-### 0.2 网表（4 路，已落：`power-board-nets.py` ✓）
+### 0.2 网表（4 路，已落：`power-board-nets.py` ✓）＋ 面包板（`pixel-power-breadboard.fzz` ✓）
+
+面包板图（2026-12-18）：生成器 `build_power_bb.py`、预览 `pixel-power-breadboard_preview.png`。
+全部件排在 **row F**，下轨 **`W` = 5V_IN** ／ **`X` = GND**；摆位避开了轨孔缺列（8/14/20/26/32/38/44/50/56）。
+闸门：`bb_probe` 6/6 张网连通 ✓、`bb_precheck` ①–⑨ 全过 ✓、`render_bb` 26 件 / 24 段 ✓。
+
+**网表**：
 
 ```
 5V_IN : JIN.1, C_BULK.+, C_HF.1, F1.1, F2.1, F3.1, F4.1

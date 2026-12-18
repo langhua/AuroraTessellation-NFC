@@ -83,14 +83,19 @@ TNODE_EXPECT = {
     "NODE_DATA": {"X1.connector2", "PIG.connector2"},
 }
 
-# ── 颜色（Fritzing 官方配色表 breadboardView ✓；本板 PCB-only，只作备案）────────
+# ── 颜色（Fritzing 官方配色表 breadboardView ✓）────────────────────────────────
+#   ★ `COLOR` 的**键序 = 面包板图例的行序**（`bb_legend3` 读它 ✓）⇒ 只放**配电板那张图**
+#     上真有的 6 张网（4 路各给一个色，台架上好认 ✓）；T 节点板另放 `TNODE_COLOR` ✓
 COLOR = {
     "5V_IN": "#cc1414",
     "GND": "#404040",
-    "CH1_5V": "#cc1414",
-    "CH2_5V": "#cc1414",
-    "CH3_5V": "#cc1414",
-    "CH4_5V": "#cc1414",
+    "CH1_5V": "#ef6100",
+    "CH2_5V": "#a37911",
+    "CH3_5V": "#33ffc5",
+    "CH4_5V": "#ab58a2",
+}
+
+TNODE_COLOR = {
     "NODE_5V": "#cc1414",
     "NODE_GND": "#404040",
     "NODE_DATA": "#418dd9",
