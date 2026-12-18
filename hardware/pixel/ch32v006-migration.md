@@ -52,11 +52,22 @@
 ⇒ pixel 板需要的 6 个信号脚（`PC6` / `PD6` / `PD5` / `PD1` / `PC1` / `PD2`）**TSSOP20 全有** ✓；
 `chain-iap` 的 RX 备选 `PC0..PC5` 也全有 ✓。
 
+### 2.2 库件的转接板几何（W1 已落，买转接板照这个挑）
+
+`CH32V006F8P7` 的面包板视图 = **绿色转接板 2 列 × 10 针、2.54 mm 网格**，
+**两列针距 15.24 mm（6 格）**、针位与 `CH32V003F4U6` 的转接板**逐点一致**
+⇒ 台架图 117 只是把 `U1` 原地换件再重连（不用重排面包板）。
+
+⚠ 买 TSSOP20 转 DIP20 转接板时按这个挑：**2.54 mm 双排 10 脚、排距 15.24 mm（0.6″）**。
+买到 **7.62 mm（0.3″）** 的那种也行，但要把 `svg/CH32V006F8P7/gen_part.py` 里的
+`BB_CANVAS_W / BB_PIN_X`（+ 板宽）改成 3 格相位后重生成、重部署（`check_deploy --fix`）。
+
 ## 3. 工作包（W1–W5）
 
 | # | 干什么 | 验收 |
 |---|---|---|
 | **W1** | **建库件**：`fritzing-parts-langhua` 里加 `CH32V006F8P7`（TSSOP20 ➜ **2×10（20 脚）转接板**，照 `CH32V002F4U6` 那套 `gen_part.py` 的写法）；`check_deploy` ✓ | `bb_probe`/`bb_precheck` 能认这颗件 |
+| — | **W1 已完成 ✓**（库仓 `3ed71ca`）：`CH32V006F8U7`（QFN20，复用 CH32V002F4U6 生成器，画布/板宽/针距与 CH32V003F4U6 逐点一致）+ `CH32V006F8P7`（TSSOP20，新 `gen_part.py`）；两颗都进了 chips「MCU」小节 + 预览拼版，已部署到 MINE；库仓闸门 `run_checks` **7 过 / 0 不合格** | — |
 | **W2** | **固件 port**：新 `regs.h`（CH32V006 的 GPIO/RCC/ADC/SysTick/TIM2 地址与位）；先编 **`min-bringup`**（LED + ADC + PD5 放电），再编 `chain-iap` | 能编出 hex；入口/向量表对；台架上灯亮、读数对 |
 | **W3** | **台架图 117**：把 `U1` 从 CH32V003F4U6（QFN20 转接板）换成 CH32V006F8P7（TSSOP20 转接板）⇒ **20 个孔位全变**（引脚号按 §2.1 重排）；`pixel_bench_nets.py` / 判据跟着改 | `bb_probe` ✓、`audit_layout` = 基线 |
 | **W4** | **文档**：`README.md` 的引脚表（§「引脚」那节）、`firmware/min-bringup/README.md`（§2 引脚表）、`bench-instruments.md` §13 记账 | — |
