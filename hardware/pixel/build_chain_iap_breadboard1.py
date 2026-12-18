@@ -84,15 +84,18 @@ R10K_HOLES = ("pin11B", "pin15B")        # 左腿 = DATA_B 那条（row B 露在
 # 跳线：(网, 起孔, 止孔) —— 颜色按网取
 WIRES = [
     ("5V",       "pin6I",  "pin6Y"),     # 主控 VDD → Y 轨（col 6 有轨孔 ✓）
-    ("GND",      "pin8I",  "pin9Z"),     # 主控 VSS → Z 轨（★ col 8 没有轨孔 ✗ ⇒ 用 col 9）
+    # ★ 2026-12-19：`GND pin8I→pin9Z`（原来是斜线）挪到 `BASE_BENT` 里改折线 ✓
     ("5V",       "pin21I", "pin21Y"),    # 节点 VDD → Y 轨
     ("GND",      "pin23I", "pin23Z"),    # 节点 VSS → Z 轨
     ("5V",       "pin15C", "pin15Y"),    # 10 kΩ 上拉 → Y 轨
     ("DATA_B",   "pin11C", "pin19J"),    # DATA_B → 节点 PC1(pin8) 那条（上半条露 row J ✓）
-    ("LED_DIN",  "pin19A", "pin31A"),    # 节点 PC6(pin13) 那条 → 灯的 DI 那条（下半条露 row A ✓）
+    # ★ 2026-12-19：`LED_DIN pin19A→pin31A`（沿 row A 直连会盖住 29A）挪到 `BASE_BENT` ✓
     ("5V",       "pin31J", "pin31Y"),    # 灯 VDD（上半条）→ Y 轨
     ("GND",      "pin29A", "pin29X"),    # 灯 GND（下半条）→ X 轨（下轨 GND ✓）
-    ("GND",      "pin48X", "pin48Z"),    # ★ 把下轨 GND（X）并到上轨 GND（Z）：两条轨**各是一张网** ✗
+    ("GND",      "pin60X", "pin60Z"),    # ★ 把下轨 GND（X）并到上轨 GND（Z）：两条轨**各是一张网** ✗
+    #   ★ 2026-12-19：原来在 **col 48** ⇒ 那根竖线 **压在 nanoDLA 本体（la 版 x 425.5…510.5）**
+    #     和 **U3 本体（relay 版 x 414…508.5）** 上 ✗（`bb_compare` 的「穿元件」早就不报了 ⇒ 没抓到）
+    #     ⇒ 挪到 **col 60**：5 张图的元件盒子都不碰 ✓、交叉 0 ✓（rail 孔 57…61 那组有 ✓）
     ("GND",      "pin42J", "pin42Z"),    # LinkE 的 GND（connector7 = (42,F) 那条）→ Z 轨 ✓
     ("5V",       "pin40J", "pin40Y"),    # ★ **本图的 5 V 从这来**：LinkE 的 5V0（connector9）= USB 直通 5 V
     #   （`data-acquisition.md` §… ＋ `README.md` §六十六：台面单板就这么供；接了外部 5 V 就要把它拔掉 ✗）
@@ -101,6 +104,16 @@ WIRES = [
 
 # 走「拐弯」的跳线（**一根线**，拐点不在孔上 ✓ 物理上就是一条弯过的跳线 ✓）
 #   (网, 起孔, [拐点 (x,y)…], 止孔)
+# ★★ 2026-12-19 用户「优化」：这三根原来是**斜线**（`bb_compare` 的「斜线段」）或**压孔**的直线，
+#   改成正交折线 —— 走孔行/列之间的缝（缝里没有孔 ✓）
+BASE_BENT = [
+    # 主控 VSS → Z 轨：col 8 没有轨孔（每 6 列一组跳过 8）⇒ 竖着上到顶、再横一格进 (9,Z)
+    ("GND", "pin8I", [(72.0, 9.0)], "pin9Z"),
+    # 节点 PC6（19A）→ 灯的 DI（31A）：原来沿 row A 直连会**盖住 pin29A**（灯 GND 那根线的孔）✗
+    #   ⇒ 从 row A **下方**绕：y=150（row A 144 与 X 轨 171 之间那道空带 ✓）
+    #   （✗ 不走上面那道缝 y=140 —— 会贴着 RELAY 那根 (148.5,138)→(198,138) 平行 2 单位 ✗）
+    ("LED_DIN", "pin19A", [(171.0, 150.0), (279.0, 150.0)], "pin31A"),
+]
 #   ★ LinkE 的 DIO（connector6 = (43,F) 那条）→ 节点 U1 的 PD1 那条（下半条 (21,B)）：
 #     走 row J/I 之间那条横缝（y=49.5，不压 J 行的孔）→ 沿 col 32/33 之间下行（x=293）→ 沿 row B 落到 (21,B)
 #     （沿 row B 走不会压到任何电阻腿 ✓；换成 row A 就会压 `(7,A)/(11,A)` 那两条腿 ✗）
@@ -120,18 +133,26 @@ BENT_MASTER = [
 #     CH2（col 53）（中缝排那几只没孔 ✗ 图里接不出来）
 #     · CH0 → 节点 `PC1` 那条：走 row J/I 那道缝（y=49.5）往西 → col18/19 之间（x=166.5）
 #       下行 → 进 `(19,I)`（`(19,G)` 是 PC1 的针、`(19,J)` 被 DATA_B 占着 ✓）
-#     · CH2 → 节点 `PD2` 那条：走**上面**那道缝（y=36，Y 轨与 row J 之间）往西 → col16/17
-#       之间（x=148.5）下行（避让 U1 本体）→ row B 那条缝（y=138）往东 → 进 `(22,B)` ✓
+#     · CH2 → 节点 `PD2` 那条：原走**上面**那道缝（y=36）往西 → col16/17 之间（x=148.5）下行
+#       ⇒ ✗ 两个毛病（2026-12-19 改）① y=36 跟 7 根接轨竖线交叉 ② `x=148.5` 落在 **U1 本体**
+#       （x 144…238.5）里、压着 PCB ✗ ⇒ 现在走 **y=49.5 那道缝**往西 → **U1 右边外侧 x=240**
+#       下行（离本体 1.5、离 col 27 的孔 3 ⇒ 都不碰 ✓）→ row B 那条缝（y=138）往西 → `(22,B)` ✓
 BENT_LA = [
     # ★ 2026-12-19 用户点破：同一条 F–J 铜片上 **54H 与 54J 等价**、19H 与 19I 等价 ⇒
     #   **row H 那条直线**（54H→19H）一根到底、0 遮挡（row H 上没有用过的孔）；
     #   x 走 row I（54I→19I）不行：会盖住 `pin21I`、`pin23I` 两颗用过的孔 ✗（78%）
     ("DATA_B", "pin54H", [], "pin19H"),
+    # ★ 2026-12-19：RELAY 那根原来沿 **y=36** 横穿 ⇒ 跟 J 行往上接轨的 7 根竖线全交叉 ✗
+    #   ⇒ 改走 **row J/I 之间那道缝（y=49.5）**（`node`/`master` 那两版的 SWIO 也用这道缝 ✓）：
+    #     那条缝上**一根竖线都没有**（接轨线全在 col 21/23/31/40/42/50 往上走、止于 row J 45 ✓）
+    #     ⇒ 整根 RELAY 只剩 **1 个交叉**（x=240 下行那段 × DATA_B 的 row H 直线）
     ("RELAY", "pin53J",
-     [(477.0, 36.0), (148.5, 36.0), (148.5, 138.0), (198.0, 138.0)], "pin22B"),
+     [(477.0, 49.5), (240.0, 49.5), (240.0, 138.0), (198.0, 138.0)], "pin22B"),
+    # ★ 2026-12-19：LA 的 GND（50J → 51Z）原来是斜线 ⇒ 竖着上到顶、横一格进 (51,Z)
+    #   （col 50 没有轨孔：每 6 列一组 45…49 / 51…55）
+    ("GND", "pin50J", [(450.0, 9.0)], "pin51Z"),
 ]
-LA_WIRES = [("GND", "pin50J", "pin51Z")]     # LA 的 GND（col 50 那条）→ Z 轨
-#   ★ col 50 的**没有**轨孔（每 6 列一组：45…49 / 51…55）⇒ 落到 `(51,Z)` ✓
+LA_WIRES = []                                # （GND 那根已挪进 BENT_LA 改折线 ✓）
 NOTES_Y_LA = 345.0               # LA 的本体 ＋ USB 头伸到 y≈318 ⇒ 脚注从 345 起
 
 # ── 三颗接力版（`relay` ✓ 2026-12-17 加）────────────────────────────────────────
@@ -657,26 +678,37 @@ def build(cfg):
     #   （connector19 = PD6）✗ —— `col 11` 那条 A–E 铜片上 4 个孔：11D/11E 在 U2 本体底下、
     #   11A/11B 被 R100/R10k 的腿占着 ⇒ **腾不出孔**给导线。
     #   ⇒ 这根线改成**夹在 U2 的 pin 上**（`breadboard` 层，不占孔 —— 跟 U2 nano 那几根杜邦线一样 ✓）。
-    for k, (net, a, b) in enumerate(wires_all):
-        mi = MI_WIRE0 + k
+    mi = MI_WIRE0
+    nseg = 0
+    for net, a, b in wires_all:
         if a == "pin11C":
-            wires.append(wire_seg(mi, hole_xy(a), hole_xy(b), NET_COLOR[net],
-                                  ("connector19", MI["U2"], "breadboard"),
-                                  (b, BOARD_MI, "breadboardbreadboard")))
-            plug(b, "connector1", mi, "breadboardWire")
+            # ★ 夹在 U2 的 pin 上（不占孔）＋ 2026-12-19 改折线（原来 (99,126)→(171,45) 是斜线）
+            #   ⇒ 走 x=130（col14/15 之间，U2 与 U1 本体都不碰）
+            #   ⚠ 它仍然跟 `15C→15Y`（x=135）交叉一次 —— 那条竖线从 row C 一直到 Y 轨，
+            #     左右两侧要连通就只能跨过去 ✓（无解，留着）
+            pts = [hole_xy(a), (130.0, 126.0), (130.0, 45.0), hole_xy(b)]
+            for kk in range(len(pts) - 1):
+                c0 = ("connector19", MI["U2"], "breadboard") if kk == 0 else \
+                     ("connector1", mi + kk - 1, "breadboardWire")
+                c1 = (b, BOARD_MI, "breadboardbreadboard") if kk == len(pts) - 2 else \
+                     ("connector0", mi + kk + 1, "breadboardWire")
+                wires.append(wire_seg(mi + kk, pts[kk], pts[kk + 1], NET_COLOR[net], c0, c1))
+            n = len(pts) - 1
+            plug(b, "connector1", mi + n - 1, "breadboardWire")
             spec = ('<connect connectorId="pin11C" modelIndex="%s" '
                     'layer="breadboardbreadboard"/>' % BOARD_MI)
             extra = (spec + '\n                                <connect connectorId="connector0" '
                      'modelIndex="%d" layer="breadboardWire"/>' % mi)
             parts = [p.replace(spec, extra) if ("<title>U2</title>" in p) else p
                      for p in parts]
+            mi += n
+            nseg += n
             continue
         wires.append(wire_block(mi, a, b, NET_COLOR[net]))
         plug(a, "connector0", mi, "breadboardWire")
         plug(b, "connector1", mi, "breadboardWire")
-    mi = MI_WIRE0 + len(wires_all)
-    nseg = 0
-    for net, a, bends, b in BENT:
+        mi += 1
+    for net, a, bends, b in list(BENT) + BASE_BENT:
         if a == "pin26C":
             # ★★ 2026-12-19「一孔一样东西」：relay 版那根 `DATA_C` 的起点 `pin26C` 也是 U1 的脚
             #   （connector19 = PD6）—— col 26 那条 A–E 铜片同样被 R100b/R10kb 占满（D/E 在 U1 本体底下）
