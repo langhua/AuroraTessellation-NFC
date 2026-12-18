@@ -10,7 +10,7 @@ r"""**配电板（4 路）** 面包板图 —— `pixel-power-breadboard.fzz`
 | `JIN` `KF301-5.08-2P` | (1,F) / (3,F) | 5V 输入端子：1=5V_IN、2=GND |
 | `C_BULK` 470 µF 电解（core medium）| (6,F) / (7,F) | − = (6,F)、+ = (7,F) |
 | `C_HF` `C 0603`（100 nF）| (10,F) / (11,F) | 高频去耦 |
-| `F1…F4` core `SparkFun-PowerIC-PTC-0603`（转 90°）| 15/18、25/28、33/36、43/46 | 每路 0.5 A（0603 贴片 PTC，脚距 3 格）|
+| `F1…F4` `PPTC-0.5A-0603`（两根排针跨焊）| 18/19、25/26、36/37、43/44 | 每路 0.5 A（0603 贴片 PTC，脚距 1 格）|
 | `J1…J4` `MX-1.25-2P-H` | 20/21、30/31、40/41、50/51 | 每路 2P 出线座：1=CHk_5V、2=GND |
 
 轨（下轨）：**`W` = 5V_IN** ｜ **`X` = GND**（与 master 那套同约定：5V=W、GND=X ✓）
@@ -38,12 +38,10 @@ TOOLS = B1.TOOLS
 LEGEND_ARGS = B1.LEGEND_ARGS
 UI = "C:/Users/huaru/Documents/Fritzing/parts/user/"
 CORE_ELEC = "F:/Program Files/Fritzing/fritzing-parts/core/capacitor_electrolytic_medium.fzp"
-# ★ 2026-12-18 用户定：PPTC 改用 **Fritzing core 的 `SparkFun-PowerIC-PTC-0603`**
-#   （手上买的是 0603 / 0.5A / 16V；产品电路里本来就在用这颗 ✓）—— 自建的 PPTC-0.5A-1206 已删。
-#   它的面包板脚是**一竖列 3 格**（local y 4.5 / 31.5，同一 x）⇒ 必须**转 90°**，
-#   才落到 row F 上相邻 3 列的两个孔（不转的话两只脚同列 = 同一块铜片 = 短路 ✗）。
-CORE_PTC = "F:/Program Files/Fritzing/fritzing-parts/core/sparkfun-poweric-ptc-0603.fzp"
-PTC_MI = "SparkFun-PowerIC-PTC-0603"
+# ★ 2026-12-18 用户定：PPTC 用**库件 `PPTC-0.5A-0603`**（0603 / 0.5A / 16V；
+#   **两根排针跨着焊**、1 格 = 2.54 mm 脚距 —— 就是实际接法 ✓，不用转接板）。
+#   （core 的 SparkFun-PTC-0603 画的是隔 3 格的板子，对不上 ✗；1206 那颗已删）
+PTC_MI = "PPTC-0.5A-0603"
 ELEC_MI = "MediumElectrolyticCapacitorModuleID"
 C0603 = "C0603_9f24e6d13a8b57c0e92d4f6a1b3c8e70_1-CapacitorModuleID"
 
@@ -60,14 +58,14 @@ PLACE = [
     ("JIN", "KF301-5.08-2P", "JIN", ["pin3F", "pin5F"]),
     ("C_BULK", ELEC_MI, "C_BULK", ["pin9F", "pin10F"]),         # connector0=-  1=+
     ("C_HF", C0603, "C_HF", ["pin12F", "pin13F"]),
-    ("F1", PTC_MI, "F1", ["pin15F", "pin18F"]),      # 0603 PTC 转 90°：脚距 3 格
-    ("F2", PTC_MI, "F2", ["pin25F", "pin28F"]),
-    ("F3", PTC_MI, "F3", ["pin33F", "pin36F"]),
-    ("F4", PTC_MI, "F4", ["pin43F", "pin46F"]),
-    ("J1", "MX-1.25-2P-H", "J1", ["pin20F", "pin21F"]),
-    ("J2", "MX-1.25-2P-H", "J2", ["pin30F", "pin31F"]),
-    ("J3", "MX-1.25-2P-H", "J3", ["pin38F", "pin39F"]),
-    ("J4", "MX-1.25-2P-H", "J4", ["pin48F", "pin49F"]),
+    ("F1", PTC_MI, "F1", ["pin18F", "pin19F"]),      # 0603 PTC：两根排针 = 1 格脚距 ✓
+    ("F2", PTC_MI, "F2", ["pin25F", "pin26F"]),
+    ("F3", PTC_MI, "F3", ["pin36F", "pin37F"]),
+    ("F4", PTC_MI, "F4", ["pin43F", "pin44F"]),
+    ("J1", "MX-1.25-2P-H", "J1", ["pin21F", "pin22F"]),
+    ("J2", "MX-1.25-2P-H", "J2", ["pin28F", "pin29F"]),
+    ("J3", "MX-1.25-2P-H", "J3", ["pin39F", "pin40F"]),
+    ("J4", "MX-1.25-2P-H", "J4", ["pin46F", "pin47F"]),
 ]
 
 # ── 直跳线（同一行，短）＋ 到轨的竖线 ──────────────────────────────────────────
@@ -76,23 +74,23 @@ WIRES = [
     ("5V_IN", "pin3F", "pin3W"),        # JIN.1
     ("5V_IN", "pin10F", "pin10W"),      # C_BULK +
     ("5V_IN", "pin12F", "pin12W"),      # C_HF.1
-    ("5V_IN", "pin15F", "pin15W"),      # F1.1
+    ("5V_IN", "pin18F", "pin18W"),      # F1.1
     ("5V_IN", "pin25F", "pin25W"),      # F2.1
-    ("5V_IN", "pin33F", "pin33W"),      # F3.1
+    ("5V_IN", "pin36F", "pin36W"),      # F3.1
     ("5V_IN", "pin43F", "pin43W"),      # F4.1
     # GND 轨（X）
     ("GND", "pin5F", "pin5X"),          # JIN.2
     ("GND", "pin9F", "pin9X"),          # C_BULK −
     ("GND", "pin13F", "pin13X"),        # C_HF.2
-    ("GND", "pin21F", "pin21X"),        # J1.2
-    ("GND", "pin31F", "pin31X"),        # J2.2
-    ("GND", "pin39F", "pin39X"),        # J3.2
-    ("GND", "pin49F", "pin49X"),        # J4.2
+    ("GND", "pin22F", "pin22X"),        # J1.2
+    ("GND", "pin29F", "pin29X"),        # J2.2
+    ("GND", "pin40F", "pin40X"),        # J3.2
+    ("GND", "pin47F", "pin47X"),        # J4.2
     # 每路：PPTC 出 → 2P 座 1 脚（row F 直连）
-    ("CH1_5V", "pin18F", "pin20F"),
-    ("CH2_5V", "pin28F", "pin30F"),
-    ("CH3_5V", "pin36F", "pin38F"),
-    ("CH4_5V", "pin46F", "pin48F"),
+    ("CH1_5V", "pin19F", "pin21F"),
+    ("CH2_5V", "pin26F", "pin28F"),
+    ("CH3_5V", "pin37F", "pin39F"),
+    ("CH4_5V", "pin44F", "pin46F"),
 ]
 
 NOTES = [
@@ -100,8 +98,8 @@ NOTES = [
     "① 轨：下轨 W = 5V_IN ｜ X = GND（与 master 那套同约定）；轨孔跳过 8/14/20/26/32/38/44/50/56 列",
     "② JIN = KF301-5.08-2P：1=(3,F)=5V_IN ｜ 2=(5,F)=GND",
     "③ C_BULK 470µF/10V（core medium 电解）：-(9,F) ｜ +=(10,F)；C_HF 100nF 0603：(12,F)/(13,F)",
-    "④ F1..F4 = core 的 SparkFun PTC-0603（0.5A/16V，**转 90°**，脚距 3 格）：15/18 ｜ 25/28 ｜ 33/36 ｜ 43/46",
-    "⑤ J1..J4 = MX-1.25-2P-H（1=CHk_5V、2=GND）：20/21 ｜ 30/31 ｜ 38/39 ｜ 48/49",
+    "④ F1..F4 = PPTC-0.5A-0603（0603 / 0.5A / 16V，**两根排针跨焊 = 1 格脚距**）：18/19 ｜ 25/26 ｜ 36/37 ｜ 43/44",
+    "⑤ J1..J4 = MX-1.25-2P-H（1=CHk_5V、2=GND）：21/22 ｜ 28/29 ｜ 39/40 ｜ 46/47",
     "⑥ 每路：PPTC 右脚 → 2P 座 1 脚（row F 直连）；2P 座 2 脚 → X 轨（GND）",
     "⑦ 4 路接满 = 4 × 0.248 A ≈ 1.0 A（4×4 子板口径）；网表见 power-board-nets.py",
 ]
@@ -195,29 +193,11 @@ def main():
     # ── 件 ─────────────────────────────────────────────────────────────────────
     for title, module, _key, holes in PLACE:
         if module not in anc_cache:
-            core = CORE_ELEC if module == ELEC_MI else (CORE_PTC if module == PTC_MI else None)
+            core = CORE_ELEC if module == ELEC_MI else None
             anc_cache[module] = anchors(module, core)
         anc = anc_cache[module]
         h0 = hole_xy(holes[0])
         a0 = anc["connector0"]
-        if module == PTC_MI:
-            #  ＊ 转 90°：x' = -y + m31、y' = x + m32（`part_box.apply` 那套：x'=m11x+m21y+m31）
-            #    ⇒ 两只脚从"一竖列 3 格"变成"同一行、相邻 3 列" ✓（connector0 在左）
-            m31, m32 = h0[0] + a0[1], h0[1] - a0[0]
-            tf = ('m11="0" m12="1" m13="0" m21="-1" m22="0" m23="0" '
-                  'm31="%s" m32="%s" m33="1"' % (num(m31), num(m32)))
-            for i, h in enumerate(holes):
-                ax, ay = anc["connector%d" % i]
-                got = (-ay + m31, ax + m32)
-                want = hole_xy(h)
-                if abs(got[0] - want[0]) > 0.6 or abs(got[1] - want[1]) > 0.6:
-                    raise SystemExit("✗ %s 的 connector%d 落不到 %s（算得 %s，应为 %s）"
-                                     % (title, i, h, got, want))
-            parts.append(lib_part(module, title, MI[title], (0, 0), holes,
-                                  fzp_path=CORE_PTC, tf=tf))
-            for i, h in enumerate(holes):
-                plug(h, "connector%d" % i, MI[title])
-            continue
         xy = (h0[0] - a0[0], h0[1] - a0[1])
         # 校验：第 i 脚算出来的点必须正好落在目标孔上（防脚距量错）
         for i, h in enumerate(holes):
@@ -252,7 +232,7 @@ def main():
             + "\n    </instances>\n</module>\n")
 
     # ── 要嵌进 .fzz 的库件文件（core 电解不嵌：与 115 的 C3 一样走 core ✓）───────
-    embed = ["KF301-5.08-2P", "MX-1.25-2P-H", C0603]      # PTC 走 core ✓ 不嵌
+    embed = ["KF301-5.08-2P", "PPTC-0.5A-0603", "MX-1.25-2P-H", C0603]
     part_files = []
     for mod in embed:
         cands = list((TOOLS.parent / "svg").glob("*/part.%s.fzp" % mod))
