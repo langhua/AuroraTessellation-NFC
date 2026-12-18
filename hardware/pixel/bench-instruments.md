@@ -3484,3 +3484,21 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
   `min-bringup.elf` 的 idx38 仍是 `trap` ✓（weak 默认生效）
 - 文档：`firmware/min-bringup/README.md` §8 补「WFI/TIM2」表
 - 待实测：睡之后 `BR+` 能不能从 2.76 V 升到 ≥3.3 V（WS2812B 门限）
+
+★ **2026-12-18 13:1x —— 无源"常亮"是残压假象；段 1 改成「先睡 20 ms → 快速读 → 闪」**
+
+- 用户：`min-bringup-two`（WFI 版）在 **拔掉 USB 的瞬间**（场开着）能**常亮**；
+  但**重启场源（冷启动）**又亮不起来；当时 `BR+` = **2.4 V** ⇒ MCU 已掉在 2.7 V 以下（灯是之前锁存的色）
+  · 拔 USB：`C3` 从 **5 V** 起步 ⇒ 段 2 的循环在残压上还能跑一阵 ⇒ 灯亮 ✓
+  · 冷启动：`C3` 从 0 ⇒ 轨到 2.7 V 时 MCU 才起 ⇒ 段 1 第一件事 `rc_read12()` **7 ms × 1.5 mA
+    ⇒ 10 µF 掉 1 V** ⇒ 还没点灯就复位 ✗
+- 改（`two.c`）：
+  · 段 1 顺序改成 **`wfi_tick()`（先睡 20 ms，让场把轨充到 ~4 V）→ 读 → 闪 5 ms → 关灯 → 回到开头**
+  · 新增 **`rc_read_fast()`**：放电 0.3 ms ＋ 充电 1 ms（1τ ⇒ 63%）＋ 单次 ADC（`adc_code10()<<2`）
+    ≈ **1.5 ms**（是 `rc_read12()` 的 1/5）⇒ 只掉 ~0.2 V
+  · 删掉 `PASSIVE_WAIT_MS` / 200 ms 等待段（现在每轮 = 20 ms 睡 + 1.5 ms 读 + 5 ms 闪）
+  · 产物：`min-bringup-two.elf` **text 2924 B / bss 512**
+- 备选（用户已同意「先试固件，不行再换芯片」）：**CH32V006**（2.0–5.5 V、POR 上限 2.0 V、65K/8K、
+  TSSOP20/QFN20、同 MounRiver 工具链）；⚠ ADC 要 VDD ≥ 2.4 V；**LED 仍是硬门槛**：
+  `WS2812B-1010` 手册 3.5–5.5 V（那句 2.5 V 只是内部驱动 IC）；V6/V7、2020-V6 才 3.3–5.5 V
+- 文档：`firmware/min-bringup/README.md` §8 三改（先睡→快读→闪）

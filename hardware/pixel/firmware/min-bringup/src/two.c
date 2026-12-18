@@ -76,7 +76,6 @@ typedef struct {
 
 /* 段 1 的两个时间（唯一目的：省电）*/
 #define PASSIVE_LED_MS     5u    /* 闪 5 ms（看得见）*/
-#define PASSIVE_WAIT_MS  200u    /* 之后关灯等 200 ms（睡 10 次 × 20 ms）*/
 #define WAKE_TICK_MS      20u    /* ★ 2026-12-18：等待改成 WFI 睡眠，TIM2 每 20 ms 唤醒一次 */
 
 /* ───────────── 段 1 的睡眠唤醒：TIM2（20 ms）＋ WFI ─────────────
@@ -220,12 +219,40 @@ static int vdd_active(void)
 }
 
 /* ───────────────────── 段 1：无源（省电的闪）───────────────────── */
+
+/* 段 1 的**快速读**（2026-12-18 二改）：
+ *   `rc_read12()` = 放电 2 ms ＋ 充电 3 ms ＋ **16 次**过采样 ≈ **7 ms**
+ *     ⇒ 1.5 mA × 7 ms = 10.5 µC ⇒ `10 µF` 上掉 **1 V** ⇒ 冷启动（轨只到 2.7 V）时
+ *       **还没走到点灯就掉下去复位** ✗（用户实测：拔 USB 后亮、重启场源不亮 ✓）
+ *   ⇒ 段 1 只要「有场 / 多强」的档位指示，不需要 16 次平均 ⇒ 改成
+ *     放电 0.3 ms ＋ 充电 1 ms（1τ ⇒ 只到 63%）＋ **单次** ADC ≈ **1.5 ms** ✓
+ *   ★ 读数按 12-bit 口径（`adc_code10() << 2`，与 `rc_read12()` 同一个 `rc_code_to_mv()`）
+ *   ★ 62% ⇒ 档位会**偏低 ≈1 档**（和 `Vref=5 V` 那个偏低叠在一起，只当"有/没有场"看 ✓）
+ */
+static uint16_t rc_read_fast(void)
+{
+    rc_low();
+    delay_us(300u);                             /* 放电（C1 100 nF，开漏几百 µs 够）*/
+    rc_release();
+    delay_us(1000u);                            /* 充电 1τ（τ = R1·C1 = 1 ms）*/
+    return (uint16_t)(adc_code10() << 2);       /* 10-bit → 12-bit */
+}
+
 static void passive_loop(void)
 {
     wake_init();                                /* TIM2 20 ms 中断 + 全局 MIE（只为 WFI）*/
 
     for (;;) {
-        uint16_t s  = rc_read12();
+        /* ① ★ 先睡 20 ms（2026-12-18）：MCU 不耗电 ⇒ 场把 `C3` 从 2.7 V 充到 ~4 V
+         *    （4 mA × 10 µF ⇒ 0.6 V 只要 1.5 ms，20 ms 绰绰有余 ✓）*/
+        wfi_tick();
+        if (vdd_active()) {
+            wake_off();
+            return;                             /* 插上 5 V ⇒ 交给段 2 */
+        }
+
+        /* ② 快速读一次 RC（≈1.5 ms，只掉 ~0.2 V）→ 按档闪一下 */
+        uint16_t s  = rc_read_fast();
         uint32_t mv = rc_code_to_mv(s);
 
         if (mv < NOISE_MV) {
@@ -237,14 +264,6 @@ static void passive_loop(void)
         }
         delay_ms(PASSIVE_LED_MS);
         ws_rgb(0, 0, 0);                            /* 关灯：这一段最重要的事就是省电 */
-
-        for (uint8_t i = 0; i < (uint8_t)(PASSIVE_WAIT_MS / WAKE_TICK_MS); i++) {
-            wfi_tick();                             /* ★ 睡 20 ms（MCU 停 ⇒ 不耗电）*/
-            if (vdd_active()) {
-                wake_off();
-                return;                             /* 插上 5 V ⇒ 交给段 2 */
-            }
-        }
     }
 }
 
