@@ -2335,7 +2335,7 @@ rem 烧 build\min-bringup.hex
 | 角色 | 节点 = **台架 115 的 `U1`**（灯在 `PC6`）｜主控 = 第二颗 CH32V003F4U6 ＋ QFN20 转接板 |
 | 要烧的两个 hex | `firmware/chain-iap/build/chain-node.hex`（节点）＋ `chain-master.hex`（主控）——**一次只接一颗的 SWIO** ⚠（不能一拖多，§9.8 已核）|
 | 接线（4 根）| `PD2`（主控 pin 16）→ **100 Ω** → `PC1`（U1 pin 8，`col 23` 下半段 `pin23F/H/I/J`）｜**10 kΩ 上拉** 到 5V｜5V｜GND |
-| 接线图 | **五张（四张只差 DIO 那根弯线 ＋ 第 5 张多了第 3 颗节点 ✓ 2026-12-17 加）**：<br>· 烧节点 = [`pixel-chain-iap-breadboard1.fzz`](pixel-chain-iap-breadboard1.fzz)（DIO → `(21,B)`）<br>· 烧主控 = [`pixel-chain-iap-breadboard1_flash-master.fzz`](pixel-chain-iap-breadboard1_flash-master.fzz)（DIO → `(6,A)`）<br>· 运行 = [`pixel-chain-iap-breadboard1_run.fzz`](pixel-chain-iap-breadboard1_run.fzz)（DIO 拔掉）<br>· 运行 + 逻辑分析仪 = [`pixel-chain-iap-breadboard1_la.fzz`](pixel-chain-iap-breadboard1_la.fzz)（`nanoDLA-V` col 50…54：CH0 → 节点 PC1、CH2 → 节点 PD2）<br>· **三颗接力** = [`pixel-chain-iap-breadboard1_relay.fzz`](pixel-chain-iap-breadboard1_relay.fzz)（`U3` col 47…56 ＋ `R100b`/`R10kb` ＋ `LED2` col 57/59）<br>都由 `build_chain_iap_breadboard1.py` 生成（`node` / `master` / `run` / `la` / `relay` ✓）、判据 `pixel_iap_nets.py`（读 `CHAIN_IAP_VARIANT` ✓）；图里连 `WCH-LinkE` 一起画了 ✓ 烧录孔位/ESP32‑S3 接法见 `firmware/chain-iap/README.md` §2 / §2.0 / §2.1 / §3 / §3.1 |
+| 接线图 | **五张（四张只差 DIO 那根弯线 ＋ 第 5 张多了第 3 颗节点 ✓ 2026-12-17 加；`LED_DIN` 那根按版本各走各的 ✓ 2026-12-19）**：<br>· 烧节点 = [`pixel-chain-iap-breadboard1.fzz`](pixel-chain-iap-breadboard1.fzz)（DIO → `(21,B)`）<br>· 烧主控 = [`pixel-chain-iap-breadboard1_flash-master.fzz`](pixel-chain-iap-breadboard1_flash-master.fzz)（DIO → `(6,A)`）<br>· 运行 = [`pixel-chain-iap-breadboard1_run.fzz`](pixel-chain-iap-breadboard1_run.fzz)（DIO 拔掉）<br>· 运行 + 逻辑分析仪 = [`pixel-chain-iap-breadboard1_la.fzz`](pixel-chain-iap-breadboard1_la.fzz)（`nanoDLA-V` col 50…54：CH0 → 节点 PC1、CH2 → 节点 PD2）<br>· **三颗接力** = [`pixel-chain-iap-breadboard1_relay.fzz`](pixel-chain-iap-breadboard1_relay.fzz)（`U3` col 47…56 ＋ `R100b`/`R10kb` ＋ `LED2` col 57/59）<br>都由 `build_chain_iap_breadboard1.py` 生成（`node` / `master` / `run` / `la` / `relay` ✓）、判据 `pixel_iap_nets.py`（读 `CHAIN_IAP_VARIANT` ✓）；图里连 `WCH-LinkE` 一起画了 ✓ 烧录孔位/ESP32‑S3 接法见 `firmware/chain-iap/README.md` §2 / §2.0 / §2.1 / §3 / §3.1 |
 | 判据（看 `U1` 那颗 5050）| **白闪 0.6 s → 暗蓝 ≤2 s → 白闪 → 蓝（BEGIN）→ 绿闪 ×10（= 10 页）→ 橙 0.4 s → 亮绿常亮** ✓ —— **2026-12-17 01:19 实测全对 ✓✓** |
 | 复核 | 断电再上电（不给帧）⇒ 暗蓝 2 s → **亮绿** = 真的写进 Flash ✓ —— **实测过了 ✓** |
 | 可选仪器 | 逻辑分析仪 CH0 = 节点 `PC1`（收）｜CH2 = 节点 `PD2`（转发）｜**CH4 = `PC6`（灯线）**⇒ 能数出"LED 被写了几次"当进度条 ✓ |
@@ -2503,7 +2503,8 @@ D0 = `(19,I)`（节点 `PC1` 条）**36 帧、坏帧 0**；D4 = `(19,B)`（节�
 `build/chain-node.hex`**（主控只发不收，波形本来就对，不用动 ✓）。
 
 ★ **2026-12-16 23:1x**（用户要「烧主控版 + 运行版」的面包板图 ✓）：`build_chain_iap_breadboard1.py`
-现在一次出**三张**（只差 DIO 那根弯线：`node` = `(21,B)` ／ `master` = `(6,A)` ／ `run` = 拔掉 ✓）。
+现在一次出**三张**（只差 DIO 那根弯线：`node` = `(21,B)` ／ `master` = `(6,A)` ／ `run` = 拔掉 ✓；
+另 `node` 的 `LED_DIN` 那根为了躲开 `21B` 走 `y=139.5` 的缝、`master`/`run` 是 row B 一根直线 —— 2026-12-19 `bb_autoroute.py` 算的 ✓）。
 闸门按版本跑（`$env:CHAIN_IAP_VARIANT`）：`master` → `bb_probe` 6/8 ✓、`bb_precheck` 全 ✓、
 `render_bb` 21 件 / 22 段、**本机 Fritzing 1.0.3 实开 ✓**；`run` → 5/8 ✓、全 ✓、20 件 / 16 段 ✓
 
