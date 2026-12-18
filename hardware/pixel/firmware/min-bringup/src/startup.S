@@ -15,7 +15,11 @@ _start:
     .option norvc                /* `j` 必须是 4 字节，后面每个 .word 才落在 4 的倍数上 */
     j       reset
     .word   0
-    .rept   60                   /* NMI / HardFault / SysTick / SW + 38 个外设中断，一律进 trap */
+    .rept   36                   /* idx 2..37：NMI / HardFault / SysTick / … / TIM1_CC —— 全 trap */
+    .word   trap
+    .endr
+    .word   isr_tim2             /* idx 38 = IRQn 38 TIM2 —— 只有 two.c 的 WFI 睡眠会用它 */
+    .rept   23                   /* idx 39..61：其余外设中断，仍全是 trap */
     .word   trap
     .endr
     .option rvc
@@ -24,6 +28,11 @@ _start:
     .align  2
 trap:
     j       trap                 /* 出异常就停在这里：LED 保持最后一次颜色 ⇒ 一眼看出「死了」 */
+
+    /* `isr_tim2` 的**默认**实现 = trap（`main.c` / `stream.c` / 探针那几版都不开中断 ⇒
+     *   表里那一格跟 trap 一样 ✓）；`two.c` 定义了强符号 `isr_tim2` ⇒ 链接器取它 ✓ */
+    .weak   isr_tim2
+    isr_tim2 = trap
 
     .section .text.reset, "ax", @progbits
     .align  2

@@ -423,8 +423,20 @@ py -3.13 -X utf8 hardware\pixel\bench_decode.py 你的逻辑分析仪导出.csv
 
 | 段 | 判据 | 行为 |
 |---|---|---|
-| **段 1 无源** | VDD < ~4 V | 采一次 RC → 按档**闪 5 ms** → 关灯 → 等 200 ms（每 10 ms 查一次 VDD）|
+| **段 1 无源** | VDD < ~4 V | 采一次 RC → 按档**闪 5 ms** → 关灯 → **WFI 睡 10×20 ms**（TIM2 唤醒）查 VDD |
 | **段 2 有源** | VDD ≥ ~4 V | = `main.c` 那版（自检 红→绿→蓝 → 标定 → 123 Hz ADC 循环）|
+
+★ **2026-12-18 二改：段 1 的等待从 busy delay 改成 WFI 睡眠**（`two.c` 的 `wfi_tick()`）——
+  实测：CW 场下 `BR+` 钉在 **2.76 V ＋ 441 mV / 463 Hz** ⇒ `I = C·dV/dt ≈ 4 mA`
+  = MCU 在 2.7 V 上「起—塌—起」打嗝 ⇒ **起来之后不能再白吃 1.5 mA** ⇒ 睡。
+
+| 项 | 值 / 做法 |
+|---|---|
+| 唤醒定时器 | **TIM2**（IRQn **38**）：PSC `24000-1`（24 MHz→1 kHz）＋ ATRLR `20-1` ⇒ **20 ms** 更新中断 |
+| 为什么不用 SysTick | SysTick 是 `delay_ms()` 的时基（`regs.h`）⇒ 给它开中断/自动重装会把 delay 弄乱 ✗ |
+| 向量表 | `startup.S` idx **38** = `isr_tim2`（其余仍 trap）；`isr_tim2` 默认弱符号 = `trap` ⇒ 其它固件不受影响 ✓ |
+| 中断使能 | `PFIC_IENR1`（0xE000E104）bit **6**（= IRQ 38）＋ `csrsi mstatus, 8`（MIE=1）｜**只在睡那一下开 `UIE`**，醒就关（别打断 WS2812 位翻转）|
+| 中断函数属性 | 标准 `interrupt("machine")` ✓（不能用 `WCH-Interrupt-fast`：要 HPE 硬件压栈，我们的 startup 没开）|
 
 - **判据 = VDD**，不是「延时能不能撑住」—— RC522 常载波下 MCU 能一直在 2.76 V 上跑 ✗
   （实测 `BR+` 2.76 V ＋ 441 mV p-p / 463 Hz 纹波 = MCU 在 2.7 V 上「起—塌—起」打嗝，
@@ -441,9 +453,10 @@ py -3.13 -X utf8 hardware\pixel\bench_decode.py 你的逻辑分析仪导出.csv
   ⚠ ch8 的采样时间在 `SAMPTR2` 的 **bits 24..26**（`ch6` 在 18..20；`SAMPTR2` 管 ch0..9）⇒ 一样给 241 周期 ✓
 - **段 1 的显示仍用 `main.c` 那张档位表**（`rc_code_to_mv` 按 `Vref = 5 V` 算）⇒ 无源时 VDD 只有
   2.7–3.3 V ⇒ 显示**偏低 ≈1 档**（只当「有场 / 多强」的指示，别当数值读 ✓）
-- 段 1 平均负载 ≈ **1.5 mA**（MCU）＋ 9 mA × 5 ms / 200 ms ≈ 0.23 mA（灯）—— 比「打嗝态」的 ≈4 mA 低
+- 段 1 平均负载（**改 WFI 之后**）：只有「采一次 RC ≈7 ms ＋ 闪 5 ms」这两小段醒着（≈1.5 mA），
+  其余 200 ms 在睡；LED 只在 5/205 ms 亮 ⇒ 平均 ≈ **0.22 mA**（原来 busy delay 是 ≈1.7 mA）
   ⇒ 让 `C3` 有机会充到 3.3 V 以上（**WS2812B 的门限 ≈3.3 V**，手机上 0.5 cm 峰值 3.32 V 才够 ✓）。
   ★ 能不能真的升到 3.3 V 只能实测（见 §13 记账）。
-- 产物检查同 §6：入口 `0x00000000: j reset`、向量表指向 `trap` ✓
-  ⇒ `two`：**text 2772 B / data 0 / bss 512 B**（`main` 是 2300 B）
+- 产物检查同 §6：入口 `0x00000000: j reset`、向量表各格指向 `trap`（idx 38 = `isr_tim2`）✓
+  ⇒ `two`：**text 2900 B / data 0 / bss 512 B**（`main` 是 2392 B）
 - 触发时机：无源段里若**后来插上 5 V** ⇒ 读到 VDD ≥ 4 V ⇒ **立刻转段 2**（不必重新上电）✓

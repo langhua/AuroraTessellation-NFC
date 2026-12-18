@@ -3464,3 +3464,23 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
   · 段 2（有源）：= `main.c` 全流程
   · 文档：`firmware/min-bringup/README.md` 新增 **§8**；§4 的产物表/打法补 `two`
 - 待实测：段 1 能不能把 `BR+` 从 2.76 V 抬到 ≥3.3 V（MCU 不再打嗝 ⇒ 充电电流 4 mA 里 3.9 mA 都进 `C3`）
+
+★ **2026-12-18 12:5x —— 两段式段 1 的等待改 **WFI 睡眠**（TIM2 20 ms 唤醒）**
+
+- 用户实测（`min-bringup-two`，RC522「读卡」）：`BR+` 峰值 **≈3.2–3.3 V**（比 CW 的 2.76 V 高）但灯还是不亮
+  · 为什么脉冲反而更高：脉冲之间场关着 ⇒ **MCU 掉电（不耗电）** ⇒ 下一串是"空载"充起来的 ✓
+  · 但 **`C3 = 10 µF` 一旦 MCU 起来（≥2.7 V，≈1.5 mA）就 2.7 ms 掉 0.6 V** ⇒ 永远累积不起来
+  · ⇒ **不加密脉冲 / 不做「`PCD_Init`+读卡」循环**（CW 已是 100% 占空；`PCD_Init` 只会插死区 ✗）
+- 固件：`two.c` 的 `passive_loop` 里 `delay_ms(10)×20` → **`wfi_tick()×10`**（WFI 睡 20 ms / 次）
+  · 唤醒定时器用 **TIM2（IRQn 38）**，不用 SysTick —— SysTick 是 `delay_ms()` 的时基，
+    给它开中断/自动重装会把 delay 弄乱 ✗
+  · TIM2：`PSC = 24000-1`（24 MHz → 1 kHz）＋ `ATRLR = 20-1` ⇒ **20 ms** 更新中断
+  · `PFIC_IENR1`(0xE000E104) bit6 = IRQ38；`csrsi mstatus, 8`（MIE=1）；
+    **UIE 只在睡那一下开**（醒就关 ⇒ 不打断 WS2812 位翻转 / ADC）
+  · `startup.S` 向量表：idx **38** = `isr_tim2`（`.weak isr_tim2 = trap` ⇒ 其它固件不变 ✓）
+  · ISR：`__attribute__((interrupt("machine")))`（✗ 不能用 `WCH-Interrupt-fast`：它要 HPE 硬件压栈）
+  · `regs.h` 新增 TIM2 寄存器 ＋ `RCC_APB1PCENR`(0x1C) ＋ `PFIC_IENR1`
+- 产物：`min-bringup-two.elf` **text 2900 B / bss 512**；验证：0x98(idx38) = 0x234 `isr_tim2` ✓、末尾 `mret` ✓；
+  `min-bringup.elf` 的 idx38 仍是 `trap` ✓（weak 默认生效）
+- 文档：`firmware/min-bringup/README.md` §8 补「WFI/TIM2」表
+- 待实测：睡之后 `BR+` 能不能从 2.76 V 升到 ≥3.3 V（WS2812B 门限）

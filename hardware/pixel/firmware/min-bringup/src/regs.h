@@ -28,6 +28,10 @@
 #define RCC_CTLR       REG32(RCC_BASE + 0x00)
 #define RCC_CFGR0      REG32(RCC_BASE + 0x04)
 #define RCC_APB2PCENR  REG32(RCC_BASE + 0x18)
+#define RCC_APB1PCENR  REG32(RCC_BASE + 0x1C)   /* 2026-12-18：TIM2 的时钟使能在这儿 ✓ */
+
+/* RCC_APB1PCENR 位（ch32v00x.h：RCC_APB1Periph_TIM2） */
+#define RCC_APB1EN_TIM2    0x00000001u
 
 /* RCC_APB2PCENR 位（ch32v00x_rcc.h：RCC_APB2Periph_*） */
 #define RCC_APB2EN_AFIO    0x00000001u
@@ -66,6 +70,32 @@
 #define GPIO_CFG_OUT_PP_2M    0x2u   /* MODE=10 CNF=00 ⇒ 推挽输出 2 MHz */
 #define GPIO_CFG_OUT_PP_50M   0x3u   /* MODE=11 CNF=00 ⇒ 推挽输出 50 MHz */
 #define GPIO_CFG_AF_PP_50M    0xBu   /* MODE=11 CNF=10 ⇒ 复用推挽 50 MHz */
+
+/* ── TIM2 ＋ PFIC —— 只给 `two.c` 的「WFI 睡眠唤醒」用（2026-12-18 ✓）
+ *   为什么用 TIM2 不用 SysTick：SysTick 被 `delay_ms()` 当时基（下面那一节）——
+ *   给它开「中断 / 自动重装」会把 `delay_ms()` 的计数弄乱 ✗ ⇒ 另找一个定时器。
+ *   TIM2：基址 0x40000000（APB1）；时钟 = PCLK1 = HCLK = 24 MHz（不配 PLL）✓
+ *   寄存器偏移照 `TIM_TypeDef`（ch32v00x.h）：CTLR1 0x00、DMAINTENR 0x0C、
+ *     INTFR 0x10、SWEVGR 0x14、CNT 0x24、PSC 0x28、ATRLR 0x2C。
+ *   IRQn = **38**（ch32v00x.h 的 TIM2_IRQn）⇒ PFIC 的 IENR[1]（32..63）bit6
+ *     ⇒ 地址 0xE000E100 + 4 = **0xE000E104**（`core_riscv.h` 的 `NVIC->IENR[IRQn>>5]`）✓
+ */
+#define TIM2_BASE      0x40000000u
+#define TIM2_CTLR1     REG16(TIM2_BASE + 0x00)
+#define TIM2_DMAINTENR REG16(TIM2_BASE + 0x0C)
+#define TIM2_INTFR     REG16(TIM2_BASE + 0x10)
+#define TIM2_SWEVGR    REG16(TIM2_BASE + 0x14)
+#define TIM2_CNT       REG16(TIM2_BASE + 0x24)
+#define TIM2_PSC       REG16(TIM2_BASE + 0x28)
+#define TIM2_ATRLR     REG16(TIM2_BASE + 0x2C)
+
+#define TIM_CEN        0x0001u   /* CTLR1.CEN：开计数器 */
+#define TIM_UIE        0x0001u   /* DMAINTENR.UIE：更新中断使能 */
+#define TIM_UIF        0x0001u   /* INTFR.UIF：更新中断标志（写 0 清）*/
+#define TIM_UG         0x0001u   /* SWEVGR.UG：软件产生一次更新事件 */
+
+#define PFIC_IENR1     REG32(0xE000E104u)   /* IRQn 32..63 的中断使能（写 1 有效）*/
+#define PFIC_TIM2_BIT  (1u << 6)            /* 38 - 32 = 6 ✓ */
 
 /* ── SysTick（QingKe V2 核心自带，基址 0xE000F000；结构照 ch32v00x.h 的 SysTick_Type）──
  *   CTLR  bit0 = STRE（计数使能）、bit1 = STCLK（0 = HCLK，1 = HCLK/8）

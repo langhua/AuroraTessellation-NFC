@@ -7,9 +7,16 @@
  *   · 有源：5 V ⇒ 照旧跑「自检 → 零点标定 → 123 Hz ADC 循环」（= `main.c` 那版）
  * 一版固件伺候两边 ⇒ 开机先量 VDD，再分岔：
  *
- *   段 1（无源，VDD < ~4 V）：采一次 RC → 按档闪一下（5 ms）→ 关灯 → 等 200 ms；
- *                             期间一读到 VDD ≥ ~4 V（插上 5 V 了）⇒ 立刻转段 2
+ *   段 1（无源，VDD < ~4 V）：采一次 RC → 按档闪一下（5 ms）→ 关灯 → **WFI 睡 10×20 ms**
+ *                             （TIM2 每 20 ms 唤醒一次查 VDD）；读到 VDD ≥ ~4 V（插上 5 V 了）⇒ 立刻转段 2
  *   段 2（有源，VDD ≥ ~4 V）：= `main.c` 全流程
+ *
+ * ★★ 2026-12-18 二改：段 1 的等待从 busy delay 改成 **WFI 睡眠**（见下面的 `wfi_tick()`）——
+ *   实测证据：CW 场下 `BR+` 被钉在 2.76 V、带 441 mV / 463 Hz 纹波
+ *   ⇒ `I = C·dV/dt = 10 µF × 0.44 V ÷ 1.1 ms ≈ 4 mA` = **MCU 在 2.7 V 上不停「起—塌—起」打嗝** ✓
+ *   ⇒ 要让它向上充，MCU **起来之后就不能再吃 1.5 mA**（busy delay 是白吃）⇒ 睡 ✓
+ *   ⚠ 睡眠的唤醒不能用 SysTick（那是 `delay_ms()` 的时基，开中断/自动重装会把它弄乱 ✗）
+ *     ⇒ 另配 **TIM2（IRQn 38）**：PSC 24000-1（24 MHz→1 kHz）＋ ATRLR 20-1 ⇒ **20 ms** 一次更新中断
  *
  * ★ 分段判据 = **VDD**（不是"延时能不能撑住"—— RC522 常载波下 MCU 能一直在 2.76 V 上跑 ✗）
  *   读 ADC **ch8 = Vrefint**（内部 ≈1.2 V）：码 ∝ 1.2 / VDD
@@ -21,7 +28,10 @@
  * ★ 段 1 用的还是 `main.c` 那张档位表（`rc_code_to_mv` 按 Vref = 5 V 算），可无源时
  *   VDD 只有 2.7–3.3 V ⇒ **显示偏低 ≈1 档**（只是个"有场/多强"的指示，别当数值读 ✓）
  * ★ 段 1 不做零点 / 滑动窗口 / 迟滞：就一次采样 + 亮 5 ms（省电是本段唯一目的 ✓）
- * ★ 段 1 平均负载 ≈ 1.5 mA（MCU）+ 9 mA×5 ms/200 ms ≈ 0.23 mA（灯）
+ * ★ 段 1 平均负载（改 WFI 之后）：
+ *     · 采一次 RC ≈ 7 ms、闪灯 5 ms —— 只有这两小段是"醒着"的（≈1.5 mA）
+ *     · 其余 200 ms **在 WFI 睡**（`wfi_tick()`；醒来的 20 ms 一次只是几 µs 的 VDD 读）
+ *     · LED 只在 5 ms/205 ms 期间亮 ⇒ 平均 ≈ 0.22 mA
  *   ⇒ 让 `C3` 有机会比"打嗝态"的 2.76 V 充得更高 —— 能不能到 3.3 V（WS2812B 门限）只能实测。
  *
  * 时钟：同 `main.c` —— 不配 PLL（HSI 24 MHz ⇒ ADC 时钟 12 MHz）。
@@ -66,7 +76,59 @@ typedef struct {
 
 /* 段 1 的两个时间（唯一目的：省电）*/
 #define PASSIVE_LED_MS     5u    /* 闪 5 ms（看得见）*/
-#define PASSIVE_WAIT_MS  200u    /* 之后关灯等 200 ms（每 10 ms 查一次 VDD）*/
+#define PASSIVE_WAIT_MS  200u    /* 之后关灯等 200 ms（睡 10 次 × 20 ms）*/
+#define WAKE_TICK_MS      20u    /* ★ 2026-12-18：等待改成 WFI 睡眠，TIM2 每 20 ms 唤醒一次 */
+
+/* ───────────── 段 1 的睡眠唤醒：TIM2（20 ms）＋ WFI ─────────────
+ * ★ 为什么不用 SysTick：SysTick 是 `delay_ms()` 的时基（`regs.h`）——
+ *   给它开「中断 / 自动重装」会把 delay 的计数弄乱 ✗ ⇒ 另用 TIM2（IRQn 38）。
+ * ★ 为什么每个 WFI 前后开关 UIE：不睡的时候（WS2812 位翻转 1.25 µs/位、ADC 采样）
+ *   **不能被中断打断** ⇒ 只在睡的那一下开 UIE ✓
+ * ★ WFI 前要 `mstatus.MIE = 1`（`startup.S` 原来没开过全局中断）。
+ * ★ 中断函数用标准 `interrupt("machine")`（自己存寄存器 + `mret`）——
+ *   不能用 `interrupt("WCH-Interrupt-fast")`：那要 HPE 硬件压栈（INTSYSCR.HWSTKEN）✓
+ *   我们的 `startup.S` 没开它 ✗
+ */
+void isr_tim2(void) __attribute__((interrupt("machine")));
+
+void isr_tim2(void)
+{
+    TIM2_INTFR = 0u;                        /* 写 0 清 UIF ✓ */
+}
+
+static void wake_init(void)
+{
+    RCC_APB1PCENR |= RCC_APB1EN_TIM2;
+    (void)RCC_APB1PCENR;
+
+    TIM2_CTLR1 = 0u;
+    TIM2_PSC   = (uint16_t)(24000u - 1u);   /* 24 MHz / 24000 = 1 kHz ⇒ 1 格 = 1 ms */
+    TIM2_ATRLR = (uint16_t)(WAKE_TICK_MS - 1u);
+    TIM2_INTFR = 0u;
+    TIM2_SWEVGR = TIM_UG;                   /* 更新事件：把 PSC / ATRLR 装进去 */
+    TIM2_INTFR = 0u;
+    TIM2_DMAINTENR = 0u;                    /* UIE 先关（不睡时不留中断）*/
+
+    PFIC_IENR1 = PFIC_TIM2_BIT;             /* IRQ38 = TIM2：PFIC 写 1 使能 */
+    __asm__ volatile("fence.i" ::: "memory");
+    __asm__ volatile("csrsi mstatus, 8" ::: "memory");   /* mstatus.MIE = 1 ✓ */
+
+    TIM2_CTLR1 = TIM_CEN;
+}
+
+static void wake_off(void)
+{
+    TIM2_DMAINTENR = 0u;
+    TIM2_CTLR1 = 0u;
+}
+
+static void wfi_tick(void)
+{
+    TIM2_INTFR     = 0u;                    /* 清旧标志，免得 WFI 立刻返回 */
+    TIM2_DMAINTENR = TIM_UIE;
+    __asm__ volatile("wfi" ::: "memory");   /* 睡到 TIM2 的更新中断来（≈20 ms）*/
+    TIM2_DMAINTENR = 0u;                    /* 醒来立刻关中断源 ✓ */
+}
 
 /* ───────────────────────── 读数 → 灯 ───────────────────────── */
 static rgb_t band_color(uint8_t band)
@@ -160,6 +222,8 @@ static int vdd_active(void)
 /* ───────────────────── 段 1：无源（省电的闪）───────────────────── */
 static void passive_loop(void)
 {
+    wake_init();                                /* TIM2 20 ms 中断 + 全局 MIE（只为 WFI）*/
+
     for (;;) {
         uint16_t s  = rc_read12();
         uint32_t mv = rc_code_to_mv(s);
@@ -174,9 +238,10 @@ static void passive_loop(void)
         delay_ms(PASSIVE_LED_MS);
         ws_rgb(0, 0, 0);                            /* 关灯：这一段最重要的事就是省电 */
 
-        for (uint8_t i = 0; i < (uint8_t)(PASSIVE_WAIT_MS / 10u); i++) {
-            delay_ms(10);
+        for (uint8_t i = 0; i < (uint8_t)(PASSIVE_WAIT_MS / WAKE_TICK_MS); i++) {
+            wfi_tick();                             /* ★ 睡 20 ms（MCU 停 ⇒ 不耗电）*/
             if (vdd_active()) {
+                wake_off();
                 return;                             /* 插上 5 V ⇒ 交给段 2 */
             }
         }
