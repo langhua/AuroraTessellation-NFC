@@ -56,8 +56,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import build_chain_iap_breadboard1 as B1                                     # noqa: E402
 
-SRC_PB = HERE / "pixel-power-breadboard.fzz"
-SRC_MS = HERE / "pixel-master-breadboard.fzz"      # ★ 主控（烧录板）＝ 链首那块（2026-12-18 补）
+SRC_PM = HERE / "pixel-power-master-breadboard.fzz"   # ★ 2026-12-18：配电板 ＋ 主控 已合成**一块 830** ✓
 SRC_TN = HERE / "pixel-tnode-breadboard.fzz"
 SRC_PX = HERE / "pixel-breadboard116.fzz"
 OUT = HERE / "pixel-system-breadboard.fzz"
@@ -72,22 +71,22 @@ WIRE_MI0 = 700_000_000          # 跨板线束的 modelIndex 起号
 
 N = 4
 PITCH = 600.0                   # 像素台架 / T 节点的列距
-T_Y, T_DX = 290.0, 195.0        # ★ 往下挪了 100（给「主控板」那一排留出走线带 ✓）
-P_Y = 720.0
-PB_XY = (0.0, 0.0)              # 配电板：左上
-MS_XY = (700.0, 0.0)            # 主控板（烧录板）：跟配电板同一排、在它右边 ✓
+T_Y, T_DX = 470.0, 195.0        # ★ 往下挪（给「合并板」下面那条走线带留 120 单位 ✓）
+P_Y = 850.0
+PM_XY = (0.0, 0.0)              # 「主控 + 配电」合并板（一块 830）：左上
 
 COL = {"5V": "#cc1414", "GND": "#404040", "DATA": "#418dd9"}     # 与 power-board-nets 一致 ✓
 
 NOTES = [
-    "★ 像素链**系统总图**（2026-12-18）：**主控（烧录板）** ＋ 配电板 ＋ T 节点小板 ×4 ＋ 像素台架 ×4，按**实物场景**摆在一起",
-    "① 上排左 = 配电板（830，4 路）：5V_IN → 470µF+100nF → 4×0.5A PPTC → J1…J4（2P 座，1=5V、2=GND）",
-    "① 上排右 = **主控/烧录板**（830）：U2 nanoCH32V203（USB-C 进 5V、USB 直连手机）→ U1 CH32V003（5V 线驱动）→ J3 链首 3P；J1/J2 是两路备用 5V 输出",
+    "★ 像素链**系统总图**（2026-12-18）：**主控+配电合并板** ＋ T 节点小板 ×4 ＋ 像素台架 ×4，按**实物场景**摆在一起",
+    "① 上排 = **主控（烧录板）＋ 配电（4 路）合并板**（一块 830，见 pixel-power-master-breadboard.fzz）",
+    "   · 配电那半（row F，col 3…49）：5V_IN → 470µF+100nF → 4×0.5A PPTC → J1…J4（2P 座，1=CHk_5V、2=GND）",
+    "   · 主控那半：M_U2 nanoCH32V203（板下悬空）→ M_U1 CH32V003（col 53…62）→ M_J3 链首 3P（45A/46A/47A）；5V 由 USB-C 供",
     "② 中排 = T 节点小板 ×4（SYB-170，17 列）：PIG 3P 尾线焊盘、X1 下游 3P 座、X2 回配电板的 2P 座",
-    "③ 下排 = 像素台架 ×4（830）：每块 J1（3P 进）、J2（3P 出），板内 5V 经 CH213 隔离（J1.1↔J2.1 只是直通）",
-    "④ 线束：主控 J3 ── 3P 线 ──▶ T1.PIG ｜ 配电板 Jk ── 2 芯线 ──▶ Tk.X2 ｜ Tk.X1 ── 3P 线 ──▶ Pk.J1 ｜ Pk.J2 ── 3P 线 ──▶ T(k+1).PIG",
-    "⑤ 链尾 P4.J2 接下一段（或空着）；主控 J1/J2（备用 5V 输出）本图没接",
-    "⚠ 5V 贯通：台架 J1.1↔J2.1 直通 ＋ 主控 J3.1 也是进链的 5V ⇒ 图上 4 路 5V 出线 ＋ 主控 USB-C 的 5V 全在**同一张网**（4 颗 PPTC 输出并在了一起）—— 见 power-board.md §0.3b 待定项",
+    "③ 下排 = 像素台架 ×4（830）：每块 J1（3P 进）、J2（3P 出），板内 5V 经 CH213 隔离（J1.1-J2.1 只是直通）",
+    "④ 线束：M_J3 ── 3P 线 ──▶ T1.PIG ｜ Jk ── 2 芯线 ──▶ Tk.X2 ｜ Tk.X1 ── 3P 线 ──▶ Pk.J1 ｜ Pk.J2 ── 3P 线 ──▶ T(k+1).PIG",
+    "⑤ 链尾 P4.J2 接下一段（或空着）；主控 M_J1/M_J2（备用 5V 输出）本图没接",
+    "⚠ 5V 贯通：台架 J1.1-J2.1 直通 ＋ 主控 USB-C 那路 5V 也在同一根上 ⇒ 图上 4 路 5V 出线 ＋ 主控 5V 全在**同一张网**（4 颗 PPTC 输出并在了一起）—— 见 power-board.md §0.3b 待定项",
     "⑥ 图例颜色只分 3 类（5V 红 / GND 黑 / DATA 蓝）；判据 system-nets.py（跨板线束 6 张网），各块子图自己的网表仍按各自那张图核",
 ]
 
@@ -300,7 +299,7 @@ def selfcheck():
             root_of[p] = r
 
     bad, n_ok = [], 0
-    for block, src, prefix in ([("PB", SRC_PB, "")] + [("MS", SRC_MS, "M_")] +
+    for block, src, prefix in ([("PM", SRC_PM, "")] +
                                [("T%d" % k, SRC_TN, "T%d_" % k) for k in range(1, N + 1)] +
                                [("P%d" % k, SRC_PX, "P%d_" % k) for k in range(1, N + 1)]):
         for pins in _groups(src).values():
@@ -314,12 +313,12 @@ def selfcheck():
     if bad:
         print("\n".join("✗ " + b for b in bad[:8]))
         raise SystemExit("✗ 子图连通性自检不过（%d 处）" % len(bad))
-    print("自检：10 块子图的内部连通 **%d 片全都还在** ✓（一片都没断）" % n_ok)
+    print("自检：9 块子图的内部连通 **%d 片全都还在** ✓（一片都没断）" % n_ok)
     return 0
 
 
 def main():
-    z = zipfile.ZipFile(SRC_PB)
+    z = zipfile.ZipFile(SRC_PM)
     fz = [n for n in z.namelist() if n.endswith(".fz")][0]
     head = z.read(fz).decode("utf-8")
     head = head[:head.index("<instances>") + len("<instances>")]
@@ -329,8 +328,7 @@ def main():
     insts = []
     bundle = {}
 
-    blocks["PB"] = add_block(insts, bundle, SRC_PB, PB_XY[0], PB_XY[1], "", 0)
-    blocks["MS"] = add_block(insts, bundle, SRC_MS, MS_XY[0], MS_XY[1], "M_", 1 * MI_STEP)
+    blocks["PM"] = add_block(insts, bundle, SRC_PM, PM_XY[0], PM_XY[1], "", 0)
     for k in range(1, N + 1):
         blocks["T%d" % k] = add_block(insts, bundle, SRC_TN,
                                       (k - 1) * PITCH + T_DX, T_Y, "T%d_" % k,
@@ -349,11 +347,11 @@ def main():
 
     # ① 配电板 Jk → T_k.X2（2 芯线：5V / GND）—— 走「配电板 ↔ T 板」那条空带
     for k in range(1, N + 1):
-        j = find("PB", "J%d" % k)
+        j = find("PM", "J%d" % k)
         x2 = find("T%d" % k, "X2")
         for jj, (cid, color) in enumerate((("connector0", c5), ("connector1", cg))):
             pa, pb = cpos(j, cid), cpos(x2, cid)
-            lane = 232.0 + 7.0 * (2 * (k - 1) + jj)     # 走「配电板/主控」下面那条带（180..290）✓
+            lane = 396.0 + 8.0 * (2 * (k - 1) + jj)     # 走「合并板」下面那条带（350..470）✓
             mi = add_wire(insts, mi, [pa, (pa[0], lane), (pb[0], lane), pb], color,
                           (cid, j), (cid, x2))
             n_wire += 3
@@ -374,20 +372,20 @@ def main():
         for jj, (cid, color) in enumerate((("connector0", c5), ("connector1", cg),
                                            ("connector2", cd))):
             pa, pb = cpos(pj2, cid), cpos(pig, cid)
-            ybot = 980.0 + 11.0 * jj
+            ybot = 1120.0 + 11.0 * jj
             corridor = (k - 1) * PITCH + 545.0 + 11.0 * jj
-            lane = 445.0 + 11.0 * jj
+            lane = 630.0 + 11.0 * jj
             pts = [pa, (pa[0], ybot), (corridor, ybot), (corridor, lane), (pb[0], lane), pb]
             mi = add_wire(insts, mi, pts, color, (cid, pj2), (cid, pig))
             n_wire += 5
 
     # ④ 主控板 J3（链首 3P 座）→ T1.PIG（3P 尾线焊盘）—— 链头那根 3P 线 ✓
-    mj3 = find("MS", "J3")
+    mj3 = find("PM", "M_J3")
     t1pig = find("T1", "PIG")
     for jj, (cid, color) in enumerate((("connector0", c5), ("connector1", cg),
                                        ("connector2", cd))):
         pa, pb = cpos(mj3, cid), cpos(t1pig, cid)
-        lane = 195.0 + 12.0 * jj                 # 主控排下面、配电板那组线上面 ✓
+        lane = 360.0 + 12.0 * jj                 # 合并板下面、配电板那组线上面 ✓
         mi = add_wire(insts, mi, [pa, (pa[0], lane), (pb[0], lane), pb], color,
                       (cid, mj3), (cid, t1pig))
         n_wire += 3
@@ -401,12 +399,12 @@ def main():
         for n_, data in sorted(bundle.items()):
             zo.writestr(n_, data)
 
-    print("块：主控 1 ＋ 配电板 1 ＋ T 节点 %d ＋ 像素台架 %d｜实例 %d 个｜跨板线束 %d 段｜包头文件 %d 个"
+    print("块：合并板（主控+配电）1 ＋ T 节点 %d ＋ 像素台架 %d｜实例 %d 个｜跨板线束 %d 段｜包头文件 %d 个"
           % (N, N, len(insts), n_wire, len(bundle)))
 
     shutil.copyfile(BUILD, OUT)
     add_legend(OUT, col)
-    B1.add_notes(OUT, NOTES, y0=1050.0)
+    B1.add_notes(OUT, NOTES, y0=1250.0)
     print("wrote %s" % OUT)
     selfcheck()
     return 0
@@ -426,7 +424,7 @@ def add_legend(path, colors):
     name = [n for n in files if n.endswith(".fz")][0]
     root = ET.fromstring(files[name])
     host = root.find("instances")
-    zt = zipfile.ZipFile(SRC_PB)
+    zt = zipfile.ZipFile(SRC_PM)
     nt = [n for n in zt.namelist() if n.endswith(".fz")][0]
     rt = ET.fromstring(zt.read(nt))
     tmpl_txt = next(e for e in rt.iter("instance")
