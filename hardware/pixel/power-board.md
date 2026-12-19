@@ -271,15 +271,21 @@ MOSI=PB15`）**逐脚一致** ✓ ⇒ 官方例程搬过来就能点。
 4 线 SPI 走 **SPI2**（PB13/PB15），发像素用 **DMA1 通道 5**；**SRAM 只有 20 KB**（170×320×2 B =
 108.8 KB 放不下帧缓冲）⇒ 热力图按**格子**刷（或条带双缓冲）；全屏 170×320 @36 MHz 约 24 ms。
 
-### 0.3f **主板**（主控 + 配电 + 1.9″ 屏，2026-12-19 用户定 ✓）
+### 0.3f **主板**（主控 + 配电 + 1.9″ 屏，2026-12-19 用户定 ✓；2026-12-20 用户手改摆位 ✓）
 
 `pixel-main-breadboard.fzz` = §10 那张「主控 + 配电」（`pixel-master-breadboard.fzz`）**＋ 这张屏**
 （`build_main_bb.py` / `pixel_main_nets.py`，说明见
 [`firmware/chain-iap/README.md`](firmware/chain-iap/README.md) §11 ✓）。
-★ 屏的 6 根信号脚**改走上排**（用户选 A ✓）：`CS=PB10`、`DC=PB1`、`RES=PB0`、`BLK=PB11`、
-`SCK=PA5`（**SPI1**）、`MOSI=PA7`（**SPI1**）；`3V3`=`U2.connector23`、`GND`→ Z 轨（`3Z`）
-⇒ 8 根线全在板顶嵌套横道，**0 交叉** ✓（不用 §0.3e 那种从 nano 底下绕的走法 ✓）。
-固件那边 SPI2 → **SPI1**（发射 DMA 的通道号要跟着查表改，SPI2_TX 是 DMA1 通道 5）。
+★ **2026-12-20 用户手改摆位**（`pixel-main-breadboard_byHand.fzz`）：**nano 挪到最左**（USB-C 在左沿，
+上一版屏本体把口挡住 ✗）而且**上排 20 只脚插进 `1C…20C`**；**屏挪到 cols 24…31**；**U1 上移一行**
+（脚 row H / row D）⇒ 生成器整块重排，接线补全 ✓
+★ 屏的 6 根信号脚仍走 **SPI1**（2026-12-20 选 A ✓）：`SCK=PA5`、`MOSI=PA7`、`RES=PA4`、`DC=PA3`、
+`CS=PA2`、`BLK=PA1`（全在 nano 上排，信号只能从**同列 row E** 的孔引 —— 本体盖住了 row C/B/A）；
+`3V3`=`U2.connector23`（`25G → 19E`）、`GND`→ Z 轨（`24J → 24Z`）⇒ 6 条横道在 row J 与屏上沿之间
+（`y=47.8…69`，3 单位一档）**0 交叉** ✓
+★ 供电：`5V` = `U2.connector48`（`2E↔2F` → `2J→3Y`）、`GND` = `U2.connector22`（`1E↔1F` → `1J→3Z`）；
+**下轨 X/W 不用了** ⇒ 并轨线 `58W→58Y` / `60X→60Z` 删掉 ✓
+固件那边 SPI2 → **SPI1**（发射 DMA 的通道号要跟着查表改，SPI2_TX 是 DMA1 通道 5），pin 定义也要跟着换。
 
 ### 0.4 还没定的（出 v1 摆位时再定）
 

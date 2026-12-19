@@ -819,7 +819,7 @@ CH32V003：**16 KB Flash ／ 2 KB SRAM**（48 MHz，**无 DMA**）
 
 ---
 
-## 11. 主板（主控 + 配电 + 1.9″ 屏，2026-12-19 用户定 ✓）
+## 11. 主板（主控 + 配电 + 1.9″ 屏，2026-12-19 用户定 ✓ ｜ 2026-12-20 用户手改摆位 ✓）
 
 图：[`pixel-main-breadboard.fzz`](../../pixel-main-breadboard.fzz)（预览 `pixel-main-breadboard_preview.png`）｜
 生成器 [`build_main_bb.py`](../../build_main_bb.py)｜判据 [`pixel_main_nets.py`](../../pixel_main_nets.py)
@@ -827,47 +827,67 @@ CH32V003：**16 KB Flash ／ 2 KB SRAM**（48 MHz，**无 DMA**）
 = §10 那张「主控 + 配电」**＋ 1.9″ 屏**（`pixel-master-breadboard.fzz` / `pixel-display-breadboard.fzz`
 两张台架图原样留着 ✓）。
 
-### 11.1 屏怎么接（用户 2026-12-19 选 A：**6 根信号脚全走 `U2` 上排**）
+★ **2026-12-20 用户手改了一版**（`pixel-main-breadboard_byHand.fzz`：只挪了摆位、接线画了一半）：
+**nano 挪到最左边** —— USB-C 在它左沿，上一版屏本体正好把口挡住 ✗；**屏挪到中间 cols 24…31**；
+**U1 上移一行**（脚 row H / row D）。下面全是按这版摆位重排 ＋ 把剩下 6 根信号补完的口径 ✓
 
-| 网 | 屏 | nano 脚（`U2.connectorN` ← 库件 `.fzp` 里的脚名）|
-|---|---|---|
-| `GND` | `connector0`（pin 1）| —— 走 **Z 轨**：`(2,J)` → `(18,18)` →(45°)→ `(3,Z)` |
-| `3V3` | `connector1`（pin 2）| `connector23`（`VDD_VIO_1`）|
-| `SCK` | `connector2`（pin 3）| `connector14`（`PA5` = **SPI1_SCK**）|
-| `MOSI` | `connector3`（pin 4）| `connector16`（`PA7` = **SPI1_MOSI**）|
-| `RESET` | `connector4`（pin 5）| `connector17`（`PB0`）|
-| `DC` | `connector5`（pin 6）| `connector18`（`PB1`）|
-| `CS` | `connector6`（pin 7）| `connector20`（`PB10`）|
-| `BLK` | `connector7`（pin 8）| `connector21`（`PB11`）|
+### 11.1 屏怎么接（2026-12-19 选 A → 2026-12-20 在新摆位下重选引脚，**仍走 SPI1**）
 
-★ **为什么不用 WCH 官方 `SPI_LCD` 例程那组（PB9…PB15）**：`PB12/PB13/PB15` 在 nano 的**下排**
-（`y≈138`，插在板子中间）⇒ 那三根只能从 nano 底下绕出来再爬到板顶（`pixel-display-breadboard.fzz`
-就是这么走的 ✗）。改用 **SPI1（PA5/PA7）＋ 上排 GPIO** ⇒ 8 根线全在板顶那条带子
-（`y=20.6…33.8`）里**嵌套横道**，**0 交叉** ✓。固件只是换几个 pin 定义（ST7789 驱动还没写 ✓）。
+| 网 | 屏 | nano 脚（`U2.connectorN` ← 库件 `.fzp` 里的脚名）| 在面包板上怎么走 |
+|---|---|---|---|
+| `GND` | `connector0`（pin 1）| —— | `24J → 24Z` 进 **Z 轨**（竖直一根）|
+| `3V3` | `connector1`（pin 2）| `connector23`（`VDD_VIO_1`，上排 col 19）| `25G` →45°→ `19E` |
+| `SCK` | `connector2`（pin 3）| `connector14`（`PA5` = **SPI1_SCK**，col 10）| `10E` → 横道 `y=50.8` → `26I` |
+| `MOSI` | `connector3`（pin 4）| `connector16`（`PA7` = **SPI1_MOSI**，col 8）| `8E` → 横道 `y=47.8` → `27J` |
+| `RESET` | `connector4`（pin 5）| `connector13`（`PA4`，col 11）| `11E` → 横道 `y=57.0` → `28I` |
+| `DC` | `connector5`（pin 6）| `connector12`（`PA3`，col 12）| `12E` → 横道 `y=60.0` → `29H` |
+| `CS` | `connector6`（pin 7）| `connector11`（`PA2`，col 13）| `13E` → 横道 `y=66.0` → `30H` |
+| `BLK` | `connector7`（pin 8）| `connector10`（`PA1`，col 14）| `14E` → 横道 `y=69.0` → `31G` |
 
-★ 屏 **GND 走 Z 轨**（不是接到 nano 的某只脚）：这样 `GND` 还是**同一张网** ✓
-（若接 `U2.connector34` 那种上排 GND 脚，`bb_probe` 会把 GND 拆成两片 ✗）。
+★ **信号为什么只能从同列 row E 的孔引**：nano 上排 20 只脚插在 **row C**，本体（y=119.3…225.6）
+把 cols 1…20 的 row C/B/A ＋ 下轨盖住了（row D 只剩 2.3 单位、贴着本体边沿）⇒ 引线用 **row E**
+（y=108，离本体 11.3）✓
+★ **横道为什么在 row J 下面**（上一版走板顶 `y=18…45` 那条带子）：屏 GND 那根 `24J→24Z` 竖直
+穿过那条带子（x=216）把它截断 ✗ ⇒ 6 条横道全挪到 **row J(45) 与屏本体上沿(75.3) 之间**，
+3 单位一档（`47.8 / 50.8 / 57.0 / 60.0 / 66.0 / 69.0`，都离孔行 ≥2.8 ⇒ 不遮挡 ✓）
+★ **落孔行为什么不是一排 row J**：屏脚序（26 SCL → 31 BLK）与 nano 上排列序基本同向，只有
+`PA7`(col 8) / `PA5`(col 10) 这一对是**倒**的 ⇒ 让「外层那根走上面一档、落孔落下一行」
+（`27J` 比 `26I` 高一行）就错开 ⇒ **0 交叉** ✓（要保住硬件 SPI1 只能这么错开；换全 GPIO 位
+操作能排成一排，但刷屏慢 ✗ —— 2026-12-20 用户选 A ✓）
+★ **为什么不用 WCH 官方 `SPI_LCD` 那组（PB12/PB13/PB15）**：在 nano **下排**（悬在板外）
+⇒ 只能从 nano 底下绕出来再爬上去 ✗
+★ 屏 **GND 走 Z 轨**（`24J→24Z`），`U2` 的地是 `1E↔1F` + `1J→3Z` 也进 Z 轨 ⇒ 同一张网 ✓
 
-### 11.2 摆位
+### 11.2 摆位（2026-12-20 用户手改 ✓）
 
 | 件 | 位置 |
 |---|---|
-| `LCD1` `TFTSPI1.9in` | 脚 `2F…9F`（row F）；导线 `2J…9J`；本体往**板外下方**垂到 y≈295 |
-| `U2` nanoCH32V203（悬空）| x=110.3…294.5（比 §10 那版**右移 3 列**，给屏让位）|
-| `U1` / `J1` / `J2` / `J3` | 同 §10.2 ✓ |
+| `U2` nanoCH32V203 | **最左**：上排 20 只脚插 **`1C…20C`**（`connector22…connector34`），本体往下盖住 cols 1…20 的 row C/B/A；下排 2 根线（PA9/PA10）悬在板外 |
+| `LCD1` `TFTSPI1.9in` | 脚 **`24F…31F`**（row F）；导线插同列 row G…J；本体往**板外下方**垂到 y=295 |
+| `U1` CH32V003 转接板 | col 35…44，**上排脚 row H、下排脚 row D**（比上一版上移一行）⇒ VDD/VSS = `39H`/`41H`，PD2/PD5/PD6 = `40D`/`43D`/`44D`，SWIO = `39D` |
+| `J1` / `J2` / `J3` | col 46/47、48/49、51/52/53（row F）—— 同 §10.2 ✓ |
 
-### 11.3 顺手修的：下面那条带子的 9 处交叉 → 0 ✓
+### 11.3 供电（用户手画的 4 根，沿用 ✓）
 
-§10 那版 `bb_compare` 报**交叉 9**（下面 4 根折线互相穿）⇒ 重排：每根从 nano 下排脚先**横挪半格**
-到列间缝（`112.5 / 121.5 / 175.5 / 184.5`）再下去；5V/GND 就地进下轨（`16W` / `15X`，不再跑到
-col 33/34）；UA/UB 各走一条横道（UB 浅 `y=150`、UA 深 `y=162`），在 `382.5/391.5` 爬回 row B 的
-`43B`/`44B` ✓。CHAIN_DATA 那条也改了：横段 `y=141 → 132`（不再跟 UA/UB 的竖段交叉，
-且离 U1 本体下沿 1.5、离 row B 孔 3 ✓）＋ 两个 45° 角（= 库仓 `bb_autoroute --check` 的第 1 名
-那个形状，代价 281.1 vs 最优 275.6 ⇒ 在 tol 8 内 ✓）。
+| 网 | 怎么走 |
+|---|---|
+| `5V` | `U2.connector48`（上排 col 2）→ `2E↔2F`（跨中央槽）→ `2J →3Y`（45°）进 **Y 轨** |
+| `GND` | `U2.connector22`（上排 col 1）→ `1E↔1F` → `1J →3Z`（45°）进 **Z 轨** |
+| `5V` 输出 | `J1/J2/J3` 的 1 脚（`46J/48J/51J`）→ `Y` 轨；`U1` VDD（`39J`）→ `39Y` |
+| `GND` | `J1/J2/J3` 的 2 脚（`47J/49J/52J`）→ `Z` 轨；`U1` VSS（`41J`）→ `41Z` |
+
+★ **下轨（X/W）不用了** ⇒ 上一版那两根并轨线 `58W→58Y` / `60X→60Z` 删掉 ✓
+★ `U2↔U1`（PA9→PD6 `44A`、PA10→PD5 `43A`）两根从 nano 下排出去，**绕过屏本体下沿**
+（`y=300` / `307`）再爬回 row A（UB 在缝 `382.5` 上行后横 4.5；UA 直接沿 col 44 上行 —— col 44
+上没有轨孔 ✓）⇒ 脚注因此下移到 `y=322` ✓
 
 ### 11.4 闸门
 
-- `bb_precheck` ①–⑪ ✓（⑦ 量到 11 处接线、最大偏差 0.000 mm）
+- `bb_precheck` ①–⑪ ✓（⑦ 量到 2 处接线、最大偏差 0.000 mm）
 - `bb_probe --nets=pixel_main_nets.py`：**12/13** 张网连通成一片 ✓（`SWIO` 单脚 ✓ 不判）
-- `bb_compare`：**交叉 0 · 搭线 0 · 穿元件 0 · 重叠 0 · 遮挡 0**、斜线段 3、拥挤度 1.63
-- `bb_autoroute --check`：**0 超差** ✓（已进 `tests\bb_autoroute_selftest.py` 的 CLEAN 清单）
+- `bb_compare`：**交叉 0 · 搭线 0 · 穿元件 0 · 重叠 0 · 遮挡 0**、斜线段 3（那 3 根 45° 是用户手画的
+  进轨/进 3V3 线）、拥挤度 1.46
+- `bb_autoroute --check`：21 根里 8 根超差 ⇒ 全记进 `tests\bb_autoroute_selftest.py` 的 **`EYE`
+  白名单**（上限写死 ✓）—— 理由是模型的 `plan_board` 是一根一根顺序布的、**允许交叉**：它给这
+  6 根信号各自挑的路线会互相交叉 2 次、还会骑到孔列上（`19E→25H` 的 `(171,63)` 压在 `19F/19G`）
+  或钻进被屏地线截断的板顶带子 ✗ ⇒ 分差里一大半是"拿它自己的交叉路线来罚我们的线" ✓

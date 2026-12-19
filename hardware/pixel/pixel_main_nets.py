@@ -10,29 +10,32 @@ r"""**主板**（主控 ＋ 配电 ＋ 1.9″ 屏）的项目数据 —— `bb_p
               ┌── J1 (2P) = 5 V 输出 #1
    5 V 轨 ────┼── J2 (2P) = 5 V 输出 #2
               └── J3 (SH-1.0-3P-V) 链首 = 5V / GND / DATA
-  U2 nanoCH32V203（浮放）：5V 由它自己的 USB-C 进来；USART1 接 U1；USB-C(USBD) 直连手机
-  U1 CH32V003F4U6（20 脚转接板，跑 chain-master.hex = 5 V 线驱动）
+  U2 nanoCH32V203（★ 最左，上排 20 只脚插 1C…20C）：5V 由它自己的 USB-C 进来；USART1 接 U1
+  U1 CH32V003F4U6（20 脚转接板，跑 chain-master.hex = 5 V 线驱动；上排 row H / 下排 row D）
        PD2 → J3.3（链首 DATA）｜ PD1 = SWIO（烧录，图上单脚）
-  LCD1 TFTSPI1.9in（ST7789 170x320，8 脚）：GND→Z 轨（3Z）＋ 7 根走板顶横道到 U2 上排
+  LCD1 TFTSPI1.9in（ST7789 170x320，8 脚，cols 24…31）：GND→Z 轨 ＋ 7 根从 U2 上排同列 row E 引
 ```
 
-屏的 6 根信号脚（2026-12-19 用户选 A ✓ **全走上排** ⇒ 8 根线 0 交叉、不用从 nano 底下绕）：
+★★ 2026-12-20 用户手改摆位（[`pixel-main-breadboard_byHand.fzz`](pixel-main-breadboard_byHand.fzz)）：
+nano 挪到最左（USB-C 口在左边，上一版屏本体把 USB 口挡住了 ✗）、屏挪到 cols 24…31、U1 上移一行。
+接线沿用用户的形状（供电 4 根、屏 GND、屏 VCC、CHAIN_DATA、UA/UB），补全屏那 6 根信号 ✓
 
-| 网 | 屏 | nano 脚 |
-|---|---|---|
-| `GND` | `connector0`（pin 1）| —— 经 `(2,J)` → `(3,Z)` 进 **Z 轨** |
-| `3V3` | `connector1`（pin 2）| `U2.connector23`（VDD_VIO_1）|
-| `SCK` | `connector2`（pin 3）| `U2.connector14`（PA5 = SPI1_SCK）|
-| `MOSI` | `connector3`（pin 4）| `U2.connector16`（PA7 = SPI1_MOSI）|
-| `RESET` | `connector4`（pin 5）| `U2.connector17`（PB0）|
-| `DC` | `connector5`（pin 6）| `U2.connector18`（PB1）|
-| `CS` | `connector6`（pin 7）| `U2.connector20`（PB10）|
-| `BLK` | `connector7`（pin 8）| `U2.connector21`（PB11）|
+| 网 | 屏 | nano 脚 | 怎么走 |
+|---|---|---|---|
+| `GND` | `connector0`（pin 1）| —— | `24J → 24Z` 进 **Z 轨** |
+| `3V3` | `connector1`（pin 2）| `U2.connector23`（VDD_VIO_1，col 19）| `25G → 19E`（45°）|
+| `SCK` | `connector2`（pin 3）| `U2.connector14`（PA5 = SPI1_SCK，col 10）| `10E` → 横道 y=50.8 → `26I` |
+| `MOSI` | `connector3`（pin 4）| `U2.connector16`（PA7 = SPI1_MOSI，col 8）| `8E` → 横道 y=47.8 → `27J` |
+| `RESET` | `connector4`（pin 5）| `U2.connector13`（PA4，col 11）| `11E` → 横道 y=57.0 → `28I` |
+| `DC` | `connector5`（pin 6）| `U2.connector12`（PA3，col 12）| `12E` → 横道 y=60.0 → `29H` |
+| `CS` | `connector6`（pin 7）| `U2.connector11`（PA2，col 13）| `13E` → 横道 y=66.0 → `30H` |
+| `BLK` | `connector7`（pin 8）| `U2.connector10`（PA1，col 14）| `14E` → 横道 y=69.0 → `31G` |
 
-★ 为什么不是 WCH 官方 `SPI_LCD` 例程那组（PB9…PB15）：`PB12/PB13/PB15` 在 nano 的**下排**
-（y≈138，插在板子中间）⇒ 那三根只能从 nano 底下绕出来再爬上去（display 台架就是这么走的 ✗）。
-改用 **SPI1（PA5/PA7）＋ 上排 GPIO** 之后，8 根全在板子上方那一带（y=19.5…32.1）**嵌套横道**走，
-一根都不交叉 ✓。固件只是换几个 pin 定义（我们的 ST7789 驱动还没写 ✓）。
+★ nano 上排插在 row C ⇒ 本体（y=119.3…225.6）盖住 cols 1…20 的 row C/B/A ＋ 下轨 ⇒ 每根信号
+  只能从**同列 row E**（y=108，离本体 11.3 单位）的孔引。
+★ 6 根信号仍走 **SPI1（PA5/PA7）**（2026-12-20 用户选 A ✓）：屏脚顺序（26 SCL → 31 BLK）和 nano 上排
+  的列序基本同向，只有 `PA7`(col 8)/`PA5`(col 10) 这一对是倒的 ⇒ 靠「外层线走上面一档、落孔落下一
+  行」（`27J` 比 `26I` 高一行）错开 ⇒ **0 交叉** ✓（若改全 GPIO 位操作也能 0 交叉，但刷屏慢 ✗）。
 
 网名（其余同 `pixel_master_nets.py`）：
 - `UA` = U2.PA9 (USART1_TX) → U1.PD6 (USART1_RX)
@@ -48,40 +51,43 @@ SWIO_COLOR = "#ab58a2"
 NETS = {
     "5V":  [("U1", "VDD"), ("U2", "5V"), ("J1", "#1"), ("J2", "#1"), ("J3", "1")],
     "3V3": [("U2", "VDD_VIO_1"), ("LCD1", "VCC")],
-    "GND": [("U1", "VSS"), ("U2", "VSS_3"), ("J1", "#2"), ("J2", "#2"), ("J3", "2"),
+    "GND": [("U1", "VSS"), ("U2", "VSS_1"), ("J1", "#2"), ("J2", "#2"), ("J3", "2"),
             ("LCD1", "GND")],
     "UA":  [("U2", "PA9"), ("U1", "PD6")],
     "UB":  [("U2", "PA10"), ("U1", "PD5")],
     "CHAIN_DATA": [("U1", "PD2"), ("J3", "3")],
     "SWIO": [("U1", "PD1")],
-    "SCK": [("U2", "PA5"), ("LCD1", "SCL")],
-    "MOSI": [("U2", "PA7"), ("LCD1", "SDA")],
-    "RESET": [("U2", "PB0"), ("LCD1", "RES")],
-    "DC": [("U2", "PB1"), ("LCD1", "DC")],
-    "CS": [("U2", "PB10"), ("LCD1", "CS")],
-    "BLK": [("U2", "PB11"), ("LCD1", "BLK")],
+    "SCK": [("U2", "PA5/ADC5"), ("LCD1", "SCL")],
+    "MOSI": [("U2", "PA7/ADC7"), ("LCD1", "SDA")],
+    "RESET": [("U2", "PA4/ADC4"), ("LCD1", "RES")],
+    "DC": [("U2", "PA3/ADC3"), ("LCD1", "DC")],
+    "CS": [("U2", "PA2/ADC2"), ("LCD1", "CS")],
+    "BLK": [("U2", "PA1/ADC1"), ("LCD1", "BLK")],
 }
 
 EXPECT = {
     # U1 = CH32V003F4U6（20 脚）：VDD=5 ｜ VSS=3 ｜ PD2=15 ｜ PD5=18 ｜ PD6=19 ｜ PD1=14
-    # U2 = nanoCH32V203：5V=49（下排第 2 脚）｜ GND=46（下排最左 G）｜ PA9=29 ｜ PA10=30
-    "5V": {"U1.connector5", "U2.connector49", "J1.connector0", "J2.connector0",
+    # U2 = nanoCH32V203（上排 20 只脚插 1C…20C）：
+    #   VSS_1=22(col1) ｜ 5V=48(col2) ｜ PA7=16(col8) ｜ PA5=14(col10) ｜ PA4=13(col11)
+    #   PA3=12(col12) ｜ PA2=11(col13) ｜ PA1=10(col14) ｜ VDD_VIO_1=23(col19)
+    #   下排（悬在板外）：PA9=29 ｜ PA10=30
+    "5V": {"U1.connector5", "U2.connector48", "J1.connector0", "J2.connector0",
            "J3.connector0"},
     "3V3": {"U2.connector23", "LCD1.connector1"},
-    "GND": {"U1.connector3", "U2.connector46", "J1.connector1", "J2.connector1",
+    "GND": {"U1.connector3", "U2.connector22", "J1.connector1", "J2.connector1",
             "J3.connector1", "LCD1.connector0"},
     "UA": {"U2.connector29", "U1.connector19"},
     "UB": {"U2.connector30", "U1.connector18"},
     "CHAIN_DATA": {"U1.connector15", "J3.connector2"},
     # 烧录脚：SWIO 单脚（烧 U1 时临时插 WCH-LinkE）
     "SWIO": {"U1.connector14"},
-    # 屏（1.9″ ST7789）：6 根信号线全在 U2 的上排（2026-12-19 用户选 A ✓）
+    # 屏（1.9″ ST7789）：6 根信号都从 U2 上排同列 row E 的孔引（2026-12-20 用户选 A ✓ 仍走 SPI1）
     "SCK": {"U2.connector14", "LCD1.connector2"},
     "MOSI": {"U2.connector16", "LCD1.connector3"},
-    "RESET": {"U2.connector17", "LCD1.connector4"},
-    "DC": {"U2.connector18", "LCD1.connector5"},
-    "CS": {"U2.connector20", "LCD1.connector6"},
-    "BLK": {"U2.connector21", "LCD1.connector7"},
+    "RESET": {"U2.connector13", "LCD1.connector4"},
+    "DC": {"U2.connector12", "LCD1.connector5"},
+    "CS": {"U2.connector11", "LCD1.connector6"},
+    "BLK": {"U2.connector10", "LCD1.connector7"},
 }
 
 # ★ 颜色**只能是 Fritzing 那 13 色表里的**（`fz_colors.BB` ✓ —— 不然 Fritzing 的颜色下拉会回退成

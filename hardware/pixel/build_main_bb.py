@@ -5,33 +5,38 @@ r"""**主板**面包板图 —— `pixel-main-breadboard.fzz`（= 主控 + 配�
 ⇒ 就是把 [`pixel-master-breadboard.fzz`](pixel-master-breadboard.fzz) 那张（`U2` nanoCH32V203 →
 `U1` CH32V003 线驱动 → `J3` 链首）**加上 1.9″ 屏**（`LCD1` = 库件 `TFTSPI1.9in`，ST7789 170×320）。
 
-用户选的两条（`ask_user` ✓）：
-
-**① 屏的 6 根信号脚全接 `U2` 的上排**（SPI1：`PA5`=SCK、`PA7`=MOSI；`PB0/PB1/PB10/PB11` 当
-RES/DC/CS/BLK）——不是 WCH 官方 `SPI_LCD` 例程那组（`PB12/PB13/PB15` 在 nano **下排**，
-在面包板上只能从 nano 底下绕出来再爬上去 ✗）。全走上排 ⇒ 8 根线都在板顶那条带子里（y=19.5…32.1）
-**嵌套横道**走，**0 交叉** ✓。固件只是换几个 pin 定义（ST7789 驱动还没写 ✓）。
-
-**② 新建一张图**（`pixel-master-breadboard.fzz` / `pixel-display-breadboard.fzz` 两张台架图原样留着）
-＋ 顺手把老图里下面 4 根折线的 **9 处交叉**理顺成 0 ✓。
+★★ 2026-12-20 用户手改摆位（[`pixel-main-breadboard_byHand.fzz`](pixel-main-breadboard_byHand.fzz)）：
+**nano 挪到最左边**（USB-C 口在左边，上一版的摆法屏本体正好把 USB 口挡住 ✗）、**屏挪到中间
+cols 24…31**、**U1 上移一行**（脚 row H / row D）；接线只画了一半 ⇒ 这里按新摆位重排并补全。
 
 摆位（草图单位；9 单位 = 2.54 mm）：
 
 | 件 | 位置 | 说明 |
 |---|---|---|
-| `LCD1` `TFTSPI1.9in` | **脚在 `2F…9F`**（`connector0…7` 左→右）| GND/VCC/SCL/SDA/RES/DC/CS/BLK；本体往**下**甩到板外；导线插**同列 `2J…9J`**（同一条 5 孔铜片 ✓、一个孔只插一样东西 ✓）|
-| `U2` nanoCH32V203 | 浮放在 **x=110.3…294.5**（比 master 版右移 3 列，给屏让位）| 12 根杜邦线（下排 4 ＋ 上排 8）|
-| `U1` CH32V003 转接板 | col 35…44 | 同 master ✔ |
-| `J1`/`J2`、`J3` | col 46/47、48/49、51/52/53（row F）| 同 master ✔ |
+| `U2` nanoCH32V203 | **上排 20 只脚插进 `1C…20C`**（col 1 起）| 本体（y=119.3…225.6）往**下**盖住 cols 1…20 的 row C/B/A ＋ 下轨；row D 只剩 2.3 单位（贴着本体边沿）⇒ 上排每根信号从**同列 row E** 引（`8E…14E`、`19E`）|
+| `LCD1` `TFTSPI1.9in` | **脚在 `24F…31F`**（`connector0…7` 左→右）| GND/VCC/SCL/SDA/RES/DC/CS/BLK；本体往**下**甩到板外（盒子 y=75.3…295）⇒ 导线只能插本体上沿**以上**那 4 行 `G/H/I/J` ✓ |
+| `U1` CH32V003 转接板 | col 35…44，**上排脚 row H、下排脚 row D** | 比上一版上移一行 ⇒ VDD/VSS 在 `39H/41H`、PD2/PD5/PD6 在 `40D/43D/44D` |
+| `J1`/`J2`、`J3` | col 46/47、48/49、51/52/53（row F）| 不变 ✓ |
 
-★ 屏的 **GND 走 Z 轨**（不是接到 nano 的某只脚）：`(2,J)` → 上到 `y=13.5`（Z/Y 两轨之间那条缝）
-→ 右一格 → `(3,Z)` = 上轨 Z（板地 ✓）。这样 `GND` 还是**同一张网** ✓。
-★ 屏不放 5V（`VCC` 接 `3V3` = nano 的 `VDD_VIO_1`，屏逻辑 3.3 V ✓）。
+供电（4 根，用户手画的形状，沿用）：
+- `U2` 的 GND = `connector22`（上排 col 1）→ `1E↔1F` 跨中央槽 → `1J →3Z`（45°）进 **Z 轨**
+- `U2` 的 5V = `connector48`（上排 col 2）→ `2E↔2F` → `2J →3Y` 进 **Y 轨**
+- ★ **下轨（X/W）不用了** ⇒ 上一版那两根并轨线 `58W→58Y` / `60X→60Z` 删掉 ✓
+- 屏 GND：`24J → 24Z`（Z 轨，竖直一根）｜ 屏 VCC（3.3 V）：`25G → 19E`（= `U2` 的 `VDD_VIO_1`）
 
-★ 下面那条带子（y≈138…170）里，master 版那 4 根（5V/GND/UA/UB）原来有 9 处交叉 ⇒ 重排：
-  每根从 nano 下排脚先**横挪半格**到列间缝（`112.5/121.5/175.5/184.5`，缝里没有孔）再下去，
-  然后 5V/GND 就地进下轨（`16W` / `15X`，不再跑到 col 33/34 = 不再压 UA/UB 的长横线 ✓），
-  UA/UB 各自一条横道（UB 浅、UA 深）→ 在 `382.5/391.5` 爬回 row B 的 `43B`/`44B` ✓ **0 交叉**。
+屏的 6 根信号（2026-12-20 用户选 A ✓ **仍走 SPI1**：`PA5`=SCK、`PA7`=MOSI）：
+  `SCK→PA5(14)`、`MOSI→PA7(16)`、`RESET→PA4(13)`、`DC→PA3(12)`、`CS→PA2(11)`、`BLK→PA1(10)`
+  —— 从 `U2` 上排**同列 row E** 的孔引（`8E/10E/11E/12E/13E/14E`），走 **row J(45) … 屏本体上沿
+  (75.3)** 那条带子里的**嵌套横道**（6 条，3 单位一档），落屏的 `27J/26I/28I/29H/30H/31G` ⇒ **0 交叉** ✓
+
+★ 为什么横道在 row J **下面**（而不是上一版板顶那条带子 y=18…45）：屏 GND 那根 `24J→24Z` 竖直
+  穿过板顶那条带子（x=216），会把带子截断 ⇒ 信号线只能从它下面走 ✓
+★ 为什么落孔行不是一排 row J：唯一倒序的那对（`PA7`=col 8 → 屏 SDA=col 27 ／ `PA5`=col 10 →
+  屏 SCL=col 26）靠「外层那根走上面一档、落孔落下一行」（`27J` 比 `26I` 高一行）错开 ⇒ 两根互不
+  相交 ✓；其余 4 根落相邻那一行，竖脚都只有 3 单位 ✓
+★ `U2` 下排只剩 2 根线（`PA9`→`44A`、`PA10`→`43A`，都是 USART1）：都得绕过屏本体下沿（y=295）
+  ⇒ 两条横道 `y=300`（UB，浅）／`y=307`（UA，深），在 `382.5`（UB）/`x=396`（UA）爬回 row A ✓
+  脚注因此从 `y=322` 起（别让字压在线上 ✓）
 
 用法: `py -3.13 -X utf8 build_main_bb.py`
       ⇒ `render_bb.py pixel-main-breadboard.fzz pixel-main-breadboard_preview.png`
@@ -59,24 +64,26 @@ USER_PARTS = "C:/Users/huaru/Documents/Fritzing/parts/user/"
 
 LCD_MOD = "TFTSPI1.9in_27347880dd6cf106f04d9a1fdcbc32e8_1"
 LCD_TITLE = "LCD1"
-LCD_COL0 = 2                                   # 屏脚 col 2…9（row F）；导线 col 2…9（row J）
+LCD_COL0 = 24                                  # ★ 用户手改：屏脚 col 24…31（row F）
 LCD_HOLES = ["pin%dF" % (LCD_COL0 + i) for i in range(8)]
-WIRE_HOLES = ["pin%dJ" % (LCD_COL0 + i) for i in range(8)]
 
 U1_COL0 = 35
-NANO_XY = (110.342, 38.342)                    # ★ 比 master 版右移 3 列（83.342 → 110.342）
+U1_ROW_TOP, U1_ROW_BOT = "H", "D"              # ★ 用户手改：上移一行（G/C ⇒ H/D）
+NANO_COL0 = 1                                  # ★ 用户手改：nano 上排 20 只脚插 col 1…20（row C）
+NANO_XY = (9.0 * NANO_COL0 - 6.7, 126.0 - 6.7)  # ⇒ connector22 正好落 pin1C（公差 0.04 ✓）
 J1_COL, J2_COL, J3_COL = 46, 48, 51
 
 MI = {"U1": 90024001, "U2": 90024002, "J1": 90024003, "J2": 90024004,
       "J3": 90024005, "LCD": 90024006}
 MI_WIRE0 = 90024101
 
-# nano 上排要连的 8 只脚（+ 下排 4 只）
-NANO_PINS = ("connector49", "connector46", "connector29", "connector30",      # 下排：5V G PA9 PA10
-             "connector23", "connector14", "connector16", "connector17",      # 上排：3V3 SCK MOSI RESET
-             "connector18", "connector20", "connector21")                     #       DC  CS   BLK
+# nano 上排 20 只脚（左→右）—— 全部插进 pin1C…pin20C ✓
+NANO_TOP = ["connector22", "connector48", "connector21", "connector20", "connector18",
+            "connector17", "connector7", "connector16", "connector15", "connector14",
+            "connector13", "connector12", "connector11", "connector10", "connector9",
+            "connector1", "connector44", "connector45", "connector23", "connector34"]
 
-# ── 孔 → 孔 的直跳线（同 master ✓）────────────────────────────────────────────
+# ── 孔 → 孔 的直跳线 ─────────────────────────────────────────────────────────
 HOLE_WIRES = [
     ("5V",  "pin46J", "pin46Y"),      # J1.1（J1 的脚在 46F）
     ("GND", "pin47J", "pin47Z"),      # J1.2（47F）
@@ -84,70 +91,64 @@ HOLE_WIRES = [
     ("GND", "pin49J", "pin49Z"),      # J2.2
     ("5V",  "pin51J", "pin51Y"),      # J3.1
     ("GND", "pin52J", "pin52Z"),      # J3.2
-    ("5V",  "pin39J", "pin39Y"),      # U1 VDD（脚在 39G）
-    ("GND", "pin41J", "pin41Z"),      # U1 VSS（脚在 41G）
-    ("5V",  "pin58W", "pin58Y"),      # 5V 轨：下轨 W 并到上轨 Y
-    ("GND", "pin60X", "pin60Z"),      # GND 轨：下轨 X 并到上轨 Z
+    ("5V",  "pin39J", "pin39Y"),      # U1 VDD（脚在 39H）
+    ("GND", "pin41J", "pin41Z"),      # U1 VSS（脚在 41H）
+    ("GND", "pin1E",  "pin1F"),       # U2 的 VSS_1（脚 1C）跨中央槽 → col 1 上半条
+    ("5V",  "pin2E",  "pin2F"),       # U2 的 5V（脚 2C）跨中央槽 → col 2 上半条
+    ("GND", "pin24J", "pin24Z"),      # 屏 GND → Z 轨（竖直一根 ✓ 用户手画）
 ]
 
-# ── nano 下排（y=137.9）那 4 根：出脚先横挪到列间缝，再下去走横道 ─────────────────
-#   (网, nano 的 connector, [拐点…], 终孔)
-#   ★ 起点/终点都不在孔上（起点 = nano 的脚）⇒ 由 `poly_wire` 拼（起点 pin → 拐点… → 终孔）
+# ── U2 下排（悬在板外）那 2 根：绕过屏本体下沿（y=295）→ 爬回 row A ─────────────
+#   (网, nano 的 connector, 下去那道横道的 y, [拐点…], 终孔)
+#   ★ 起点在 nano 的**脚**上（没插孔 ⇒ 豁免 ✓）⇒ 由 `poly_wire` 拼
 NANO_BENT = [
-    # 5V：脚 (conn49) → 缝 x=121.5 下行到 y=148.5 → 右到 col 16 → 下进 **16W**（下轨 W = 5V）
-    ("5V", "connector49",
-     [(121.5, 137.9), (121.5, 148.5), (144.0, 148.5)], "pin16W"),
-    # GND：脚 (conn46) → 缝 x=112.5 下行到 y=156 → 右到 col 15 → 下进 **15X**（下轨 X = GND）
-    ("GND", "connector46",
-     [(112.5, 137.9), (112.5, 156.0), (135.0, 156.0)], "pin15X"),
-    # UB = PA10 → U1.PD5（43B）：浅那道（y=150）→ 在 x=382.5 爬回 row B → 横到 43 列 → 上 4.5 进孔
-    ("UB", "connector30",
-     [(184.5, 137.9), (184.5, 150.0), (382.5, 150.0), (382.5, 139.5), (387.0, 139.5)], "pin43B"),
-    # UA = PA9 → U1.PD6（44B）：深那道（y=162）→ 在 x=391.5 爬回 row B → 44 列 → 上 4.5 进孔
-    ("UA", "connector29",
-     [(175.5, 137.9), (175.5, 162.0), (391.5, 162.0), (391.5, 139.5), (396.0, 139.5)], "pin44B"),
+    # UB = PA10 → U1.PD5（脚 43D，同条 43A）：浅那道 y=300 → 缝 x=382.5 上行 → 横 4.5 到 43 列 → 进 43A
+    ("UB", "connector30", 300.0,
+     [(382.5, 300.0), (382.5, 148.5), (387.0, 148.5)], "pin43A"),
+    # UA = PA9 → U1.PD6（脚 44D，同条 44A）：深那道 y=307 → col 44 上没有轨孔 ⇒ 直接上行到 row A
+    ("UA", "connector29", 307.0, [(396.0, 307.0)], "pin44A"),
 ]
 
-# ── U2 上排（y=45） → 屏的 7 根：板顶那条带子（y=20.6…33.8）里的嵌套横道 ───────────
-#   (网, nano 的 connector, 横道 y, 屏导线孔)
-#   ★ 嵌套规则（0 交叉）：孔从左到右（3J…9J）↔ 脚从右到左（3V3@279 … BLK@135）✓
-#   ★ 横道从 **20.6** 起（离 Y 轨 18 有 2.6 = 0.73 mm，不贴着轨线）到 33.8（离 nano 上沿 38.3 有 4.5）
-NANO_TOP_BENT = [
-    ("3V3",   "connector23", 20.6, WIRE_HOLES[1]),
-    ("SCK",   "connector14", 22.8, WIRE_HOLES[2]),
-    ("MOSI",  "connector16", 25.0, WIRE_HOLES[3]),
-    ("RESET", "connector17", 27.2, WIRE_HOLES[4]),
-    ("DC",    "connector18", 29.4, WIRE_HOLES[5]),
-    ("CS",    "connector20", 31.6, WIRE_HOLES[6]),
-    ("BLK",   "connector21", 33.8, WIRE_HOLES[7]),
+# ── 屏的 6 根信号：U2 上排同列 row E 的孔 →（缝里竖上）→ 横道 → 屏的同列孔 ──────────
+#   (网, 起孔, 竖道 x（列间缝）, 横道 y, 终孔)
+#   ★ 横道按起孔列升序（`8E…14E`）逐档加深；落孔行取「紧挨横道」那一行 ⇒ 竖脚只 3 单位 ✓
+#   ★ 唯一倒序那对（MOSI 8→屏 SDA 27 ／ SCK 10→屏 SCL 26）：MOSI 走最高那档 47.8 落 row J(45)，
+#     SCK 走 50.8 落 row I(54) ⇒ SCK 的竖脚停在 54、碰不到 MOSI 的横道 ⇒ **0 交叉** ✓
+LCD_SIG = [
+    ("MOSI",  "pin8E",   67.5, 47.8, "pin27J"),
+    ("SCK",   "pin10E",  85.5, 50.8, "pin26I"),
+    ("RESET", "pin11E",  94.5, 57.0, "pin28I"),
+    ("DC",    "pin12E", 103.5, 60.0, "pin29H"),
+    ("CS",    "pin13E", 112.5, 66.0, "pin30H"),
+    ("BLK",   "pin14E", 121.5, 69.0, "pin31G"),
 ]
 
 # ── 其余孔 → 孔 折线 ────────────────────────────────────────────────────────
 #   (网, 起孔, [拐点…], 终孔)
 BENT_H2H = [
-    # 屏 GND：2J → 上到 Y 轨那一行 →(45°)→ 3Z（上轨 Z = 板地）★ 库仓模型给的 1 拐最优（代价 53.6）
-    ("GND", "pin2J", [(18.0, 18.0)], "pin3Z"),
-    # CHAIN_DATA：J3.3（53F）的同列 53J → 绕到 U1.PD2 那列（col 40）的 row B（脚在 40C）
-    #   ★★ 走法 = 库仓 `bb_autoroute.py --check` 的那个形状（代价 281.1，最优 275.6 ⇒ +5.5 在 tol 8 内 ✓）：
-    #     53J →(45°)→ (481.5,49.5) → 沿 J3 右边下行 → (481.5,132) → 沿 U1 下沿往西 →(45°)→ 40B
-    #   · 原来走 y=141（row B/A 之间）会跟 UA/UB 那两根"爬回 row B"的竖段（382.5 / 391.5）交叉 ✗
-    #   · 起点那个 45° 是为了**不贴着 J3 的本体**（J3 右沿 481.5）✓ 落孔那个 45° 少一个拐弯 ✓
-    #   · 横段取 **y=132** 不取模型那个 130.5：130.5 正好压在 U1 本体下沿上（图上像贴着板边 ✗）；
-    #     132 = 板边下面 1.5（0.42 mm）＋ row B 孔中心上面 3（不遮挡 ✓）
+    # U2 的 GND：col 1 上半条 →(45°)→ 3Z（Z 轨 = 板地）★ 用户手画 ✓
+    ("GND", "pin1J", [(9.0, 27.0)], "pin3Z"),
+    # U2 的 5V：col 2 上半条 →(45°)→ 3Y（Y 轨 = 5 V）★ 用户手画 ✓
+    ("5V",  "pin2J", [(18.0, 27.0)], "pin3Y"),
+    # 屏 VCC（3.3 V）：25G →(45°)→ 19E（U2 的 VDD_VIO_1，脚在 19C）★ 用户手画 ✓
+    ("3V3", "pin19E", [(171.0, 96.0), (195.0, 72.0)], "pin25G"),
+    # CHAIN_DATA：J3.3（53F）同列 53J → 沿 J3 右边（缝 x=481.5）下行 → 沿 U1 下沿往西 → 40C（脚 40D）
+    #   ★ 横段取 y=130.5（row C 126 与 row B 135 正中间，两边的孔都不碰 ✓）
     ("CHAIN_DATA", "pin53J",
-     [(481.5, 49.5), (481.5, 132.0), (363.0, 132.0)], "pin40B"),
+     [(481.5, 45.0), (481.5, 130.5), (360.0, 130.5)], "pin40C"),
 ]
 
 NOTES = [
-    "★ 主板（2026-12-19）：U2 nanoCH32V203 → U1 CH32V003（5 V 线驱动）→ J3 链首；外加 1.9 寸屏 LCD1",
-    "① 屏 LCD1（TFTSPI1.9in，ST7789 170x320）脚插 row F 的 col 2…9（左→右 GND VCC SCL SDA RES DC CS BLK）；导线接同列 row J（2J…9J）",
-    "② 屏 GND（2J）→ 上行到两轨之间 → 3Z 进 Z 轨（板地）；其余 7 根走板顶横道 y=20.6…33.8 到 U2 上排",
-    "③ 屏脚位（选 A，全走上排）：3V3→conn23（VDD_VIO_1）SCK→PA5（14）MOSI→PA7（16）RES→PB0（17）DC→PB1（18）CS→PB10（20）BLK→PB11（21）",
-    "④ 5V：U2 的 5V（conn49）→ 16W（下轨 W，经 58W→58Y 并到 Y 轨）；GND：U2 的 G（conn46）→ 15X（经 60X→60Z 并到 Z 轨）",
-    "⑤ U1 CH32V003 转接板（col 35…44）：VDD=(39,G)、VSS=(41,G)、PD2=(40,C)、PD5=(43,C)、PD6=(44,C)；SWIO 烧录孔 =(39,C)",
-    "⑥ U2↔U1：PA9→PD6（44B）、PA10→PD5（43B）；U2 整块悬空（两排排针 26.25 mm 不是 2.54 的整数倍，插不进 830）",
-    "⑦ J1/J2 = 2 路 5 V 输出（脚 46F/47F、48F/49F）；J3 = 链首（脚 51F/52F/53F；1=5V 2=GND 3=DATA）",
-    "⑧ 屏逻辑 3.3 V：VCC 只接 3V3 别接 5V；BLK=PB11 可 PWM 调光；走 SPI1（PA5/PA7），不是官方例程的 SPI2（PB13/PB15 在下排）",
+    "★ 主板（2026-12-20 用户手改摆位）：U2 nanoCH32V203 挪到最左（上排插 1C…20C）→ U1 CH32V003 → J3 链首；外加 1.9 寸屏 LCD1",
+    "① 屏 LCD1（TFTSPI1.9in，ST7789 170x320）脚插 row F 的 col 24…31（左→右 GND VCC SCL SDA RES DC CS BLK）；导线插同列 row G…J（本体上沿 75.3 以上）",
+    "② 屏 GND（24J）→ 24Z 进 Z 轨；屏 VCC（25G）→ 19E = U2 的 VDD_VIO_1（3.3 V；屏别接 5V）",
+    "③ 屏 6 根信号（SPI1，用户选 A）：SCK→PA5(14) MOSI→PA7(16) RES→PA4(13) DC→PA3(12) CS→PA2(11) BLK→PA1(10)；从同列 row E 的孔引",
+    "④ 5V：U2 的 5V（上排 col 2 = conn48）→ 2E—2F → 2J →3Y 进 Y 轨；GND：U2 的 VSS_1（col 1 = conn22）→ 1E—1F → 1J →3Z 进 Z 轨",
+    "⑤ U1 转接板（col 35…44）上移一行：VDD=(39,H)、VSS=(41,H)、PD2=(40,D)、PD5=(43,D)、PD6=(44,D)；SWIO 烧录孔 =(39,D)",
+    "⑥ U2 → U1：PA9→PD6（44A）、PA10→PD5（43A）；U2 下排在板外 → 两根绕屏底 y=300/307 上来",
+    "⑦ J1/J2 = 2 路 5 V 输出（脚 46F/47F、48F/49F）；J3 = 链首（51F/52F/53F；1=5V 2=GND 3=DATA）",
+    "⑧ 下轨 X/W 不用（所以没有并轨线）；U2 本体（y=119.3…225.6）盖住 cols 1…20 的 row C/B/A → 引线用同列 row E（y=108，离本体 11.3）",
+    "⑨ 屏信号 6 条横道 y=47.8…69（row J 45 与屏上沿 75.3 之间，3 单位一档）；BLK=PA1 可 PWM 调光",
 ]
 
 
@@ -157,6 +158,24 @@ def num(v):
 
 def hole_xy(hid):
     return B1.hole_xy(hid)
+
+
+def adapter_pin_hole(col0, conn_idx):
+    """转接板 connectorN（connector0 = 上排最右那只）落在哪颗孔 —— 上排 row H、下排 row D ✓"""
+    p = conn_idx + 1
+    if p <= 10:
+        return "pin%d%s" % (col0 + 10 - p, U1_ROW_TOP)
+    return "pin%d%s" % (col0 + p - 11, U1_ROW_BOT)
+
+
+def adapter_block_hd(src, title, mi, col0):
+    """CH32V003 转接板实例（20 只脚各插一颗孔 ✓）—— `B1.adapter_block` 的 H/D 版（上移一行）。"""
+    x, y = B1.SRC_ADAPTER_XY
+    dx = 9.0 * (col0 - B1.SRC_ADAPTER_COL0)
+    conns = [B1.conn_block("connector%d" % i, "breadboard", adapter_pin_hole(col0, i))
+             for i in range(20)]
+    return B1.reuse_block(src, title, mi,
+                          (x + dx + B1.BOFF[0], y - 9.0 + B1.BOFF[1]), conns)
 
 
 def lcd_instance(xy, holes):
@@ -212,10 +231,10 @@ def main():
     def plug(hole, cid, mi, layer):
         peers.setdefault(hole, []).append((cid, mi, layer))
 
-    # ── U1：CH32V003 转接板 ────────────────────────────────────────────────────
-    parts.append(B1.adapter_block(blocks["U1"], "U1", MI["U1"], U1_COL0))
+    # ── U1：CH32V003 转接板（上排 row H、下排 row D）──────────────────────────────
+    parts.append(adapter_block_hd(blocks["U1"], "U1", MI["U1"], U1_COL0))
     for i in range(20):
-        plug(B1.adapter_pin_hole(U1_COL0, i), "connector%d" % i, MI["U1"], "breadboard")
+        plug(adapter_pin_hole(U1_COL0, i), "connector%d" % i, MI["U1"], "breadboard")
 
     # ── J1 / J2：PinHeader-1x2（转 90°）────────────────────────────────────────
     for ttl, col in (("J1", J1_COL), ("J2", J2_COL)):
@@ -261,7 +280,7 @@ def main():
         plug(b, "connector1", mi, "breadboardWire")
         mi += 1
 
-    # ── nano（U2）的脚 → 孔：下排 4 根（NAO_BENT）＋ 上排 7 根（板顶横道）─────────
+    # ── nano（U2）：上排 20 只脚插 1C…20C；下排 2 根线（UA/UB）────────────────────
     nx, ny = NANO_XY
     nano_links = {}
 
@@ -269,9 +288,9 @@ def main():
         ax, ay = anc_nano[cid]
         return (nx + ax, ny + ay)
 
-    for net, cid, bends, end_hole in NANO_BENT:
+    for net, cid, lane, bends, end_hole in NANO_BENT:
         p0 = pin_xy(cid)
-        pts = [p0] + list(bends) + [hole_xy(end_hole)]
+        pts = [p0, (p0[0], lane)] + list(bends) + [hole_xy(end_hole)]
         nano_links.setdefault(cid, []).append(("connector0", mi, "breadboardWire"))
         xml, nseg = BM.poly_wire(mi, pts, col[net], (cid, MI["U2"], "breadboard"),
                                  (end_hole, B1.BOARD_MI, "breadboardbreadboard"))
@@ -279,18 +298,7 @@ def main():
         plug(end_hole, "connector1", mi + nseg - 1, "breadboardWire")
         mi += nseg
 
-    for net, cid, lane, wire_hole in NANO_TOP_BENT:
-        p0 = pin_xy(cid)
-        hp = hole_xy(wire_hole)
-        pts = [p0, (p0[0], lane), (hp[0], lane), hp]
-        nano_links.setdefault(cid, []).append(("connector0", mi, "breadboardWire"))
-        xml, nseg = BM.poly_wire(mi, pts, col[net], (cid, MI["U2"], "breadboard"),
-                                 (wire_hole, B1.BOARD_MI, "breadboardbreadboard"))
-        wires.append(xml)
-        plug(wire_hole, "connector1", mi + nseg - 1, "breadboardWire")
-        mi += nseg
-
-    # ── 孔 → 孔 折线（屏 GND 进 Z 轨；CHAIN_DATA）─────────────────────────────────
+    # ── 孔 → 孔 折线（GND/5V 进上轨；屏 VCC；CHAIN_DATA）───────────────────────────
     for net, start_hole, bends, end_hole in BENT_H2H:
         pts = [hole_xy(start_hole)] + list(bends) + [hole_xy(end_hole)]
         xml, nseg = BM.poly_wire(mi, pts, col[net],
@@ -301,10 +309,32 @@ def main():
         plug(end_hole, "connector1", mi + nseg - 1, "breadboardWire")
         mi += nseg
 
-    # ── U2：nanoCH32V203（整块悬空；下排 4 ＋ 上排 7 根杜邦线）──────────────────
+    # ── 屏的 6 根信号（U2 上排同列 row E → 缝里竖上 → 横道 → 屏的同列孔）──────────────
+    for net, start_hole, gap_x, lane, end_hole in LCD_SIG:
+        hs, he = hole_xy(start_hole), hole_xy(end_hole)
+        pts = [hs, (gap_x, hs[1]), (gap_x, lane), (he[0], lane), he]
+        xml, nseg = BM.poly_wire(mi, pts, col[net],
+                                 (start_hole, B1.BOARD_MI, "breadboardbreadboard"),
+                                 (end_hole, B1.BOARD_MI, "breadboardbreadboard"))
+        wires.append(xml)
+        plug(start_hole, "connector0", mi, "breadboardWire")
+        plug(end_hole, "connector1", mi + nseg - 1, "breadboardWire")
+        mi += nseg
+
+    # ── U2：nanoCH32V203（上排 20 只脚插孔 ＋ 下排 2 根杜邦线）────────────────────
+    nano_conns = []
+    for i, cid in enumerate(NANO_TOP):
+        hole = "pin%dC" % (i + NANO_COL0)
+        ax, ay = anc_nano[cid]
+        got = (nx + ax, ny + ay)
+        want = hole_xy(hole)
+        if abs(got[0] - want[0]) > 0.6 or abs(got[1] - want[1]) > 0.6:
+            raise SystemExit("✗ U2.%s 落不到 %s（算得 %s）" % (cid, hole, got))
+        nano_conns.append((cid, hole))
+        plug(hole, cid, MI["U2"], "breadboard")
     parts.append(BM.lib_part("CH32V203C8T6", "U2", MI["U2"], NANO_XY,
-                             [(cid, None, nano_links[cid])
-                              for cid in NANO_PINS if cid in nano_links]))
+                             nano_conns + [(cid, None, nano_links[cid])
+                                           for cid in nano_links]))
 
     # ── 组装 .fz ───────────────────────────────────────────────────────────────
     head = text[:text.index("<instances>") + len("<instances>")]
@@ -347,10 +377,13 @@ def main():
 
     print("零件 %d 个（板子 1 + 件 %d）｜导线 %d 段｜用到的孔 %d 颗"
           % (len(parts) + 1, len(parts), len(wires), len(peers)))
-    for net, cid, bends, end_hole in NANO_BENT:
-        print("   %-10s U2.%s →（%d 拐）→ %s" % (net, cid, len(bends), end_hole))
-    for net, cid, lane, wire_hole in NANO_TOP_BENT:
-        print("   %-10s U2.%s →（横道 y=%g）→ %s" % (net, cid, lane, wire_hole))
+    print("   U2 上排 %d 只脚插 %s…%s" % (len(NANO_TOP), "pin%dC" % NANO_COL0,
+                                        "pin%dC" % (len(NANO_TOP) + NANO_COL0 - 1)))
+    for net, cid, lane, bends, end_hole in NANO_BENT:
+        print("   %-10s U2.%s →（y=%g 横道）→ %s" % (net, cid, lane, end_hole))
+    for net, start_hole, gap_x, lane, end_hole in LCD_SIG:
+        print("   %-10s %s →（缝 x=%g，横道 y=%g）→ %s"
+              % (net, start_hole, gap_x, lane, end_hole))
 
     # ── 图例 + 脚注 ────────────────────────────────────────────────────────────
     tmpl = None
@@ -372,7 +405,7 @@ def main():
           [tmpl, "--nets=%s" % (HERE / "pixel_main_nets.py")]
     res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     print("图例:", res.stdout.strip().splitlines()[-1] if res.stdout else res.stderr.strip())
-    B1.add_notes(OUT, NOTES, y0=306.0)      # 屏本体下沿 ≈ y=295（插 row F 往板外垂）⇒ 脚注从 306 起
+    B1.add_notes(OUT, NOTES, y0=322.0)      # UA/UB 两根绕屏底走 y=300/307 ⇒ 脚注从 322 起（别压线）
     print("wrote %s" % OUT)
     return 0
 
