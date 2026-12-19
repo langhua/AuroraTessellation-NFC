@@ -24,7 +24,12 @@
 #define RES_LOW()   gpioa_low(PIN_RES)
 #define RES_HIGH()  gpioa_high(PIN_RES)
 
-/* 板子上的 3.3 V 逻辑电平；HCLK = 8 MHz（HSI）⇒ SPI1 = 4 MHz */
+/* ★ 分频看 PCLK2（= HCLK，PLL 之后 144 MHz）：
+ *     BR=/8 ⇒ **18 MHz**（面包板 + 20 cm 杜邦线，稳；全屏 108.8 KB ≈ 48 ms）
+ *     BR=/2 ⇒ 72 MHz 超了 ST7789 的 62.5 MHz ✗；BR=/4 ⇒ 36 MHz 也能用，但线长时先别冒这个险
+ */
+#define SPI_BR      SPI_CTLR1_BR_DIV8
+
 static void spi1_init(void)
 {
     RCC_APB2PCENR |= RCC_APB2EN_IOPA | RCC_APB2EN_SPI1;
@@ -42,7 +47,7 @@ static void spi1_init(void)
     RES_HIGH();
     gpioa_low(PIN_BLK);              /* 背光先关：等面板初始化完再开，免得看到雪花 */
 
-    SPI1_CTLR1 = SPI_CTLR1_MSTR | SPI_CTLR1_BR_DIV2 | SPI_CTLR1_SSM | SPI_CTLR1_SSI;
+    SPI1_CTLR1 = SPI_CTLR1_MSTR | SPI_BR | SPI_CTLR1_SSM | SPI_CTLR1_SSI;
     SPI1_CTLR2 = 0;
     SPI1_CTLR1 |= SPI_CTLR1_SPE;
 }

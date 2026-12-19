@@ -1,0 +1,22 @@
+/*
+ * usb_cdc.h —— U2（CH32V203）的 USB-CDC（虚拟串口），用来把 64 个读数上报给电脑
+ *
+ * 走 nano 板上的 **USB1（USB-C）**，引脚是芯片自己的 `PA11/PA12`（板上已连好，
+ * 面包板上一根线都不用接 ✓）；**不需要装驱动** —— Windows 10+ 认 CDC-ACM 就自动挂 `usbser.sys`。
+ *
+ * 三个端点（CDC 标准那一套）：
+ *   EP1 IN  中断（通知，这一版不用）
+ *   EP2 OUT 批量（主机 → 设备，这一版只收不解析）
+ *   EP3 IN  批量（设备 → 主机，**数据从这里出去**）
+ */
+#ifndef USB_CDC_H
+#define USB_CDC_H
+
+#include <stdint.h>
+
+void usb_cdc_init(void);                                  /* 时钟 + 端点 + 中断（挂在 USBHD_IRQn=59）*/
+int  usb_cdc_ready(void);                                 /* 主机 SET_CONFIGURATION 过了吗 */
+int  usb_cdc_send(const uint8_t *buf, unsigned len);       /* len ≤ 64；0 = 忙 / 还没枚举好 */
+unsigned usb_cdc_rx_len(void);                            /* 上一次主机发来的字节数 */
+
+#endif /* USB_CDC_H */

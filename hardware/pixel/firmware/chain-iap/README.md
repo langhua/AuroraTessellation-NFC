@@ -913,5 +913,8 @@ CH32V003：**16 KB Flash ／ 2 KB SRAM**（48 MHz，**无 DMA**）
 **`../main-mcu/`**（`build.bat` ⇒ `build/main-mcu.hex`，烧录用 WCHISPTool 的 USB ISP：
 按住 BOOT → 短按 RST）。
 第一版 **只做「点亮屏」**：SPI1 + ST7789 初始化，画一张**假数据**的 8×8 热力图 ＋ 1 Hz 心跳点
-⇒ 点得亮 = 屏那 6 根信号（`PA5/PA7/PA4/PA3/PA2/PA1`）接对了 ✓。
-后面三步（`USART1 ↔ U1` 收回读/发颜色帧 → **USB-CDC** 上报 → PLL 提速 + DMA）写在那份 README §6 ✓。
+⇒ 点得亮 = 屏那 6 根信号（`PA5/PA7/PA4/PA3/PA2/PA1` 接对了 ✓；**2026-12-20 用户实拍：一次点亮 ✓**）。
+★ 同日又加了 **USB-CDC 上报**（电脑上多一个 COM 口，`1a86:8021`，每 0.5 s 一帧 **64 字节** =
+8×8；数据这一版还是假的）＋ 顺带的 **PLL 144 MHz / USBCLK 48 MHz**（USB 不做它就根本不工作）。
+两步的判据、排错、细节都在那份 README §5/§6 ✓；剩下的（`USART1 ↔ U1` 收回读/发颜色帧 → SPI1 用 DMA →
+字库）在 §7 ✓。

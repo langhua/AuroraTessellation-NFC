@@ -2,14 +2,17 @@
 
 > 台架目标（不变）：**让面包板稳定实现「检测 + 显示 13.56 MHz 信号强度」**。
 > 主板 `pixel-main-breadboard.fzz` 的 U2 就是这颗 CH32V203：**USB-C 上报** ＋ **喂 64 字节热力图给 U1**（链首）
-> ＋ **驱动 1.9″ 屏**。本目录是它的固件，**第一版只做「点亮屏」**（验接线），后面三步见 §6。
+> ＋ **驱动 1.9″ 屏**。本目录是它的固件：**① 点亮屏**（2026-12-20 实拍确认 ✓）＋ **② USB-CDC 上报 64 字节**
+> （同日加 ✓）；剩下的见 §7。
 
 ## 1. 这一版做什么 / 不做什么
 
 | | |
 |---|---|
 | ✅ 做 | **SPI1 + ST7789 初始化，屏上画一张假数据 8×8 热力图**（中心强、边缘弱）＋ 左上角一颗 1 Hz 心跳点 |
-| ✗ 不做（下一步）| `USART1 ↔ U1`（收回读 / 发颜色帧）、**USB-CDC** 上报、PLL 提速、DMA、中文字库 |
+| ✅ 做（2026-12-20 加）| **USB-CDC**：电脑上多一个 COM 口，每 0.5 s 上报 **64 字节**（8×8，行优先）—— 数据这一版还是假的 |
+| ✅ 顺带 | **PLL 144 MHz**（HSE 8 MHz × 18）＋ USBCLK = PLL/3 = **48 MHz**（USBFS 必须，不做它 USB 根本不工作）；SPI1 改 /8 = 18 MHz |
+| ✗ 不做（下一步）| `USART1 ↔ U1`（收回读 / 发颜色帧）、SPI1 用 DMA、中文字库、真读数 |
 
 ★ 为什么先点屏：屏那 6 根信号是 2026-12-20 刚按 A15（线距 2.54 mm）重排走线的
 （见 [`../chain-iap/README.md`](../chain-iap/README.md) §11.1），**点得亮 = 那 6 根接对了** ✓。
@@ -36,7 +39,7 @@ cd hardware\pixel\firmware\main-mcu
 build.bat                     :: 自动找 MounRiver 自带 gcc + make
 ```
 产物：`build/main-mcu.hex`（烧录用）、`build/main-mcu.bin`、`build/main-mcu.map`
-（现在 **1700 B** text，64 KB Flash 用掉 3%）。
+（现在 **3552 B** text ＋ 4 B data ＋ 288 B bss，64 KB Flash 用掉 5%）。
 
 ★ 与 `../chain-iap` 不是同一套编译参数：这颗是 **`-march=rv32imac -mabi=ilp32`**
 （CH32V003 是 rv32ec / ilp32e）⇒ 两个 Makefile 别混用。
@@ -69,30 +72,67 @@ build.bat                     :: 自动找 MounRiver 自带 gcc + make
 |---|---|
 | 全黑、背光也不亮 | `BLK`(PA1)→屏第 8 脚？屏 `VCC` 是不是接到 **5 V** 了？`GND` 通不通？ |
 | 背光亮、全黑 | `CS`/`DC`/`RES` 三根；`SCK`/`MOSI` 有没有插错列（用逻辑分析仪抓 PA5：应当有一串一串的突发）|
-| 全白 / 全花 | 面板没初始化成功：查 `RES`(PA4) 那根；再把 `delay_ms` 调大试试（见 §6 注）|
+| 全白 / 全花 | 面板没初始化成功：查 `RES`(PA4) 那根；再把 `delay_ms` 调大试试（见 §7 第 5 条）|
 | 颜色反了（黑底变白底）| 把 `st7789.c` 的 `0x21 INVON` 改成 `0x20 INVOFF` |
 | 画面方向 / 镜像不对 | 改 `st7789.c` 的 `MADCTL[]`（0x00 → 0x60 / 0xC0 / 0xA0）|
+| 电脑认不出 COM 口 | 设备管理器里有没有「无法识别的 USB 设备」？① `clk_init_144()` 成不成（HSE 没起振就没有 48 MHz USB 时钟 ✗）；② 供电是不是插在 **USB1**（USB-C）上 |
 
-## 6. 已知限制 / 下一步
+## 6. USB-CDC（2026-12-20 加 ✓，用户选「下一步做 CDC」）
+
+**不用接线、不用装驱动**：nano 板上的 USB-C 本来就是 USBFS（芯片的 `PA11/PA12`，板内已连好），
+Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/脚本读。
+
+| 项 | 值 |
+|---|---|
+| VID/PID | `0x1a86` / `0x8021`（自己定的 PID；**故意避开 CH340 的 0x7523** —— 那会被 CH341SER 驱动抢走 ✗）|
+| 描述符 | 设备 18 B ＋ 配置 **75 B**（IAD ＋ 通信接口 ＋ 数据接口；枚举时拆成 64＋11 两包）|
+| 端点 | EP1 IN 中断（通知，没用）、EP2 OUT 批量（**只收不解析**）、EP3 IN 批量（**数据从这里出**，64 B/包）|
+| 帧 | **64 字节**，行优先 8×8，一字节一格；这一版 = `档位 × 51`（0/51/102/153/204/255）|
+| 节奏 | 主循环每 0.5 s 挂一包；上一包还没被主机读走 ⇒ 这轮跳过（背压，不阻塞屏刷新）|
+| 中断 | `USBHD_IRQn = 59` ⇒ 向量表脚标 **16 + 59 = 75**（`startup.S` 里钉死 ✓），PFIC 使能 bit 27 |
+
+**怎么验**（电脑上）：
+
+```bat
+py -X utf8 hardware\pixel\tools\cdc_read.py            :: 自动找 1a86:8021，一直收
+py -X utf8 hardware\pixel\tools\cdc_read.py --ports    :: 先看看串口都在不在
+```
+出来就是每 0.5 s 一帧 8×8 的数（这一版应当是中间 255、往外 204/153/102/51）。
+★ 读数应当和**屏上的颜色**对得上（同一个 `band_of()` 算出来的 ✓）—— 两个同时错才说明是算法错，
+只错一个就是那一侧的问题（屏 / USB）。
+
+排错：
+
+| 症状 | 先查 |
+|---|---|
+| `--ports` 里没有 `1a86:8021` | 供电是插在 USB1（USB-C）上吗？`clk_init_144()` 起得来 PLL（HSE 8 MHz）吗？ |
+| 设备管理器：「未知 USB 设备（设备描述符请求失败）」| 多半是 EP0 **分包**的问题（75 B 的配置描述符要 64 ＋ 11 两包）—— 看 `usb_on_ep0_in()` |
+| COM 口有、但一个字节都没有 | `usb_cdc_ready()`（`dev_cfg`）置上了吗？`tx_busy` 卡住了吗（主机不读就走不动）|
+| 收到的不是 64 的倍数 / 乱 | 主机那侧要攒满 64 才切（`cdc_read.py` 已经是 ✓）|
+
+## 7. 已知限制 / 下一步
 
 1. **`USART1 ↔ U1`**（`PA9`=TX → `U1.PD6`、`PA10`=RX ← `U1.PD5`）：收 64 个节点的读数、
-   发颜色帧 —— 之后屏上的 8×8 就是**真数据**。
-2. **USB-CDC**：把 64 个数上报给电脑（现在 USB 只当供电用）。
-3. **提速**：现在不配 PLL，SYSCLK = HSI **8 MHz** ⇒ SPI1 = 4 MHz（整屏刷新 ≈ 220 ms，够用但慢）。
-   要快就配 PLL（HSE 8 MHz → 144 MHz），再把像素流交给 **DMA**（SPI1_TX = DMA1 通道 3）。
-4. **字**：标题带还没写字（要一张 5×7 或 8×16 的点阵字库）。
+   发颜色帧 —— 之后**屏上的 8×8 和 USB 报的 64 字节就都是真数据**（现在两边是同一个假模板）。
+2. **SPI1 用 DMA**（SPI1_TX = DMA1 通道 3）：现在整屏 108.8 KB 是 CPU 一个字节一个字节怼进去的
+   （18 MHz ≈ 48 ms，还行）；上 DMA 之后顺手能把 SPI 提到 36 MHz。
+3. **字**：标题带还没写字（要一张 5×7 或 8×16 的点阵字库）。
+4. **USB 只做了「上报」**：EP2 OUT 收得到但没解析（主机发命令还没做）。
 5. ⚠ **`delay_ms` 的口径**：照 WCH 自己 `Debug/debug.c` 的写法（SysTick 比较模式，
-   `p_ms = SystemCoreClock / 8000`，8 MHz ⇒ 1 ms = 1000 tick）。真机上如果发现所有延时**整体偏快/偏慢**，
-   只改 `src/regs.h` 里的 `SYSCLK_HZ` 一个数即可（量法：让心跳点 1 Hz 闪，秒表掐 10 下）。
+   `p_ms = SystemCoreClock / 8000`）。现在是 `g_sysclk_hz`（`clk_init_144()` 改成 144 MHz，
+   失败就留在 8 MHz）—— 真机上所有延时**整体偏快/偏慢**就秒表掐心跳点改那一处。
+6. ⚠ **PLL 成不成要在真机确认**：`clk_init_144()` 返回 0（HSE 没起振）时会**悄悄退回 8 MHz** ——
+   屏照常亮（SPI 变 1 MHz，慢但不黑），但 USB 一定不通 ⇒ 见 §6 排错第 1 行。
 
-## 7. 文件
+## 8. 文件
 
 ```
 main-mcu/
   Makefile / build.bat      编译
   ld/ch32v203c8t6.ld        64 KB Flash @0x0000_0000 ＋ 20 KB RAM @0x2000_0000
   src/startup.S             最小启动（向量表 + .data/.bss + 跳 main）
-  src/regs.h                RCC / GPIOA / SPI1 / SysTick 寄存器 + delay_ms
+  src/regs.h                RCC（含 clk_init_144）/ GPIOA / SPI1 / SysTick / USBFS 寄存器 + delay_ms
   src/st7789.h/.c           ST7789 驱动（初始化、set_window、fill_rect）
-  src/main.c                画那张假 8×8 热力图 + 心跳
+  src/usb_cdc.h/.c          USBFS 设备：最小 CDC-ACM（描述符、EP0 控制传输、批量上报）
+  src/main.c                画那张假 8×8 热力图 + 心跳 + 0.5 s 一次 USB-CDC 上报
 ```

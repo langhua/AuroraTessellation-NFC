@@ -22,12 +22,65 @@
 #define RCC_BASE        0x40021000u
 #define RCC_CTLR        REG32(RCC_BASE + 0x00)   /* bit0 HSION ｜ bit1 HSIRDY ｜ bit24 PLLON */
 #define RCC_CFGR0       REG32(RCC_BASE + 0x04)   /* bit1:0 SW ｜ bit3:2 SWS */
+#define RCC_AHBPCENR    REG32(RCC_BASE + 0x14)
 #define RCC_APB2PCENR   REG32(RCC_BASE + 0x18)
 
+#define RCC_CTLR_HSION      0x00000001u
+#define RCC_CTLR_HSIRDY     0x00000002u
+#define RCC_CTLR_HSEON      0x00010000u
+#define RCC_CTLR_HSERDY     0x00020000u
+#define RCC_CTLR_PLLON      0x01000000u
+#define RCC_CTLR_PLLRDY     0x02000000u
+
+#define RCC_CFGR0_SW_PLL    0x00000002u
+#define RCC_CFGR0_SWS_PLL   0x00000008u
+#define RCC_CFGR0_PPRE1_DIV2 0x00000400u
+#define RCC_CFGR0_PLL_SRC_HSE  0x00010000u
+#define RCC_CFGR0_PLL_XTPRE    0x00020000u
+#define RCC_CFGR0_PLL_MULL_MASK 0x003C0000u
+#define RCC_CFGR0_PLL_MULL18    0x003C0000u      /* PLL = 8 MHz × 18 = 144 MHz */
+#define RCC_CFGR0_USBPRE_MASK   0x00C00000u
+#define RCC_CFGR0_USBPRE_DIV3   0x00800000u      /* USBCLK = PLL / 3 = 48 MHz */
+
+#define RCC_AHBEN_USBFS     (1u << 12)           /* RCC_AHBPeriph_OTG_FS */
 #define RCC_APB2EN_AFIO     (1u << 0)
 #define RCC_APB2EN_IOPA     (1u << 2)
 #define RCC_APB2EN_SPI1     (1u << 12)
 #define RCC_APB2EN_USART1   (1u << 14)
+
+/* 系统时钟（Hz）—— 由 `clk_init_144()` 设置；复位后是 HSI 8 MHz ✓（定义在 main.c）*/
+extern uint32_t g_sysclk_hz;
+
+/* 上 PLL：HSE 8 MHz × 18 = **144 MHz**（照 WCH `system_ch32v20x.c` 的 SetSysClockTo144），
+ * 顺带把 **USBCLK 设成 PLL/3 = 48 MHz**（USBFS 必须 48 MHz，这一条不做 USB 就不工作 ✗）。
+ * 返回 1 = 成功；0 = HSE 没起振（那就留在 8 MHz 的 HSI 上，屏还能亮、USB 不可用）。 */
+static inline int clk_init_144(void)
+{
+    uint32_t guard = 0x10000u;
+
+    RCC_CTLR |= RCC_CTLR_HSEON;
+    while (!(RCC_CTLR & RCC_CTLR_HSERDY) && --guard) {
+    }
+    if (!(RCC_CTLR & RCC_CTLR_HSERDY)) {
+        return 0;
+    }
+
+    RCC_CFGR0 &= ~((0xFu << 4) | (0x7u << 8) | (0x7u << 11));   /* AHB /1、APB1 /1、APB2 /1 */
+    RCC_CFGR0 |= RCC_CFGR0_PPRE1_DIV2;                         /* APB1 = 72 MHz（APB2 = 144）*/
+    RCC_CFGR0 &= ~(RCC_CFGR0_PLL_SRC_HSE | RCC_CFGR0_PLL_XTPRE | RCC_CFGR0_PLL_MULL_MASK);
+    RCC_CFGR0 |= RCC_CFGR0_PLL_SRC_HSE | RCC_CFGR0_PLL_MULL18;
+
+    RCC_CTLR |= RCC_CTLR_PLLON;
+    while (!(RCC_CTLR & RCC_CTLR_PLLRDY)) {
+    }
+    RCC_CFGR0 = (RCC_CFGR0 & ~3u) | RCC_CFGR0_SW_PLL;
+    while ((RCC_CFGR0 & 0xCu) != RCC_CFGR0_SWS_PLL) {
+    }
+
+    RCC_CFGR0 = (RCC_CFGR0 & ~RCC_CFGR0_USBPRE_MASK) | RCC_CFGR0_USBPRE_DIV3;
+    g_sysclk_hz = 144000000u;
+    return 1;
+}
 
 /* ── GPIOA（STM32F1 那套 CFGLR/CFGHR + MODE/CNF 的排法，WCH 照抄）──────────── */
 #define GPIOA_BASE      0x40010800u
@@ -77,8 +130,6 @@
  *   拿到的不是 HCLK、也不是 HCLK/8（是 HCLK/24）✗；WCH 这套比较模式是官方例程在
  *   一样的内核上跑出来的口径 ⇒ 照抄它最稳 ✓
  */
-#define SYSCLK_HZ       8000000u
-
 #define SYSTICK_CTLR    REG32(0xE000F000u)
 #define SYSTICK_SR      REG32(0xE000F004u)
 #define SYSTICK_CMP     (*(volatile uint64_t *)0xE000F010u)
@@ -98,13 +149,105 @@ static inline void delay_ticks(uint32_t n)
 
 static inline void delay_us(uint32_t us)
 {
-    delay_ticks(us * (SYSCLK_HZ / 8000000u));
+    delay_ticks(us * (g_sysclk_hz / 8000000u));
 }
 
 static inline void delay_ms(uint32_t ms)
 {
-    delay_ticks(ms * (SYSCLK_HZ / 8000u));
+    delay_ticks(ms * (g_sysclk_hz / 8000u));
 }
+
+/* ── USBFS（USB 设备控制器，基址 0x5000_0000；结构照 `ch32v20x.h` 的 USBOTG_FS_TypeDef）──
+ *   数据缓冲由控制器 **DMA** 搬运：`UEPn_DMA` 存的是**系统 RAM 里的地址** ✓（4 字节对齐）
+ */
+typedef struct {
+    volatile uint8_t  BASE_CTRL;        /* 0x00 */
+    volatile uint8_t  UDEV_CTRL;        /* 0x01 */
+    volatile uint8_t  INT_EN;           /* 0x02 */
+    volatile uint8_t  DEV_ADDR;         /* 0x03 */
+    volatile uint8_t  RESERVE0;         /* 0x04 */
+    volatile uint8_t  MIS_ST;           /* 0x05 */
+    volatile uint8_t  INT_FG;           /* 0x06 */
+    volatile uint8_t  INT_ST;           /* 0x07 */
+    volatile uint32_t RX_LEN;           /* 0x08 */
+    volatile uint8_t  UEP4_1_MOD;       /* 0x0C */
+    volatile uint8_t  UEP2_3_MOD;       /* 0x0D */
+    volatile uint8_t  UEP5_6_MOD;       /* 0x0E */
+    volatile uint8_t  UEP7_MOD;         /* 0x0F */
+    volatile uint32_t UEP0_DMA;         /* 0x10 */
+    volatile uint32_t UEP1_DMA;         /* 0x14 */
+    volatile uint32_t UEP2_DMA;         /* 0x18 */
+    volatile uint32_t UEP3_DMA;         /* 0x1C */
+    volatile uint32_t UEP4_DMA;         /* 0x20 */
+    volatile uint32_t UEP5_DMA;         /* 0x24 */
+    volatile uint32_t UEP6_DMA;         /* 0x28 */
+    volatile uint32_t UEP7_DMA;         /* 0x2C */
+    volatile uint16_t UEP0_TX_LEN;      /* 0x30 */
+    volatile uint8_t  UEP0_TX_CTRL;     /* 0x32 */
+    volatile uint8_t  UEP0_RX_CTRL;     /* 0x33 */
+    volatile uint16_t UEP1_TX_LEN;      /* 0x34 */
+    volatile uint8_t  UEP1_TX_CTRL;     /* 0x36 */
+    volatile uint8_t  UEP1_RX_CTRL;     /* 0x37 */
+    volatile uint16_t UEP2_TX_LEN;      /* 0x38 */
+    volatile uint8_t  UEP2_TX_CTRL;     /* 0x3A */
+    volatile uint8_t  UEP2_RX_CTRL;     /* 0x3B */
+    volatile uint16_t UEP3_TX_LEN;      /* 0x3C */
+    volatile uint8_t  UEP3_TX_CTRL;     /* 0x3E */
+    volatile uint8_t  UEP3_RX_CTRL;     /* 0x3F */
+} USBFS_Type;
+
+#define USBFS           ((USBFS_Type *)0x50000000u)
+
+/* BASE_CTRL */
+#define UC_DEV_PU_EN    0x20u           /* 设备使能 + 内部上拉 */
+#define UC_INT_BUSY     0x08u           /* 中断挂起期间自动回 busy */
+#define UC_DMA_EN       0x01u
+/* UDEV_CTRL */
+#define UD_PD_DIS       0x80u
+#define UD_PORT_EN      0x01u
+/* INT_EN */
+#define UIE_SUSPEND     0x04u
+#define UIE_TRANSFER    0x02u
+#define UIE_BUS_RST     0x01u
+/* INT_FG */
+#define UIF_FIFO_OV     0x10u
+#define UIF_SUSPEND     0x04u
+#define UIF_TRANSFER    0x02u
+#define UIF_BUS_RST     0x01u
+/* INT_ST */
+#define UIS_IS_SETUP    0x80u
+#define UIS_TOG_OK      0x40u
+#define UIS_TOKEN_MASK  0x30u
+#define UIS_TOKEN_OUT   0x00u
+#define UIS_TOKEN_SOF   0x10u
+#define UIS_TOKEN_IN    0x20u
+#define UIS_TOKEN_SETUP 0x30u
+#define UIS_ENDP_MASK   0x0Fu
+/* 端点缓冲模式（UEPn_RX_EN / UEPn_TX_EN / UEPn_BUF_MOD）*/
+#define UEP1_RX_EN      0x80u
+#define UEP1_TX_EN      0x40u
+#define UEP2_RX_EN      0x08u
+#define UEP2_TX_EN      0x04u
+#define UEP3_RX_EN      0x80u
+#define UEP3_TX_EN      0x40u
+/* UEPn_TX_CTRL / UEPn_RX_CTRL */
+#define UEP_AUTO_TOG    0x08u
+#define UEP_T_TOG       0x04u
+#define UEP_R_TOG       0x04u
+#define UEP_T_RES_MASK  0x03u
+#define UEP_R_RES_MASK  0x03u
+#define UEP_T_RES_ACK   0x00u
+#define UEP_T_RES_NAK   0x02u
+#define UEP_T_RES_STALL 0x03u
+#define UEP_R_RES_ACK   0x00u
+#define UEP_R_RES_NAK   0x02u
+#define UEP_R_RES_STALL 0x03u
+
+/* ── PFIC（中断使能）──
+ *   USBHD_IRQn = **59** ⇒ IENR[1]（IRQn 32…63）bit 27 ⇒ 0xE000E100 + 4 ✓
+ */
+#define PFIC_IENR1      REG32(0xE000E104u)
+#define USBHD_IRQ_BIT   (1u << (59u - 32u))
 
 /* ── GPIO 小工具（只碰 GPIOA 的 pin 0…7 ⇒ 全在 CFGLR 里）──────────────────── */
 static inline void gpioa_cfg(uint32_t pin, uint32_t nibble)

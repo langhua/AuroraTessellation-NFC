@@ -13,8 +13,16 @@ _start:
     .option norvc
     j       reset
     .word   0
-    .rept   96
-    .word   trap
+    /* 向量表脚标 = 16 + IRQn（core_riscv.h 的 IRQn 从 WWDG=0 数起）*/
+    .rept   14
+    .word   trap                       /* 2…15：核自己的异常 */
+    .endr
+    .rept   59
+    .word   trap                       /* 16…74：外设 IRQ 0…58 */
+    .endr
+    .word   usbhd_isr                  /* 75 = 16 + 59 = USBHD_IRQn ✓ */
+    .rept   24
+    .word   trap                       /* 76…99：其余 */
     .endr
     .option rvc
 
