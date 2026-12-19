@@ -124,6 +124,7 @@ Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/�
 | ③ | `MIS_ST.UMS_DEV_ATTACH(0x01)` | 主机看见设备了 |
 | ④ | `MIS_ST.UMS_BUS_RESET(0x08)` | 正在总线复位 |
 | ⑤ | `EXTEN_CTR.EXTEN_USBD_PU_EN(0x02)` | 上拉那一位真的写进去了（**⑤亮 = 这版带 EXTEN 修复**）|
+| ⑥⑦⑧ | `usb_setup_cnt` 的 bit0/1/2 | **收到并处理过的 SETUP 包个数**（3 位，>7 记满 7）。枚举一轮 Windows 要发十几个 ⇒ 停在 7 且不动 = 卡在某条请求上；一个都不亮 = 中断根本没进来 |
 
 判读：插着主机、上拉起来了 ⇒ **①亮 ②暗**（全速空闲 = J 状态）、③亮；
 **全暗** = 线上没电 / 上拉没起 / 接的不是 USB1D（板子上另一个口叫 `USB2HD`，接的是 PB6/PB7 ✗）。

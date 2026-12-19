@@ -94,17 +94,19 @@ static uint16_t usb_state_color(int clk_ok)
     return RGB565(0x00, 0xFF, 0x00);
 }
 
-/* ★ 底部 5 颗诊断灯（亮 = 1 / 暗 = 0），从左到右：
+/* ★ 底部 8 颗诊断灯（亮 = 1 / 暗 = 0），从左到右：
  *   ① `UDEV_CTRL.DP_PIN`（D+ 电平） ② `UDEV_CTRL.DM_PIN`（D- 电平）
- *   ③ `MIS_ST.UMS_DEV_ATTACH` ④ `MIS_ST.UMS_BUS_RESET`
- *   ⑤ `EXTEN_CTR.EXTEN_USBD_PU_EN`（上拉那一位真的写进去了吗；**第 5 颗亮 = 这版有 EXTEN 修复**）
- *   插着主机、上拉起来了 ⇒ ①亮 ②暗（全速空闲 = J 状态）、⑤亮。
+ *   3 `MIS_ST.UMS_DEV_ATTACH` 4 `MIS_ST.UMS_BUS_RESET`
+ *   5 `EXTEN_CTR.EXTEN_USBD_PU_EN`（上拉那一位真的写进去了吗；**第 5 颗亮 = 这版有 EXTEN 修复**）
+ *   ⑥⑦⑧ = **收到并处理过的 SETUP 包个数**（3 位，>7 记满 7）
+ *          枚举一轮 Windows 会发十几个 ⇒ 停在 7 且一直不变 = 卡在某条请求上
  */
 static void draw_lamps(void)
 {
     uint8_t udev = USBFS->UDEV_CTRL;
     uint8_t mis  = USBFS->MIS_ST;
-    int bits[5];
+    uint32_t n;
+    int bits[8];
     int i;
 
     bits[0] = (udev & 0x20u) ? 1 : 0;
@@ -112,8 +114,15 @@ static void draw_lamps(void)
     bits[2] = (mis & 0x01u) ? 1 : 0;
     bits[3] = (mis & 0x08u) ? 1 : 0;
     bits[4] = (EXTEN_CTR & EXTEN_USBD_PU_EN) ? 1 : 0;
+    n = usb_setup_cnt;
+    if (n > 7u) {
+        n = 7u;
+    }
+    bits[5] = (int)(n & 1u);
+    bits[6] = (int)((n >> 1) & 1u);
+    bits[7] = (int)((n >> 2) & 1u);
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 8; i++) {
         lcd_fill_rect(5 + i * 20, 308, 12, 10,
                       bits[i] ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
     }
