@@ -271,6 +271,16 @@ MOSI=PB15`）**逐脚一致** ✓ ⇒ 官方例程搬过来就能点。
 4 线 SPI 走 **SPI2**（PB13/PB15），发像素用 **DMA1 通道 5**；**SRAM 只有 20 KB**（170×320×2 B =
 108.8 KB 放不下帧缓冲）⇒ 热力图按**格子**刷（或条带双缓冲）；全屏 170×320 @36 MHz 约 24 ms。
 
+### 0.3f **主板**（主控 + 配电 + 1.9″ 屏，2026-12-19 用户定 ✓）
+
+`pixel-main-breadboard.fzz` = §10 那张「主控 + 配电」（`pixel-master-breadboard.fzz`）**＋ 这张屏**
+（`build_main_bb.py` / `pixel_main_nets.py`，说明见
+[`firmware/chain-iap/README.md`](firmware/chain-iap/README.md) §11 ✓）。
+★ 屏的 6 根信号脚**改走上排**（用户选 A ✓）：`CS=PB10`、`DC=PB1`、`RES=PB0`、`BLK=PB11`、
+`SCK=PA5`（**SPI1**）、`MOSI=PA7`（**SPI1**）；`3V3`=`U2.connector23`、`GND`→ Z 轨（`3Z`）
+⇒ 8 根线全在板顶嵌套横道，**0 交叉** ✓（不用 §0.3e 那种从 nano 底下绕的走法 ✓）。
+固件那边 SPI2 → **SPI1**（发射 DMA 的通道号要跟着查表改，SPI2_TX 是 DMA1 通道 5）。
+
 ### 0.4 还没定的（出 v1 摆位时再定）
 
 1. 板尺寸 / 安装孔 / 装哪（v0 §4.3 未答）；

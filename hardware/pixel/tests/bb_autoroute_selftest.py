@@ -35,6 +35,7 @@ CLEAN = [
     "pixel-chain-iap-breadboard1_relay.fzz",
     "pixel-power-breadboard.fzz",
     "pixel-display-breadboard.fzz",
+    "pixel-main-breadboard.fzz",
 ]
 # 待改（棘轮：只许少、不许涨）—— 名单看 `bb_autoroute.py <fzz> --check`
 #   ★ 老图（master / power-master）里的线是手画的，模型还有一堆话要说 ⇒ 这里用 `--pairs=8`

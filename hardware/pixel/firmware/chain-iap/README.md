@@ -816,3 +816,58 @@ CH32V003：**16 KB Flash ／ 2 KB SRAM**（48 MHz，**无 DMA**）
   `basilhussain/ch32v003-bootloader-docs`、`ch32-rs/wchisp`；
 - 手册：`CH32V003RM` §16.3.4（`FLASH_STATR.MODE`）、§16.5（`START_MODE` 选项字）；
   `CH32V003DS0`（SWIO = `PD1`、上电默认开启）。
+
+---
+
+## 11. 主板（主控 + 配电 + 1.9″ 屏，2026-12-19 用户定 ✓）
+
+图：[`pixel-main-breadboard.fzz`](../../pixel-main-breadboard.fzz)（预览 `pixel-main-breadboard_preview.png`）｜
+生成器 [`build_main_bb.py`](../../build_main_bb.py)｜判据 [`pixel_main_nets.py`](../../pixel_main_nets.py)
+
+= §10 那张「主控 + 配电」**＋ 1.9″ 屏**（`pixel-master-breadboard.fzz` / `pixel-display-breadboard.fzz`
+两张台架图原样留着 ✓）。
+
+### 11.1 屏怎么接（用户 2026-12-19 选 A：**6 根信号脚全走 `U2` 上排**）
+
+| 网 | 屏 | nano 脚（`U2.connectorN` ← 库件 `.fzp` 里的脚名）|
+|---|---|---|
+| `GND` | `connector0`（pin 1）| —— 走 **Z 轨**：`(2,J)` → `(18,18)` →(45°)→ `(3,Z)` |
+| `3V3` | `connector1`（pin 2）| `connector23`（`VDD_VIO_1`）|
+| `SCK` | `connector2`（pin 3）| `connector14`（`PA5` = **SPI1_SCK**）|
+| `MOSI` | `connector3`（pin 4）| `connector16`（`PA7` = **SPI1_MOSI**）|
+| `RESET` | `connector4`（pin 5）| `connector17`（`PB0`）|
+| `DC` | `connector5`（pin 6）| `connector18`（`PB1`）|
+| `CS` | `connector6`（pin 7）| `connector20`（`PB10`）|
+| `BLK` | `connector7`（pin 8）| `connector21`（`PB11`）|
+
+★ **为什么不用 WCH 官方 `SPI_LCD` 例程那组（PB9…PB15）**：`PB12/PB13/PB15` 在 nano 的**下排**
+（`y≈138`，插在板子中间）⇒ 那三根只能从 nano 底下绕出来再爬到板顶（`pixel-display-breadboard.fzz`
+就是这么走的 ✗）。改用 **SPI1（PA5/PA7）＋ 上排 GPIO** ⇒ 8 根线全在板顶那条带子
+（`y=20.6…33.8`）里**嵌套横道**，**0 交叉** ✓。固件只是换几个 pin 定义（ST7789 驱动还没写 ✓）。
+
+★ 屏 **GND 走 Z 轨**（不是接到 nano 的某只脚）：这样 `GND` 还是**同一张网** ✓
+（若接 `U2.connector34` 那种上排 GND 脚，`bb_probe` 会把 GND 拆成两片 ✗）。
+
+### 11.2 摆位
+
+| 件 | 位置 |
+|---|---|
+| `LCD1` `TFTSPI1.9in` | 脚 `2F…9F`（row F）；导线 `2J…9J`；本体往**板外下方**垂到 y≈295 |
+| `U2` nanoCH32V203（悬空）| x=110.3…294.5（比 §10 那版**右移 3 列**，给屏让位）|
+| `U1` / `J1` / `J2` / `J3` | 同 §10.2 ✓ |
+
+### 11.3 顺手修的：下面那条带子的 9 处交叉 → 0 ✓
+
+§10 那版 `bb_compare` 报**交叉 9**（下面 4 根折线互相穿）⇒ 重排：每根从 nano 下排脚先**横挪半格**
+到列间缝（`112.5 / 121.5 / 175.5 / 184.5`）再下去；5V/GND 就地进下轨（`16W` / `15X`，不再跑到
+col 33/34）；UA/UB 各走一条横道（UB 浅 `y=150`、UA 深 `y=162`），在 `382.5/391.5` 爬回 row B 的
+`43B`/`44B` ✓。CHAIN_DATA 那条也改了：横段 `y=141 → 132`（不再跟 UA/UB 的竖段交叉，
+且离 U1 本体下沿 1.5、离 row B 孔 3 ✓）＋ 两个 45° 角（= 库仓 `bb_autoroute --check` 的第 1 名
+那个形状，代价 281.1 vs 最优 275.6 ⇒ 在 tol 8 内 ✓）。
+
+### 11.4 闸门
+
+- `bb_precheck` ①–⑪ ✓（⑦ 量到 11 处接线、最大偏差 0.000 mm）
+- `bb_probe --nets=pixel_main_nets.py`：**12/13** 张网连通成一片 ✓（`SWIO` 单脚 ✓ 不判）
+- `bb_compare`：**交叉 0 · 搭线 0 · 穿元件 0 · 重叠 0 · 遮挡 0**、斜线段 3、拥挤度 1.63
+- `bb_autoroute --check`：**0 超差** ✓（已进 `tests\bb_autoroute_selftest.py` 的 CLEAN 清单）
