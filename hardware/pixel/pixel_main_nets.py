@@ -24,18 +24,21 @@ nano 挪到最左（USB-C 口在左边，上一版屏本体把 USB 口挡住了 
 |---|---|---|---|
 | `GND` | `connector0`（pin 1）| —— | `24J → 24Z` 进 **Z 轨** |
 | `3V3` | `connector1`（pin 2）| `U2.connector23`（VDD_VIO_1，col 19）| `25G → 19E`（45°）|
-| `SCK` | `connector2`（pin 3）| `U2.connector14`（PA5 = SPI1_SCK，col 10）| `10E` → 横道 y=50.8 → `26I` |
-| `MOSI` | `connector3`（pin 4）| `U2.connector16`（PA7 = SPI1_MOSI，col 8）| `8E` → 横道 y=47.8 → `27J` |
-| `RESET` | `connector4`（pin 5）| `U2.connector13`（PA4，col 11）| `11E` → 横道 y=57.0 → `28I` |
-| `DC` | `connector5`（pin 6）| `U2.connector12`（PA3，col 12）| `12E` → 横道 y=60.0 → `29H` |
-| `CS` | `connector6`（pin 7）| `U2.connector11`（PA2，col 13）| `13E` → 横道 y=66.0 → `30H` |
-| `BLK` | `connector7`（pin 8）| `U2.connector10`（PA1，col 14）| `14E` → 横道 y=69.0 → `31G` |
+| `SCK` | `connector2`（pin 3）| `U2.connector14`（PA5 = SPI1_SCK，col 10）| `10E` → 横道 y=30 → `26J` |
+| `MOSI` | `connector3`（pin 4）| `U2.connector16`（PA7 = SPI1_MOSI，col 8）| `8E` → 横道 y=21 → `27J` |
+| `RESET` | `connector4`（pin 5）| `U2.connector13`（PA4，col 11）| `11E` → 横道 y=39 → `28J` |
+| `DC` | `connector5`（pin 6）| `U2.connector12`（PA3，col 12）| `12E` → 横道 y=48 → `29I` |
+| `CS` | `connector6`（pin 7）| `U2.connector11`（PA2，col 13）| `13E` → 横道 y=57 → `30H` |
+| `BLK` | `connector7`（pin 8）| `U2.connector10`（PA1，col 14）| `14E` → 横道 y=66 → `31G` |
 
 ★ nano 上排插在 row C ⇒ 本体（y=119.3…225.6）盖住 cols 1…20 的 row C/B/A ＋ 下轨 ⇒ 每根信号
   只能从**同列 row E**（y=108，离本体 11.3 单位）的孔引。
-★ 6 根信号仍走 **SPI1（PA5/PA7）**（2026-12-20 用户选 A ✓）：屏脚顺序（26 SCL → 31 BLK）和 nano 上排
-  的列序基本同向，只有 `PA7`(col 8)/`PA5`(col 10) 这一对是倒的 ⇒ 靠「外层线走上面一档、落孔落下一
-  行」（`27J` 比 `26I` 高一行）错开 ⇒ **0 交叉** ✓（若改全 GPIO 位操作也能 0 交叉，但刷屏慢 ✗）。
+★ 6 根信号仍走 **SPI1（PA5/PA7）**（2026-12-20 用户选 A ✓）。
+★★ **6 条横道 9 单位一档 = 2.54 mm（一个孔距）**（2026-12-19 晚 用户定 ✓ **A15**）：原来 3 单位一档
+  太密（实物导线有粗细、手拿不住 ✗）⇒ 改成 `21/30/39/48/57/66`（上面 3 条在板顶带子里、下面 3 条在
+  row J 与屏本体上沿之间 ✓）；每根形状照用户手改版 = **直上 →45°→ 横道 →45°→ 落孔** ✓
+  ⇒ 交叉 **0 → 5**（3 处是屏地线 `24J→24Z` 那根竖线跨过上面 3 条横道、2 处是 `MOSI`/`SCK` 的斜段
+  跨过 `RESET` 的横道）—— 换线距的代价 ✓（用户手改版自己是 6 交叉 + 4 搭线 = 10）。
 
 网名（其余同 `pixel_master_nets.py`）：
 - `UA` = U2.PA9 (USART1_TX) → U1.PD6 (USART1_RX)

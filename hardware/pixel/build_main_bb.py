@@ -111,24 +111,26 @@ NANO_BENT = [
     ("UA", "connector29", 307.0, [(396.0, 307.0)], "pin44A"),
 ]
 
-# ── 屏的 6 根信号：U2 上排同列 row E 的孔 →（沿它自己那一列竖上）→ 横道 → 屏的同列孔 ──
+# ── 屏的 6 根信号：U2 上排同列 row E 的孔 → 直上 → 45° → 横道 → 45° → 屏的同列孔 ──────
 #   (网, 起孔, 横道 y, 终孔)
 #   ★★ 2026-12-19 用户定（`docs/breadboard-routing-rules.md` **A14** ✓）：**面包板上没有"出脚线"** ✗
 #     —— 跳线从孔里出来**直接沿它那一列往上走** ✓，✗ 不许先横挪半格到"列间缝"再拐 ✗
-#     （那是 PCB 的 neck-out：焊盘旁边是别的网络 ⇒ 必须先让开；面包板上**孔就是端子**、
-#      铜片在板子下面 ⇒ 从**空孔上方跨过去**完全没问题 ✓ —— 只有"接了线的孔"才不许被盖 ✓）。
-#     ⇒ 竖道 = 起孔那一列的 x（`8E` 就在 x=72 上走）✓ 每根少 4.5 单位、少一个拐 ✓
-#   ★ 横道按起孔列升序（`8E…14E`）逐档加深；落孔行取「紧挨横道」那一行 ⇒ 竖脚只 3 单位 ✓
-#   ★ 唯一倒序那对（MOSI 8→屏 SDA 27 ／ SCK 10→屏 SCL 26）：MOSI 走最高那档 47.8 落 row J(45)，
-#     SCK 走 50.8 落 row I(54) ⇒ SCK 的竖脚停在 54、碰不到 MOSI 的横道 ⇒ **0 交叉** ✓
+#   ★★ 2026-12-19 晚 用户又定（**A15**：**线距 = 一个孔距 9 单位 = 2.54 mm** ✓，手改版
+#     `pixel-main-breadboard_byHand.fzz` 就是照这个画的 ✓）：原来 3 单位一档的 6 条横道太密 ——
+#     实物导线有粗细、人的手拿不住 ⇒ 6 条横道改成 **9 单位一档**（`21 / 30 / 39 / 48 / 57 / 66`）：
+#     上面 3 条走**板顶那条带子**（Y 轨 18 与 row J 45 之间、没有孔 ✓），下面 3 条走 row J 与屏本体
+#     上沿(75.3) 之间（每条都离孔行 ≥3 ⇒ 不遮挡 ✓）
+#   ★ 每根的形状（照用户手改版 ✓）：从孔**直上** → 45° → 横道 → 45° → 落孔（斜段 `D1`/`D2`）；
+#     `D2 = 落孔行 − 横道 y`（上 3 根 24/15/6、下 3 根 6/6/6 ✓），`D1 = 9` 固定
 LCD_SIG = [
-    ("MOSI",  "pin8E",  47.8, "pin27J"),
-    ("SCK",   "pin10E", 50.8, "pin26I"),
-    ("RESET", "pin11E", 57.0, "pin28I"),
-    ("DC",    "pin12E", 60.0, "pin29H"),
-    ("CS",    "pin13E", 66.0, "pin30H"),
-    ("BLK",   "pin14E", 69.0, "pin31G"),
+    ("MOSI",  "pin8E",  21.0, "pin27J"),
+    ("SCK",   "pin10E", 30.0, "pin26J"),
+    ("RESET", "pin11E", 39.0, "pin28J"),
+    ("DC",    "pin12E", 48.0, "pin29I"),
+    ("CS",    "pin13E", 57.0, "pin30H"),
+    ("BLK",   "pin14E", 66.0, "pin31G"),
 ]
+LCD_SIG_D1 = 9.0                               # 出孔那一段 45° 拐角（照用户手改版 ✓）
 
 # ── 其余孔 → 孔 折线 ────────────────────────────────────────────────────────
 #   (网, 起孔, [拐点…], 终孔)
@@ -157,7 +159,7 @@ NOTES = [
     "⑥ U2 → U1：PA9→PD6（44A）、PA10→PD5（43A）；U2 下排在板外 → 两根绕屏底 y=300/307 上来",
     "⑦ J1/J2 = 2 路 5 V 输出（脚 46F/47F、48F/49F）；J3 = 链首（51F/52F/53F；1=5V 2=GND 3=DATA）",
     "⑧ 下轨 X/W 不用（所以没有并轨线）；U2 本体（y=119.3…225.6）盖住 cols 1…20 的 row C/B/A → 引线用同列 row E（y=108，离本体 11.3）",
-    "⑨ 屏信号 6 条横道 y=47.8…69（row J 45 与屏上沿 75.3 之间，3 单位一档）；BLK=PA1 可 PWM 调光",
+    "⑨ 屏信号 6 条横道 y=21/30/39/48/57/66 —— 9 单位一档 = 2.54 mm（一个孔距）；每根 = 直上 →45°→ 横道 →45°→ 落孔；BLK=PA1 可 PWM 调光",
 ]
 
 
@@ -318,10 +320,14 @@ def main():
         plug(end_hole, "connector1", mi + nseg - 1, "breadboardWire")
         mi += nseg
 
-    # ── 屏的 6 根信号（U2 上排同列 row E → 沿自己那一列竖上 → 横道 → 屏的同列孔）──────
+    # ── 屏的 6 根信号（row E 的孔 → 直上 → 45° → 横道 → 45° → 屏的同列孔）───────────
     for net, start_hole, lane, end_hole in LCD_SIG:
         hs, he = hole_xy(start_hole), hole_xy(end_hole)
-        pts = [hs, (hs[0], lane), (he[0], lane), he]
+        d1, d2 = LCD_SIG_D1, he[1] - lane
+        if d2 < 4.0 - 1e-9 or hs[0] + d1 > he[0] - d2:
+            raise SystemExit("✗ %s 的横道 y=%g 放不下（D2=%g）" % (net, lane, d2))
+        pts = [hs, (hs[0], lane + d1), (hs[0] + d1, lane),
+               (he[0] - d2, lane), he]
         xml, nseg = BM.poly_wire(mi, pts, col[net],
                                  (start_hole, B1.BOARD_MI, "breadboardbreadboard"),
                                  (end_hole, B1.BOARD_MI, "breadboardbreadboard"))
@@ -391,7 +397,7 @@ def main():
     for net, cid, lane, bends, end_hole in NANO_BENT:
         print("   %-10s U2.%s →（y=%g 横道）→ %s" % (net, cid, lane, end_hole))
     for net, start_hole, lane, end_hole in LCD_SIG:
-        print("   %-10s %s →（横道 y=%g）→ %s" % (net, start_hole, lane, end_hole))
+        print("   %-10s %s →（横道 y=%g，45° 拐）→ %s" % (net, start_hole, lane, end_hole))
 
     # ── 图例 + 脚注 ────────────────────────────────────────────────────────────
     tmpl = None
@@ -408,11 +414,15 @@ def main():
             continue
     if not tmpl:
         raise SystemExit("✗ 找不到带 `BreadboardLogoText` 的模板稿")
-    cmd = [sys.executable, "-W", "ignore", str(TOOLS / "bb_legend3.py"),
+    # ★ 子进程也得带 `-X utf8`：这里的本机代码页是 936，`bb_legend3` 往管道里吐中文会被压成 GBK
+    #   ⇒ 本进程按 utf-8 解就炸 ✗（`res.stderr` 变 None ⇒ 连报错信息都拿不到 ✓）
+    cmd = [sys.executable, "-X", "utf8", "-W", "ignore", str(TOOLS / "bb_legend3.py"),
            str(BUILD), str(OUT)] + LEGEND_ARGS + \
           [tmpl, "--nets=%s" % (HERE / "pixel_main_nets.py")]
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
-    print("图例:", res.stdout.strip().splitlines()[-1] if res.stdout else res.stderr.strip())
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                         errors="replace")
+    print("图例:", (res.stdout or "").strip().splitlines()[-1] if res.stdout
+          else (res.stderr or "").strip())
     B1.add_notes(OUT, NOTES, y0=322.0)      # UA/UB 两根绕屏底走 y=300/307 ⇒ 脚注从 322 起（别压线）
     print("wrote %s" % OUT)
     return 0
