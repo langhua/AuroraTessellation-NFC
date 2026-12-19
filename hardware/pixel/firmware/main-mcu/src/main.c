@@ -94,27 +94,22 @@ static uint16_t usb_state_color(int clk_ok)
     return RGB565(0x00, 0xFF, 0x00);
 }
 
-/* ★ 底部 8 颗诊断灯 = 最后处理的那条 SETUP 的 **低 4 位 bRequest ＋ 高 4 位 wValue 高字节**
- *   ① ② ③ ④ = bRequest 的 bit0..bit3（左边 4 颗）
- *   ⑤ ⑥ ⑦ ⑧ = `wValue >> 8` 的 bit0..bit3（右边 4 颗；GET_DESCRIPTOR 时就是**描述符类型**）
- *
- *   bRequest：0x06 GET_DESCRIPTOR｜0x05 SET_ADDRESS｜0x09 SET_CONFIGURATION｜0x00 GET_STATUS
- *             0x20/0x21/0x22 CDC 类请求
- *   描述符类型：0x01 设备｜0x02 配置｜0x03 字符串
- *
- *   例：GET_DESCRIPTOR 配置 ⇒ 左 4 颗 ②③ 亮（6）、右 4 颗 ⑥ 亮（类型 2）
- *       GET_DESCRIPTOR 设备 ⇒ ②③ ＋ ⑤
- *       GET_DESCRIPTOR 字符串 ⇒ ②③ ＋ ⑤⑥
+/* ★ 底部 8 颗诊断灯 = 最后处理的那条 SETUP 的 `wValue`：
+ *   ①②③④ = **低字节**（GET_DESCRIPTOR 时 = 索引/描述符序号）
+ *   ⑤⑥⑦⑧ = **高字节**（GET_DESCRIPTOR 时 = 描述符类型：1 设备｜2 配置｜3 字符串）
+ *   例：字符串 #0 ⇒ 左 0（全暗）＋ 右 ⑤⑥（3）
+ *       字符串 #2 ⇒ 左 ⑥（2）＋ 右 ⑤⑥
+ *       字符串 #0xEE（Microsoft OS 描述符）⇒ 左 ②③④（0xE）＋ 右 ⑤⑥
  */
 static void draw_lamps(void)
 {
-    uint8_t req  = usb_last_req;
     uint8_t type = usb_last_type;
+    uint8_t idx  = usb_last_idx;
     int i;
 
     for (i = 0; i < 4; i++) {
         lcd_fill_rect(5 + i * 20, 308, 12, 10,
-                      ((req >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
+                      ((idx >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
         lcd_fill_rect(5 + (i + 4) * 20, 308, 12, 10,
                       ((type >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
     }

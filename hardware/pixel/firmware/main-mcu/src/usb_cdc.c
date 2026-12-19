@@ -112,6 +112,7 @@ volatile uint32_t usb_reset_cnt;         /* 诊断：总线复位次数 */
 volatile uint32_t usb_setup_cnt;         /* 诊断：SETUP 包个数 */
 volatile uint8_t  usb_last_req = 0xFF;   /* 诊断：最后处理的那条 SETUP 的 bRequest */
 volatile uint8_t  usb_last_type = 0xFF;  /* 诊断：最后那条 SETUP 的 wValue 高字节 */
+volatile uint8_t  usb_last_idx  = 0xFF;  /* 诊断：最后那条 SETUP 的 wValue 低字节 */
 
 int usb_cdc_ready(void)
 {
@@ -155,6 +156,7 @@ static void usb_on_setup(void)
     req_code = code;
     usb_last_req  = code;
     usb_last_type = (uint8_t)(val >> 8);
+    usb_last_idx  = (uint8_t)val;
     req_ptr  = 0;
     req_left = 0;
 
