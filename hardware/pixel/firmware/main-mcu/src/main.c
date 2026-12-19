@@ -94,6 +94,29 @@ static uint16_t usb_state_color(int clk_ok)
     return RGB565(0x00, 0xFF, 0x00);
 }
 
+/* ★ 底部 4 颗诊断灯（亮 = 1 / 暗 = 0），从左到右：
+ *   ① `UDEV_CTRL.DP_PIN`（D+ 电平） ② `UDEV_CTRL.DM_PIN`（D- 电平）
+ *   ③ `MIS_ST.UMS_DEV_ATTACH`（主机看见设备） ④ `MIS_ST.UMS_BUS_RESET`（正在复位）
+ *   插着主机、上拉起来了 ⇒ ①亮 ②暗（全速空闲 = J 状态）；全暗 = 线上没电/上拉没起。
+ */
+static void draw_lamps(void)
+{
+    uint8_t udev = USBFS->UDEV_CTRL;
+    uint8_t mis  = USBFS->MIS_ST;
+    int bits[4];
+    int i;
+
+    bits[0] = (udev & 0x20u) ? 1 : 0;
+    bits[1] = (udev & 0x10u) ? 1 : 0;
+    bits[2] = (mis & 0x01u) ? 1 : 0;
+    bits[3] = (mis & 0x08u) ? 1 : 0;
+
+    for (i = 0; i < 4; i++) {
+        lcd_fill_rect(5 + i * 20, 308, 12, 10,
+                      bits[i] ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
+    }
+}
+
 int main(void)
 {
     uint8_t frame[64];
@@ -111,6 +134,7 @@ int main(void)
         (void)usb_cdc_send(frame, sizeof frame);   /* 没枚举好 / 上一包还没被读走 ⇒ 跳过 */
         lcd_fill_rect(GRID_X, 7, 10, 10, on ? RGB565(0xFF, 0xFF, 0xFF) : HDR_BG);
         lcd_fill_rect(140, 3, 16, 16, usb_state_color(clk_ok));
+        draw_lamps();
         on = !on;
         delay_ms(500);
     }
