@@ -13,16 +13,22 @@ _start:
     .option norvc
     j       reset
     .word   0
-    /* 向量表脚标 = 16 + IRQn（core_riscv.h 的 IRQn 从 WWDG=0 数起）*/
+    /* ★★ CH32V20x 的 **向量表脚标 == IRQn**（不是 16 + IRQn ✗ —— 那是 CH32V003 的算法）
+     *   证据（EVT `Startup/startup_ch32v20x_D6.S` 逐条数）：`WWDG_IRQHandler` 在第 **16** 个字
+     *   （`WWDG_IRQn = 16`）、`USBHD_IRQHandler` 在第 **59** 个字（`USBHD_IRQn = 59`）——
+     *   `ch32v20x.h` 的 IRQn 枚举**已经把 16 个核异常算进去了**（NonMaskableInt=2…SW=14）。
+     *   ✗ 2026-12-20 第一版写成 `16 + 59 = 75` ⇒ 中断永远进不来 ⇒ 枚举卡死（屏还亮着，
+     *     电脑上什么也没有）—— `cdc_read.py --ports` 只有蓝牙口就是这么来的 ✓
+     */
     .rept   14
     .word   trap                       /* 2…15：核自己的异常 */
     .endr
-    .rept   59
-    .word   trap                       /* 16…74：外设 IRQ 0…58 */
+    .rept   43
+    .word   trap                       /* 16…58：WWDG(16) … USBWakeUp(58) */
     .endr
-    .word   usbhd_isr                  /* 75 = 16 + 59 = USBHD_IRQn ✓ */
+    .word   usbhd_isr                  /* 59 = USBHD_IRQn ✓ */
     .rept   24
-    .word   trap                       /* 76…99：其余 */
+    .word   trap                       /* 60…83：其余 */
     .endr
     .option rvc
 

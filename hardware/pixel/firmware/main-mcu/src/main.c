@@ -74,12 +74,33 @@ static void build_frame(uint8_t *out)
     }
 }
 
+/* ★ USB 状态方块（标题带右边那一颗，颜色就看这一段）—— 屏是唯一"不用电脑也能看"的诊断口 ✓
+ *   红 = HSE/PLL 没起来（USB 不可能工作）
+ *   黄 = PLL 好了，但一次总线复位都没收到 ⇒ 主机根本没看见设备（上拉/USB 线/供电）
+ *   青 = 收到总线复位了，但一直没 SET_CONFIGURATION ⇒ 枚举卡在 EP0
+ *   绿 = 枚举成功 ⇒ 电脑上应当有 COM 口
+ */
+static uint16_t usb_state_color(int clk_ok)
+{
+    if (!clk_ok) {
+        return RGB565(0xFF, 0x00, 0x00);
+    }
+    if (usb_reset_cnt == 0u) {
+        return RGB565(0xFF, 0xFF, 0x00);
+    }
+    if (!usb_cdc_ready()) {
+        return RGB565(0x00, 0xFF, 0xFF);
+    }
+    return RGB565(0x00, 0xFF, 0x00);
+}
+
 int main(void)
 {
     uint8_t frame[64];
     int on = 0;
+    int clk_ok;
 
-    (void)clk_init_144();                    /* HSE 8 MHz × 18 = 144 MHz，USBCLK = /3 = 48 MHz */
+    clk_ok = clk_init_144();                 /* HSE 8 MHz × 18 = 144 MHz，USBCLK = /3 = 48 MHz */
     lcd_init();
     draw_frame();
     usb_cdc_init();
@@ -89,6 +110,7 @@ int main(void)
     for (;;) {
         (void)usb_cdc_send(frame, sizeof frame);   /* 没枚举好 / 上一包还没被读走 ⇒ 跳过 */
         lcd_fill_rect(GRID_X, 7, 10, 10, on ? RGB565(0xFF, 0xFF, 0xFF) : HDR_BG);
+        lcd_fill_rect(140, 3, 16, 16, usb_state_color(clk_ok));
         on = !on;
         delay_ms(500);
     }

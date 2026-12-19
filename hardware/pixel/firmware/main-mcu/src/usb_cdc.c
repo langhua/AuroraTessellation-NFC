@@ -104,6 +104,9 @@ static uint8_t  scratch[8];
 static volatile uint8_t  tx_busy;        /* EP3 上已挂一包，等 IN 完成 */
 static volatile unsigned rx_len;         /* 主机发来的最近一包长度 */
 
+volatile uint32_t usb_reset_cnt;         /* 诊断：总线复位次数 */
+volatile uint32_t usb_setup_cnt;         /* 诊断：SETUP 包个数 */
+
 int usb_cdc_ready(void)
 {
     return dev_cfg != 0u;
@@ -279,6 +282,7 @@ void __attribute__((interrupt)) usbhd_isr(void)
         uint8_t ep    = (uint8_t)(USBFS->INT_ST & UIS_ENDP_MASK);
 
         if (token == UIS_TOKEN_SETUP) {
+            usb_setup_cnt++;
             usb_on_setup();
         } else if (token == UIS_TOKEN_IN) {
             if (ep == 0u) {
@@ -296,6 +300,7 @@ void __attribute__((interrupt)) usbhd_isr(void)
         }
         USBFS->INT_FG = UIF_TRANSFER;
     } else if (fg & UIF_BUS_RST) {
+        usb_reset_cnt++;
         USBFS->DEV_ADDR = 0;
         dev_cfg  = 0;
         tx_busy  = 0;
