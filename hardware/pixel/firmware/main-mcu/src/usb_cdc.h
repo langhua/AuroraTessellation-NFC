@@ -17,6 +17,7 @@
 /* 诊断用计数（屏上那个状态方块靠它们；见 README §6）*/
 extern volatile uint32_t usb_reset_cnt;                   /* 收到几次总线复位（0 = 主机没看见设备）*/
 extern volatile uint32_t usb_setup_cnt;                   /* 收到几个 SETUP 包 */
+extern volatile uint8_t  usb_last_req;                    /* 最后处理的那条 SETUP 的 bRequest */
 
 void usb_cdc_init(void);                                  /* 时钟 + 端点 + 中断（挂在 USBHD_IRQn=59）*/
 int  usb_cdc_ready(void);                                 /* 主机 SET_CONFIGURATION 过了吗 */

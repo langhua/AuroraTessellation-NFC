@@ -117,7 +117,7 @@ Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/�
 
 ★★ **底部 4 颗诊断灯**（亮 = 1，暗 = 0；从左到右）—— 把 USBFS 自己看到的电平显示出来：
 
-| 灯 | 寄存器位 | 含义 |
+| 灯 | 寄存器位 / 变量 | 含义 |
 |---|---|---|
 | ① | `UDEV_CTRL.DP_PIN(0x20)` | **D+ 电平** |
 | ② | `UDEV_CTRL.DM_PIN(0x10)` | **D- 电平** |
@@ -125,6 +125,11 @@ Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/�
 | ④ | `MIS_ST.UMS_BUS_RESET(0x08)` | 正在总线复位 |
 | ⑤ | `EXTEN_CTR.EXTEN_USBD_PU_EN(0x02)` | 上拉那一位真的写进去了（**⑤亮 = 这版带 EXTEN 修复**）|
 | ⑥⑦⑧ | `usb_setup_cnt` 的 bit0/1/2 | **收到并处理过的 SETUP 包个数**（3 位，>7 记满 7）。枚举一轮 Windows 要发十几个 ⇒ 停在 7 且不动 = 卡在某条请求上；一个都不亮 = 中断根本没进来 |
+
+★ **再往后（`usb_last_req` 版）**：8 颗灯改成显示**最后处理的那条 SETUP 的 `bRequest`**（① = bit0 … ⑧ = bit7）——
+常见值：`0x06`=GET_DESCRIPTOR（②③亮）｜`0x05`=SET_ADDRESS（①③）｜`0x09`=SET_CONFIGURATION（①④）｜
+`0x00`=GET_STATUS（全暗）｜`0x20/0x21/0x22`=CDC 类请求｜**全亮 0xFF = 一条 SETUP 都没收到**。
+「停在哪个 bRequest」就说明枚举卡在哪儿。
 
 判读：插着主机、上拉起来了 ⇒ **①亮 ②暗**（全速空闲 = J 状态）、③亮；
 **全暗** = 线上没电 / 上拉没起 / 接的不是 USB1D（板子上另一个口叫 `USB2HD`，接的是 PB6/PB7 ✗）。
