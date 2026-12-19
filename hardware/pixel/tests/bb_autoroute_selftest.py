@@ -54,6 +54,34 @@ SKIP = [
 
 ok = True
 N_RE = re.compile(r"\*\*(\d+)\*\*")
+BAD_RE = re.compile(r"✗\s+(\S+)\s+(\S+)\s+现在\s+[-\d.]+\s+最优\s+[-\d.]+（差\s+([\d.]+)）")
+
+# ★★ 「人眼优先」例外（2026-12-19 用户手改 `_relay_byHand.fzz` / `_la_byHand.fzz` 定的）：
+#   用户：「这个图的面包板是 **2.54mm** 的，元件不算多，**不用密集排列** ⇒ 浪费一些线长，换取了
+#          视觉上的美观，**线距大了，视觉舒服了**」＋「**之前橙线两端那个小直线的走法，也是错的**」
+#   ⇒ 这几根**按人眼走**（模型能给的那条更省、但会贴着别的线 / 两头带小斜脚 ✗）——
+#     允许超差，**上限写死**（涨了就得人来看 ✓）；只有这几根、不是静默放过 ✓。
+EYE = {
+    "pixel-chain-iap-breadboard1_relay.fzz": {
+        "pin26B/pin49H": 40,      # DATA_C：沿 row B 出 → 45° 换向 → 沿 col 37 上行 → 45° → 沿 row H 进
+        "pin19A/pin31A": 20,      # LED_DIN：下到 y=153 走（离 DATA_C 18 单位，不贴着它）
+    },
+    "pixel-chain-iap-breadboard1_la.fzz": {
+        "pin53H/pin22B": 40,      # RELAY：row H → x=342 下到 row B 平着进 22B（拐 2，少一个）
+    },
+}
+
+
+def eye_left(fzz, out):
+    """`--check` 的名单按 `EYE` 过一遍 ⇒ 剩下的（不在名单里 / 超了上限的）那几根 ✗"""
+    allow = dict(EYE.get(fzz, {}))
+    left = []
+    for m in BAD_RE.finditer(out):
+        holes, d = m.group(2), float(m.group(3))
+        lim = allow.pop(holes, None)
+        if lim is None or d > lim:
+            left.append((m.group(1), holes, d))
+    return left
 
 
 def chk(name, cond, extra=""):
@@ -81,11 +109,18 @@ def main():
         return 1
     chk("找得到 bb_autoroute.py", True, TOOL)
 
-    print("\n— 干净清单（必须 0 超差）—")
+    print("\n— 干净清单（必须 0 超差；`EYE` 里记过的「人眼优先」那几根除外）—")
     for fzz in CLEAN:
         rc, n, out = run_check(fzz, 20)
-        chk("%-44s rc=%d 超差=%d" % (fzz, rc, n), rc == 0 and n == 0,
-            "" if rc == 0 and n == 0 else "\n" + out)
+        left = eye_left(fzz, out)
+        if rc == 0 and n == 0:
+            chk("%-44s rc=%d 超差=%d" % (fzz, rc, n), True)
+            continue
+        if rc == 1 and not left:
+            chk("%-44s rc=%d 超差=%d（EYE 例外 %d 根 ✓）" % (fzz, rc, n, n), True)
+            continue
+        chk("%-44s rc=%d 超差=%d（不在 EYE 里的 %d 根）" % (fzz, rc, n, len(left)),
+            False, "\n" + out)
 
     print("\n— 待改清单（棘轮：不许变多）—")
     for fzz, base in sorted(PENDING.items()):
