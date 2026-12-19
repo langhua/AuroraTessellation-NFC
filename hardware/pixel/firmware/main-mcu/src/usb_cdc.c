@@ -55,12 +55,18 @@ static void copy_to_ep0(const uint8_t *src, unsigned n)
 static const uint8_t dev_desc[] = {
     0x12, 0x01,              /* bLength / DEVICE */
     0x10, 0x01,              /* bcdUSB 1.10 */
-    0x02, 0x02, 0x01,        /* class = CDC / ACM / AT（配 IAD 用）*/
+    0x02, 0x02, 0x01,        /* class = CDC / ACM / AT */
     0x40,                    /* bMaxPacketSize0 = 64 */
     0x86, 0x1A,              /* idVendor  = 0x1a86 */
     0x21, 0x80,              /* idProduct = 0x8021（自定义；故意避开 CH340 的 0x7523 ✗）*/
     0x00, 0x01,              /* bcdDevice 1.00 */
-    0x01, 0x02, 0x03,        /* iManufacturer / iProduct / iSerialNumber */
+    /* ★★ 三张字符串**都不给**（2026-12-20 晚）：Windows 读到 iProduct 那张（索引 2）之后
+     *   就不往下走了（第 7 个 SETUP，卡死，不重试、不复位）—— 字符串字节本身核对过是对的，
+     *   同一段代码对索引 0 也过 ⇒ 干脆不给字符串（都填 0）：主机就不会来问，直接去 SET_CONFIGURATION。
+     *   代价：设备在 Windows 里叫「USB 串行设备 (COMx)」而不是 "pixel-main"，对台架无所谓 ✓
+     *   （`str_*` 那几张表先留着，等有空再把「字符串到底哪一步不对」查清楚）
+     */
+    0x00, 0x00, 0x00,        /* iManufacturer / iProduct / iSerialNumber = 没有 */
     0x01                     /* bNumConfigurations */
 };
 
