@@ -52,17 +52,41 @@ static int band_of(int r, int c)
  *   要再看 SETUP 日志屏就把下面这个开关改成 1（`draw_setup_log()` 还在）。*/
 #define USB_DIAG_SCREEN 0
 
-static void draw_frame(void)
+/* ★ 局部刷新（2026-12-20 晚，用户提「整屏重画看着闪」）——
+ *   屏上「现在是什么」记在 `shown[][]`，每轮只重画**变了**的格子；
+ *   背景 + 标题带 只在 `screen_init()` 里画一次，之后不再碰它（也就不闪了）。
+ *   整屏重画 = 76 800 px = 153 KB 像素流 ≈ 70 ms，每 0.5 s 来一次，肉眼就是闪一下。
+ *   假数据这一版其实一格都不会变 ⇒ 每轮 **0 字节**像素流 ✓
+ *   （真读数上来之后，一轮通常也只跳几格。）
+ */
+static uint8_t shown[8][8];                              /* 0xFF = 还没画过 */
+
+static void screen_init(void)
 {
     int r, c;
 
     lcd_fill(BG);
-    lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);              /* 标题带（先不写字，见 README 下一步）*/
+    lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);             /* 标题带（先不写字，见 README 下一步）*/
+    for (r = 0; r < 8; r++) {
+        for (c = 0; c < 8; c++) {
+            shown[r][c] = 0xFFu;
+        }
+    }
+}
+
+static void draw_changed_cells(void)
+{
+    int r, c;
 
     for (r = 0; r < 8; r++) {
         for (c = 0; c < 8; c++) {
-            lcd_fill_rect(GRID_X + c * CELL_W, GRID_Y + r * CELL_H,
-                          CELL_W - GAP, CELL_H - GAP, BAND[band_of(r, c)]);
+            uint8_t b = (uint8_t)band_of(r, c);
+
+            if (b != shown[r][c]) {
+                lcd_fill_rect(GRID_X + c * CELL_W, GRID_Y + r * CELL_H,
+                              CELL_W - GAP, CELL_H - GAP, BAND[b]);
+                shown[r][c] = b;
+            }
         }
     }
 }
@@ -150,6 +174,8 @@ static void draw_setup_log(void)
 int main(void)
 {
     uint8_t frame[64];
+    uint16_t last_state = 0xFFFFu;
+    uint16_t sc;
     int on = 0;
     int clk_ok;
 
@@ -158,18 +184,25 @@ int main(void)
     usb_cdc_init();
 
     build_frame(frame);
+#if USB_DIAG_SCREEN
+    lcd_fill(BG);                            /* 诊断屏还是整屏重画（只有调试时才开）*/
+#else
+    screen_init();                           /* 背景＋标题带 只画这一次 */
+#endif
 
     for (;;) {
         (void)usb_cdc_send(frame, sizeof frame);   /* 没枚举好 / 上一包还没被读走 ⇒ 跳过 */
 #if USB_DIAG_SCREEN
-        lcd_fill(BG);
-        lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);                    /* 标题带 */
         draw_setup_log();
 #else
-        draw_frame();
+        draw_changed_cells();                /* ★ 只画变了的那几格 */
 #endif
+        sc = usb_state_color(clk_ok);        /* 状态方块：颜色没变就别重画 */
+        if (sc != last_state) {
+            lcd_fill_rect(140, 3, 16, 16, sc);
+            last_state = sc;
+        }
         lcd_fill_rect(GRID_X, 7, 10, 10, on ? RGB565(0xFF, 0xFF, 0xFF) : HDR_BG);
-        lcd_fill_rect(140, 3, 16, 16, usb_state_color(clk_ok));
         on = !on;
         delay_ms(500);
     }
