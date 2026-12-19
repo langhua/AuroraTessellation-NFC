@@ -39,10 +39,13 @@ CLEAN = [
 # 待改（棘轮：只许少、不许涨）—— 名单看 `bb_autoroute.py <fzz> --check`
 #   ★ 老图（master / power-master / 116）里的线是手画的，模型还有一堆话要说；
 #     116 特别慢（36 根 × 组合）⇒ 这三张在这里用 `--pairs=8`（够看大毛病 ✓ 更细的单独 --check）
+#   ★ 2026-12-19 模型改成**顺序布线**（短的先布 ＋ 贴边 HUG 按长度算 ＋ 打分切栅格边）之后：
+#     power-master 5 → 3 ✓；116 7 → **10**（老图上那 3 根长线现在得给短线让路 ⇒ 被点名 ✗，
+#     是模型更严了、不是图坏了 —— 116 本来的 165 处夹脚还没收拾 ✓ 先记着）
 PENDING = {
     "pixel-master-breadboard.fzz": 1,
-    "pixel-power-master-breadboard.fzz": 5,
-    "pixel-breadboard116.fzz": 7,
+    "pixel-power-master-breadboard.fzz": 3,
+    "pixel-breadboard116.fzz": 10,
 }
 # 算不了（工具会打印 ⚠ 跳过）：170 孔小板 / 多块板的系统总图
 SKIP = [

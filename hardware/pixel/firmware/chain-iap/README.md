@@ -44,7 +44,7 @@
 | 图 | DIO 插哪 | 用在哪一步 | 预览 |
 |---|---|---|---|
 | [`pixel-chain-iap-breadboard1.fzz`](../../pixel-chain-iap-breadboard1.fzz) | 节点 `(21,B)` | 烧 **`chain-node.hex`**（§3 步 1）| [png](../../pixel-chain-iap-breadboard1_preview.png) |
-| [`pixel-chain-iap-breadboard1_flash-master.fzz`](../../pixel-chain-iap-breadboard1_flash-master.fzz) | 主控 `(6,A)` | 烧 **`chain-master.hex`**（§3 步 2）| [png](../../pixel-chain-iap-breadboard1_flash-master_preview.png) |
+| [`pixel-chain-iap-breadboard1_flash-master.fzz`](../../pixel-chain-iap-breadboard1_flash-master.fzz) | 主控 `(6,B)`（`(6,A)` 跟它同一条 5 孔条 ✓）| 烧 **`chain-master.hex`**（§3 步 2）| [png](../../pixel-chain-iap-breadboard1_flash-master_preview.png) |
 | [`pixel-chain-iap-breadboard1_run.fzz`](../../pixel-chain-iap-breadboard1_run.fzz) | **拔掉**（空着）| 两块都刷完了、上电看灯（§4）| [png](../../pixel-chain-iap-breadboard1_run_preview.png) |
 | [`pixel-chain-iap-breadboard1_la.fzz`](../../pixel-chain-iap-breadboard1_la.fzz) | **拔掉**（空着）| 运行版 ＋ `nanoDLA-V`（col 50…54）：**CH0 → 节点 `PC1`**、**CH2 → 节点 `PD2`**（§4.1 分诊用 ✓）| [png](../../pixel-chain-iap-breadboard1_la_preview.png) |
 | [`pixel-chain-iap-breadboard1_relay.fzz`](../../pixel-chain-iap-breadboard1_relay.fzz) | **拔掉**（烧 `U3` 时插 `(51,B)`）| ★ **三颗接力**（2026-12-17 加 ✓）：`U3` 挂到 `U1` 的转发口上 ⇒ 验「转发后再收」| [png](../../pixel-chain-iap-breadboard1_relay_preview.png) |
@@ -52,7 +52,7 @@
 
 ![链上 IAP 台架面包板图](../../pixel-chain-iap-breadboard1_preview.png)
 
-![烧主控版（DIO → (6,A)）](../../pixel-chain-iap-breadboard1_flash-master_preview.png)
+![烧主控版（DIO → (6,B)）](../../pixel-chain-iap-breadboard1_flash-master_preview.png)
 
 ![运行版（DIO 拔掉）](../../pixel-chain-iap-breadboard1_run_preview.png)
 
@@ -249,9 +249,9 @@ USB 朝上 ⇒ **落孔那排左→右 = `5V0 3V3 GND DIO CLK`**（用户实测 
 | **`LINK1` = WCH‑LinkE（竖插版）**（`col 40…44`、`row F`）| 落孔那排**左→右**：`5V0`=`(40,F)`／`3V3`=`(41,F)`／`GND`=`(42,F)`／`DIO`=`(43,F)`／`CLK`=`(44,F)`；**接了三根：`DIO`（烧录）＋ `GND` ＋ `5V0`（供电）**；`CLK`/`3V3` 空着 ✅；**中缝那排**（`RST 3V3 GND TX RX`）落在 `y=90` 的中缝里（无孔）、也空着 |
 | **LinkE `GND` 跳线**（黑）| `(42,J)` → **`(42,Z)`**（Z 轨 = GND ✓）|
 | **LinkE `5V0` 跳线**（红）| `(40,J)` → **`(40,Y)`**（Y 轨 = 5V ✓，**这张台架的电就从这来**；`col 40` 在 `39…43` 那组 ⇒ 有轨孔 ✓）|
-| **LinkE `DIO` 弯线**（紫）| ★ 两根都由库仓 `tools/bb_autoroute.py` 算的（等价孔一起搜 ＋ 栅格 A\* ✓ 2026-12-19）：<br>烧**节点**（`node`）：**`(43,H)`** →（沿 **row H** 往西 → `x=247.5`（col 27/28 之间）下行 → 沿 row B 往西）→ **`(21,B)`** ✅ 拐 2 次、长 270、0 交叉<br>烧**主控**（`flash-master`）：**`(43,H)`** →（沿 **row H** 往西 → `x=139.5`（col 15/16 之间）下行 → 底带 `y=157.5`（row A 144 与 X 轨 171 的正中）往西 → **col 6 正下方直着往上**）→ **`(6,A)`** ✅ 拐 3 次、长 441、0 交叉<br>★ 起孔用 `(43,H)` 不用 `(43,J)`、止孔用 `(6,A)` 不用 `(6,B)` —— 同一条铜片上**电气完全等价** ✓ 省掉两个"半个孔距"的小折 |
-| **DATA_B 跳线**（蓝）| ★ 2026-12-19 改：**起点 `(11,B)`（真正插孔 ✓ 不再"夹在 `U2` 的 pin 上"）** —— `R10k` 挪走后 `(11,B)` 才空出来（见上）；止点是 `PC1` 那条的 `H` 或 `J`（等价 ✓，哪条空用哪条）：<br>· `node`／`run`／`relay`：`(11,B)` →（沿 row B 往东 → `x=135`（col 15 下）上行 → 沿 row H 往东）→ **`(19,H)`**<br>· `flash-master`／`la`：`(11,B)` →（沿 row B 往东 → `x=112.5`（col 12/13 之间）上行 → `y=49.5` 往东 → 顺 col 19 下行）→ **`(19,J)`**（`(19,H)` 被 `SWIO_A` 或 `CH0` 的长线占着）<br>⚠ 不再允许"导线一头夹在已插孔的件脚上"：库仓 `bb_precheck.py` 新加的 **⑪** 会直接拦（`breadboardWire` 层落到 `U2.connectorNN` 这种写法）|
-| **LED_DIN 跳线**（绿）| ★ 2026-12-19 `bb_autoroute.py` 重算 —— **五个版本各不一样**（它得躲开各版占着 row B/row A 的东西）：<br>· `node`：`(19,A)` →（**row B 与 row A 之间 y=139.5**）→ `(31,A)`（21B 被 SWIO 占着 ⇒ 不能走 row B）<br>· `master`／`run`：`(19,B)` → **`(31,B)` 一根直线**（0 拐弯、0 交叉 ✓）<br>· `la`：`(19,A)` →（沿 row A 到 `x=256.5` → 小拐上 row B）→ `(31,B)`（22B 被 RELAY 占着）<br>· `relay`：`(19,A)` →（`y=157.5` 往东 → `x=252` 上行）→ **`(31,B)`**（`R10kb` 挪走后 row B 通了 ✓ 原来要绕 `(26,B)`/`(30,B)` 两条电阻腿）<br>⚠ 沿 row A 直连 `(19,A)`→`(31,A)` **不行**：会盖住 `(29,A)`（灯的 GND）✗ |
+| **LinkE `DIO` 弯线**（紫）| ★★ 2026-12-19 **顺序布线**（库仓 `bb_autoroute.py --plan`：短的先布 → 长的后布 ✓）算出来的 —— 跟上一版比，**让路的换成了长的那根**：<br>烧**节点**（`node`）：**`(43,I)`** →（沿 row I 往西 → `x=337.5`（col 37/38 之间）下行 → `y=130.5` 往西 → 顺 col 21 下行）→ **`(21,B)`** ✅ 拐 3、长 279、0 交叉<br>烧**主控**（`flash-master`）：**`(43,I)`** →（上到 `y=49.5` 往西 → `x=112.5`（col 12/13 之间）下行 → `y=130.5` 往西 → 顺 col 6 下行）→ **`(6,B)`** ✅ 拐 4、长 423、0 交叉<br>★ 为什么变了：`DATA_B`（144 长）先拿走了 **row H** ＋ `x=135` 那条竖线 ⇒ 原来沿 row H 一路往西那条会**压在 `DATA_B` 上** ✗（代价 3796 vs 509）⇒ 长线自己让开 ✓<br>★ 起孔 `(43,I)`、止孔 `(6,B)` 跟 `(43,H)`／`(6,A)` 都在同一条 5 孔铜片上 ⇒ **电气完全等价** ✓（落 `(6,B)` 而不是 `(6,A)`：从上往下进孔，`(6,C)` 是芯片脚挡着 ✗）|
+| **DATA_B 跳线**（蓝）| ★ 2026-12-19 改：**起点 `(11,B)`（真正插孔 ✓ 不再"夹在 `U2` 的 pin 上"）** —— `R10k` 挪走后 `(11,B)` 才空出来（见上）；止点是 `PC1` 那条的 `H` 或 `J`（等价 ✓，哪条空用哪条）：<br>· `node`／`master`／`run`／`relay`（**四版统一** ✓）：`(11,B)` →（沿 row B 往东 → `x=135`（col 15 下）上行 → 沿 row H 往东）→ **`(19,H)`** —— 顺序布线里它最短（144）⇒ **它先挑** ✓<br>· `la`：`(11,B)` →（沿 row B 往东 → `x=112.5`（col 12/13 之间）上行 → `y=49.5` 往东 → 顺 col 19 下行）→ **`(19,J)`**（`(19,H)` 被 `CH0` 那条占着）<br>⚠ 不再允许"导线一头夹在已插孔的件脚上"：库仓 `bb_precheck.py` 新加的 **⑪** 会直接拦（`breadboardWire` 层落到 `U2.connectorNN` 这种写法）|
+| **LED_DIN 跳线**（绿）| ★ 2026-12-19 `bb_autoroute.py` 重算 —— **按版本各不一样**（它得躲开各版占着 row B/row A 的东西）：<br>· `node`／`relay`：`(19,A)` →（**row B 与 row A 之间 y=139.5**）→ `(31,A)`（`node` 是 21B 被 SWIO 占着；`relay` 是 `(26,B)` 要留给 `DATA_C` ✓）<br>· `master`／`run`：`(19,B)` → **`(31,B)` 一根直线**（0 拐弯、0 交叉 ✓）<br>· `la`：`(19,A)` →（沿 row A 到 `x=256.5` → 小拐上 row B）→ `(31,B)`（22B 被 RELAY 占着）<br>⚠ 沿 row A 直连 `(19,A)`→`(31,A)` **不行**：会盖住 `(29,A)`（灯的 GND）✗ |
 | **下轨并上轨**（黑）| `(60,X)` → **`(60,Z)`** —— ⚠ `X` 与 `Z` 是**两条独立的 bus** ✗（不相连）⇒ 一定要这一根，否则灯的 GND 悬空。★ 原来在 col 48 ⇒ 压在 `nanoDLA-V`（la 版）/`U3`（relay 版）本体上 ✗ ⇒ 挪到 col 60 ✓ |
 | **EPAD** | 图上**没接**（裸焊盘插不进孔 ✗）—— 若你的转接板焊了引线，随手并到 `Z` 轨即可 ✓ |
 
@@ -272,13 +272,13 @@ USB 朝上 ⇒ **落孔那排左→右 = `5V0 3V3 GND DIO CLK`**（用户实测 
   ｜`file_sanity` ✓｜`check_instance_tags` ✓｜本机 Fritzing 1.0.3 实开 ✓
   ★ LA 只用**落孔排上**的 `CH0`（col 54）/`CH2`（col 53）：中缝排那几只（CH1/CH3/CH5/CH7）在
   中缝里、没有孔 ⇒ 图里接不出来 ✗
-  ★ **la 版三根线的走法**（2026-12-19 `bb_autoroute.py` 算的 ✓ —— 同一条 `F…J` 铜片上的孔
-  电气等价，所以起止孔也是搜出来的）：
-  `CH0` `(54,H)` →（row H 直线，row H 上没有任何用过的孔 ✓）→ `(19,H)`（= `PC1` 那条）；
-  `CH2` `(53,I)` →（沿 **row I** 往西 → `x=247.5`（col 27/28 之间）下行 → **沿 row B 平着进孔**）→ `(22,B)`（= `PD2` 那条）
-  ★ 2026-12-19 用户点破的两处：起孔原来写死 `(53,J)`、止孔那一步先下到 `y=138` 再往上 3 单位 ——
-  现在 `(53,I)` 离目标近一行（同铜片 ✓）、末段平着进孔 ⇒ 拐 4→**2**、长 375→**360** ✓；
+  ★ **la 版三根线的走法**（2026-12-19 `bb_autoroute.py --plan` **顺序布线**算的 ✓ —— 同一条 `F…J`
+  铜片上的孔电气等价，所以起止孔也是搜出来的）：
+  `CH0` `(54,I)` →（上到 `y=58.5` → 沿 `y=58.5` 往西 → 顺 col 19 下行）→ `(19,H)`（= `PC1` 那条）✅ 拐 2、长 324
+  `CH2` `(53,H)` →（沿 **row H** 往西 → `x=342`（col 38 下）下行 → `y=130.5` 往西 → 顺 col 22 下行）→ `(22,B)`（= `PD2` 那条）✅ 拐 3、长 351
   `GND` `(50,J)` →（上行到顶 → 横一格）→ `(51,Z)`（col 50 没有轨孔 ✗）
+  ★ 为什么跟上一版不一样：`DATA_B`（`(11,B)`→`(19,J)`，三根里最短）先布 ⇒ `CH0` 不能再沿 row H 一路
+  直着走（会压 `DATA_B` 的起止孔）⇒ 挪到 `y=58.5` 那道缝 ✓；`CH2` 跟着让到 row H ✓（全图 0 交叉）
 
 ## 3. 烧录（每次只接一颗的 SWIO ⚠）
 
