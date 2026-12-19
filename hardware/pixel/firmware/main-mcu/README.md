@@ -141,6 +141,8 @@ Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/�
 ★ **最新（计数版）**：①②③④ = `usb_reset_cnt` 低 4 位、⑤⑥⑦⑧ = `usb_setup_cnt` 低 4 位 ——
 用来区分「Windows 放弃了（两个都不动）」vs「Windows 在反复 reset 重来（复位数一直涨）」。
 
+★ **最新（wLength 版）**：①②③④ = `wLength & 0xF`、⑤⑥⑦⑧ = `wValue & 0xF`（GET_DESCRIPTOR 时 = 索引）。
+
 判读：插着主机、上拉起来了 ⇒ **①亮 ②暗**（全速空闲 = J 状态）、③亮；
 **全暗** = 线上没电 / 上拉没起 / 接的不是 USB1D（板子上另一个口叫 `USB2HD`，接的是 PB6/PB7 ✗）。
 

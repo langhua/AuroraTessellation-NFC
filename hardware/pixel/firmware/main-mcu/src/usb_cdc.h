@@ -20,6 +20,7 @@ extern volatile uint32_t usb_setup_cnt;                   /* 收到几个 SETUP 
 extern volatile uint8_t  usb_last_req;                    /* 最后处理的那条 SETUP 的 bRequest */
 extern volatile uint8_t  usb_last_type;                   /* 那条 SETUP 的 wValue 高字节（GET_DESCRIPTOR = 描述符类型）*/
 extern volatile uint8_t  usb_last_idx;                    /* 那条 SETUP 的 wValue 低字节（GET_DESCRIPTOR = 索引）*/
+extern volatile uint8_t  usb_last_wlen;                   /* 那条 SETUP 的 wLength（低字节）*/
 
 void usb_cdc_init(void);                                  /* 时钟 + 端点 + 中断（挂在 USBHD_IRQn=59）*/
 int  usb_cdc_ready(void);                                 /* 主机 SET_CONFIGURATION 过了吗 */

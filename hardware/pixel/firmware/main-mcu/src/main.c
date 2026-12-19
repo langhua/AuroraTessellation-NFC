@@ -94,25 +94,22 @@ static uint16_t usb_state_color(int clk_ok)
     return RGB565(0x00, 0xFF, 0x00);
 }
 
-/* ★ 底部 8 颗诊断灯 = 两个计数的**低 4 位**（亮 = 1，① = bit0）：
- *   ①②③④ = `usb_reset_cnt`（收到几次总线复位）
- *   ⑤⑥⑦⑧ = `usb_setup_cnt`（处理过几个 SETUP 包）
- *   ⇒ 一眼区分「卡住」还是「在循环」：
- *     · 两个数都不动、方块青 = Windows **放弃了**（枚举到某条就停）
- *     · 复位次数一直在涨 = Windows 在**反复 reset 重来**（说明配置完/某条响应不对）
- *     例：复位 2 次、SETUP 10 个 ⇒ 左 ⑥ 亮、右 ⑤⑦ 亮
+/* ★ 底部 8 颗诊断灯 = 最后那条 SETUP 的 **wLength 低 4 位 ｜ wValue 低字节低 4 位**：
+ *   ①②③④ = `wLength & 0xF`（主机这次想要多少字节；0xF = 255）
+ *   ⑤⑥⑦⑧ = `wValue & 0xF`（GET_DESCRIPTOR 时 = 索引：0 语言｜1 厂商｜2 产品｜3 序列号｜0xE→0xEE）
+ *   例：字符串 #2 且 wLength=255 ⇒ 左 ①②③④ 全亮、右 ⑥ 亮
  */
 static void draw_lamps(void)
 {
-    uint32_t r = usb_reset_cnt;
-    uint32_t s = usb_setup_cnt;
+    uint8_t wl  = usb_last_wlen;
+    uint8_t idx = usb_last_idx;
     int i;
 
     for (i = 0; i < 4; i++) {
         lcd_fill_rect(5 + i * 20, 308, 12, 10,
-                      ((r >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
+                      ((wl >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
         lcd_fill_rect(5 + (i + 4) * 20, 308, 12, 10,
-                      ((s >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
+                      ((idx >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
     }
 }
 
