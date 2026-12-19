@@ -118,6 +118,14 @@ Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/�
 判读：插着主机、上拉起来了 ⇒ **①亮 ②暗**（全速空闲 = J 状态）、③亮；
 **全暗** = 线上没电 / 上拉没起 / 接的不是 USB1D（板子上另一个口叫 `USB2HD`，接的是 PB6/PB7 ✗）。
 
+★★ **2026-12-20 的第二颗坑：D+ 上拉在 `EXTEN` 里**
+
+第一次烧出来：状态方块**黄**、只亮 ①（D+ 有电压）但主机看不见设备 ⇒ 上拉**没真正使能**。
+`USBFS->BASE_CTRL.UC_DEV_PU_EN` 这一位**不够** ✗ —— CH32V20x 还有 **`EXTEN->EXTEN_CTR |= EXTEN_USBD_PU_EN`**
+（`0x4002_3800` 的 **bit1**）。证据：EVT `USB/USBFS/DEVICE/CompositeKM/.../ch32v20x_usbotg_device.c:277`
+就在 `USBDeviceInit()` 之后补了这一句 ✓（而 `CompatibilityHID` 那个例程里**没有**，我照它抄的 ✗）。
+现在 `usb_cdc_init()` 里两样都写（`BASE_CTRL` 之后、PFIC 之前）。
+
 ★★ **第一次烧出来是「黄」**，原因就是向量表脚标写错：我按 CH32V003 的算法写成 `16 + 59 = 75`，
 而 CH32V20x 的 `ch32v20x.h` 里 **IRQn 枚举已经把 16 个核异常算进去了**（`NonMaskableInt = 2` …
 `WWDG_IRQn = 16` … `USBHD_IRQn = 59`）⇒ **脚标 == IRQn**。

@@ -157,6 +157,18 @@ static inline void delay_ms(uint32_t ms)
     delay_ticks(ms * (g_sysclk_hz / 8000u));
 }
 
+/* ── EXTEN（AHB 上的"扩展控制"，0x4002_3800）─────────────────────────────────
+ * ★★ **D+ 上拉使能在这里**（`EXTEN_USBD_PU_EN` = bit1）—— 光写 USBFS 的 `UC_DEV_PU_EN` **不够** ✗
+ *   证据：EVT `USB/USBFS/DEVICE/CompositeKM/.../ch32v20x_usbotg_device.c:277`
+ *        `EXTEN->EXTEN_CTR |= EXTEN_USBD_PU_EN;`（就在 USBDeviceInit() 之后）
+ *   ⇒ 少了这一句：D+ 不上去 ⇒ 主机看不见设备 ⇒ 屏上状态方块恒黄、`cdc_read.py --ports` 没口
+ *   （2026-12-20 踩过：WCH 的 CompatibilityHID 例程里**没有**这一句，我照它抄的 ✗）
+ */
+#define EXTEN_BASE      0x40023800u
+#define EXTEN_CTR       REG32(EXTEN_BASE + 0x00)
+#define EXTEN_USBD_LS        (1u << 0)      /* 低速（1.5 Mbps）*/
+#define EXTEN_USBD_PU_EN     (1u << 1)      /* ★ USB 设备上拉使能 */
+
 /* ── USBFS（USB 设备控制器，基址 0x5000_0000；结构照 `ch32v20x.h` 的 USBOTG_FS_TypeDef）──
  *   数据缓冲由控制器 **DMA** 搬运：`UEPn_DMA` 存的是**系统 RAM 里的地址** ✓（4 字节对齐）
  */

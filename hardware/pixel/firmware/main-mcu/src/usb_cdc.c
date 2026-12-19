@@ -352,6 +352,8 @@ void usb_cdc_init(void)
     USBFS->BASE_CTRL = UC_DEV_PU_EN | UC_INT_BUSY | UC_DMA_EN;
     USBFS->UDEV_CTRL = UD_PD_DIS | UD_PORT_EN;
 
+    EXTEN_CTR |= EXTEN_USBD_PU_EN;                       /* ★ D+ 上拉：这一句不做，主机看不见设备 */
+
     PFIC_IENR1 |= USBHD_IRQ_BIT;
     __asm__ volatile("csrs mstatus, 8" ::: "memory");    /* 开全局中断 */
 }
