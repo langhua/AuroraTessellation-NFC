@@ -152,7 +152,7 @@ BENT_H2H = [
 NOTES = [
     "★ 主板（2026-12-20 用户手改摆位）：U2 nanoCH32V203 挪到最左（上排插 1C…20C）→ U1 CH32V003 → J3 链首；外加 1.9 寸屏 LCD1",
     "① 屏 LCD1（TFTSPI1.9in，ST7789 170x320）脚插 row F 的 col 24…31（左→右 GND VCC SCL SDA RES DC CS BLK）；导线插同列 row G…J（本体上沿 75.3 以上）",
-    "② 屏 GND（24J）→ 24Z 进 Z 轨；屏 VCC（25G）→ 19E = U2 的 VDD_VIO_1（3.3 V；屏别接 5V）",
+    "② 屏 GND（24J）→ 24Z 进 Z 轨（黑）；屏 VCC（25G）→ 19E = U2 的 VDD_VIO_1（3.3 V，黄线；别接 5V 的那根红的）",
     "③ 屏 6 根信号（SPI1，用户选 A）：SCK→PA5(14) MOSI→PA7(16) RES→PA4(13) DC→PA3(12) CS→PA2(11) BLK→PA1(10)；从同列 row E 的孔引",
     "④ 5V：U2 的 5V（上排 col 2 = conn48）→ 2E—2F → 2J →3Y 进 Y 轨；GND：U2 的 VSS_1（col 1 = conn22）→ 1E—1F → 1J →3Z 进 Z 轨",
     "⑤ U1 转接板（col 35…44）上移一行：VDD=(39,H)、VSS=(41,H)、PD2=(40,D)、PD5=(43,D)、PD6=(44,D)；SWIO 烧录孔 =(39,D)",
