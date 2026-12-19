@@ -109,18 +109,23 @@ NANO_BENT = [
     ("UA", "connector29", 307.0, [(396.0, 307.0)], "pin44A"),
 ]
 
-# ── 屏的 6 根信号：U2 上排同列 row E 的孔 →（缝里竖上）→ 横道 → 屏的同列孔 ──────────
-#   (网, 起孔, 竖道 x（列间缝）, 横道 y, 终孔)
+# ── 屏的 6 根信号：U2 上排同列 row E 的孔 →（沿它自己那一列竖上）→ 横道 → 屏的同列孔 ──
+#   (网, 起孔, 横道 y, 终孔)
+#   ★★ 2026-12-19 用户定（`docs/breadboard-routing-rules.md` **A14** ✓）：**面包板上没有"出脚线"** ✗
+#     —— 跳线从孔里出来**直接沿它那一列往上走** ✓，✗ 不许先横挪半格到"列间缝"再拐 ✗
+#     （那是 PCB 的 neck-out：焊盘旁边是别的网络 ⇒ 必须先让开；面包板上**孔就是端子**、
+#      铜片在板子下面 ⇒ 从**空孔上方跨过去**完全没问题 ✓ —— 只有"接了线的孔"才不许被盖 ✓）。
+#     ⇒ 竖道 = 起孔那一列的 x（`8E` 就在 x=72 上走）✓ 每根少 4.5 单位、少一个拐 ✓
 #   ★ 横道按起孔列升序（`8E…14E`）逐档加深；落孔行取「紧挨横道」那一行 ⇒ 竖脚只 3 单位 ✓
 #   ★ 唯一倒序那对（MOSI 8→屏 SDA 27 ／ SCK 10→屏 SCL 26）：MOSI 走最高那档 47.8 落 row J(45)，
 #     SCK 走 50.8 落 row I(54) ⇒ SCK 的竖脚停在 54、碰不到 MOSI 的横道 ⇒ **0 交叉** ✓
 LCD_SIG = [
-    ("MOSI",  "pin8E",   67.5, 47.8, "pin27J"),
-    ("SCK",   "pin10E",  85.5, 50.8, "pin26I"),
-    ("RESET", "pin11E",  94.5, 57.0, "pin28I"),
-    ("DC",    "pin12E", 103.5, 60.0, "pin29H"),
-    ("CS",    "pin13E", 112.5, 66.0, "pin30H"),
-    ("BLK",   "pin14E", 121.5, 69.0, "pin31G"),
+    ("MOSI",  "pin8E",  47.8, "pin27J"),
+    ("SCK",   "pin10E", 50.8, "pin26I"),
+    ("RESET", "pin11E", 57.0, "pin28I"),
+    ("DC",    "pin12E", 60.0, "pin29H"),
+    ("CS",    "pin13E", 66.0, "pin30H"),
+    ("BLK",   "pin14E", 69.0, "pin31G"),
 ]
 
 # ── 其余孔 → 孔 折线 ────────────────────────────────────────────────────────
@@ -309,10 +314,10 @@ def main():
         plug(end_hole, "connector1", mi + nseg - 1, "breadboardWire")
         mi += nseg
 
-    # ── 屏的 6 根信号（U2 上排同列 row E → 缝里竖上 → 横道 → 屏的同列孔）──────────────
-    for net, start_hole, gap_x, lane, end_hole in LCD_SIG:
+    # ── 屏的 6 根信号（U2 上排同列 row E → 沿自己那一列竖上 → 横道 → 屏的同列孔）──────
+    for net, start_hole, lane, end_hole in LCD_SIG:
         hs, he = hole_xy(start_hole), hole_xy(end_hole)
-        pts = [hs, (gap_x, hs[1]), (gap_x, lane), (he[0], lane), he]
+        pts = [hs, (hs[0], lane), (he[0], lane), he]
         xml, nseg = BM.poly_wire(mi, pts, col[net],
                                  (start_hole, B1.BOARD_MI, "breadboardbreadboard"),
                                  (end_hole, B1.BOARD_MI, "breadboardbreadboard"))
@@ -381,9 +386,8 @@ def main():
                                         "pin%dC" % (len(NANO_TOP) + NANO_COL0 - 1)))
     for net, cid, lane, bends, end_hole in NANO_BENT:
         print("   %-10s U2.%s →（y=%g 横道）→ %s" % (net, cid, lane, end_hole))
-    for net, start_hole, gap_x, lane, end_hole in LCD_SIG:
-        print("   %-10s %s →（缝 x=%g，横道 y=%g）→ %s"
-              % (net, start_hole, gap_x, lane, end_hole))
+    for net, start_hole, lane, end_hole in LCD_SIG:
+        print("   %-10s %s →（横道 y=%g）→ %s" % (net, start_hole, lane, end_hole))
 
     # ── 图例 + 脚注 ────────────────────────────────────────────────────────────
     tmpl = None
