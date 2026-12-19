@@ -127,6 +127,20 @@ Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/�
 就在 `USBDeviceInit()` 之后补了这一句 ✓（而 `CompatibilityHID` 那个例程里**没有**，我照它抄的 ✗）。
 现在 `usb_cdc_init()` 里两样都写（`BASE_CTRL` 之后、PFIC 之前）。
 
+★★ **2026-12-20 的第三颗坑：PA11/PA12 要设成「输入下拉」**
+
+补了 EXTEN 之后：灯 ①、⑤ 都亮（D+ 高、上拉位写了）但主机还是看不见设备 ✗。
+WCH 自己的 USB IAP（`IAP/USB_UART/CH32V20x_IAP/CONFIG/hw_config.c` 的 `USB_Port_Set(ENABLE)`）
+在**同一个端口**上还做了一件事：
+
+```c
+GPIOA->CFGHR &= 0xFFF00FFF;  GPIOA->OUTDR &= ~(3 << 11);
+#if D8 || D8W  →  GPIOA->CFGHR |= 0x00044000;   // 浮空
+#else          →  GPIOA->CFGHR |= 0x00088000;   // ★ CH32V203（D6）走这条 = 输入下拉
+```
+我们之前 PA11/PA12 是复位缺省的**浮空输入**（`CFGHR = 0x4444…`）⇒ 现在照它设成 IPD（`CFGHR |= 0x88000`
+＋ `OUTDR 位 11/12 = 0`），并且把 `GPIOA` 的时钟显式开一次。
+
 ★★ **第一次烧出来是「黄」**，原因就是向量表脚标写错：我按 CH32V003 的算法写成 `16 + 59 = 75`，
 而 CH32V20x 的 `ch32v20x.h` 里 **IRQn 枚举已经把 16 个核异常算进去了**（`NonMaskableInt = 2` …
 `WWDG_IRQn = 16` … `USBHD_IRQn = 59`）⇒ **脚标 == IRQn**。

@@ -321,8 +321,19 @@ void __attribute__((interrupt)) usbhd_isr(void)
 /* ── 初始化 ───────────────────────────────────────────────────────────────── */
 void usb_cdc_init(void)
 {
-    RCC_AHBPCENR |= RCC_AHBEN_USBFS;
+    RCC_APB2PCENR |= RCC_APB2EN_IOPA;
+    RCC_AHBPCENR  |= RCC_AHBEN_USBFS;
     (void)RCC_AHBPCENR;
+
+    /* ★★ PA11/PA12（D-/D+）= **输入下拉** —— 照 WCH 自己的 USB IAP（`IAP/USB_UART/.../hw_config.c`
+     *   的 `USB_Port_Set(ENABLE)`）：CH32V203（D6）走 `#else` 那条 = `CFGHR |= 0x00088000`（IPD）
+     *   ＋ `OUTDR &= ~(3<<11)`（下拉）。D8/D8W 才是 floating（0x00044000）。
+     *   ⇒ 之前 PA11/PA12 是复位缺省的"浮空输入"（0x4444）⇒ 上拉位写了、D+ 读数也是 1，
+     *     但主机就是看不见设备 ✗（2026-12-20 踩过）
+     */
+    GPIOA_CFGHR = (GPIOA_CFGHR & 0xFFF00FFFu) | 0x00088000u;
+    GPIOA_OUTDR &= ~(3u << 11);
+
     delay_us(100);
 
     USBFS->BASE_CTRL  = 0x00;
