@@ -9,7 +9,7 @@
 
 | | |
 |---|---|
-| ✅ 做 | **SPI1 + ST7789 初始化，屏上画一张假数据 8×8 热力图**（中心强、边缘弱）＋ 左上角一颗 1 Hz 心跳点 |
+| ✅ 做 | **SPI1 + ST7789 初始化**；屏现在画的是 **USB SETUP 日志屏**（2026-12-20 晚临时占位，见 §6.1）＋ 左上角 1 Hz 心跳点。**假数据 8×8 热力图**那一屏先让位，CDC 通了就换回来（`band_of()`/`BAND`/`GRID_*` 都还在）|
 | ✅ 做（2026-12-20 加）| **USB-CDC**：电脑上多一个 COM 口，每 0.5 s 上报 **64 字节**（8×8，行优先）—— 数据这一版还是假的 |
 | ✅ 顺带 | **PLL 144 MHz**（HSE 8 MHz × 18）＋ USBCLK = PLL/3 = **48 MHz**（USBFS 必须，不做它 USB 根本不工作）；SPI1 改 /8 = 18 MHz |
 | ✗ 不做（下一步）| `USART1 ↔ U1`（收回读 / 发颜色帧）、SPI1 用 DMA、中文字库、真读数 |
@@ -71,13 +71,14 @@ build.bat                     :: 自动找 MounRiver 自带 gcc + make
 ## 5. 判据（上电该看到什么）
 
 1. 上电 **~0.5 s** 后背光亮；
-2. **黑底**，最上面一条深灰标题带（**还没写字**）；
-3. 中间 **8×8 彩块**：中央 **4×4 红** → 橙 → 绿 → 青 → **四角蓝**（就是假的热力图；
-   ★ 6 档里的**黑**这一版画不出来：`band = 5 − d2/20`、d2 最大 98 ⇒ 最小只到 1=蓝 ✓）；
-4. 标题带上一颗**小白点 1 Hz 闪** ⇒ 说明主循环还在跑（不是卡在初始化）。
+2. **黑底** ＋ 最上面一条深灰标题带（**还没写字**）；
+3. 标题带上一颗**小白点 1 Hz 闪** ⇒ 说明主循环还在跑（不是卡在初始化）。
    ★ 它是**竖屏坐标**的左上 ⇒ **屏横着放**（现在的摆法）时看到的是**右上角**那颗白点 ✓
-   （2026-12-20 用户实拍：8×8 彩块 ＋ 右上白点，一次点亮 ✓）
-5. 标题带**右边**那颗 16×16 方块 = **USB 状态**（绿 = 枚举成功，红/黄/青 = 卡在哪，见 **§6.1**）
+4. 标题带**右边**那颗 16×16 方块 = **USB 状态**（绿 = 枚举成功，红/黄/青 = 卡在哪，见 **§6.1**）；
+5. 中间 = **SETUP 日志屏**（8 行灯阵，最上面一行 = 最新那条 SETUP）—— 版式见 **§6.1**。
+   ★ 插上电脑前（没有主机）它就是一片暗灯，只有方块是黄的（`usb_reset_cnt == 0`）。
+   ★ **8×8 假彩色热力图那一屏（中央红→橙→绿→青→四角蓝）先让位给日志屏**，CDC 通了换回来
+     （2026-12-20 那次实拍就是热力图 ＋ 右上白点，一次点亮 ✓）
 
 排错（按症状）：
 
@@ -116,33 +117,24 @@ Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/�
 | **青** | 收到总线复位了，但一直没 `SET_CONFIGURATION` | 枚举卡在 EP0（描述符 / 分包 / **向量表脚标**）|
 | **绿** | 枚举成功 | 电脑上应当有 COM 口 ⇒ `cdc_read.py` |
 
-★★ **底部 4 颗诊断灯**（亮 = 1，暗 = 0；从左到右）—— 把 USBFS 自己看到的电平显示出来：
+★★ **底部的诊断灯（2026-12-20 晚已升级成「SETUP 日志屏」）**
 
-| 灯 | 寄存器位 / 变量 | 含义 |
-|---|---|---|
-| ① | `UDEV_CTRL.DP_PIN(0x20)` | **D+ 电平** |
-| ② | `UDEV_CTRL.DM_PIN(0x10)` | **D- 电平** |
-| ③ | `MIS_ST.UMS_DEV_ATTACH(0x01)` | 主机看见设备了 |
-| ④ | `MIS_ST.UMS_BUS_RESET(0x08)` | 正在总线复位 |
-| ⑤ | `EXTEN_CTR.EXTEN_USBD_PU_EN(0x02)` | 上拉那一位真的写进去了（**⑤亮 = 这版带 EXTEN 修复**）|
-| ⑥⑦⑧ | `usb_setup_cnt` 的 bit0/1/2 | **收到并处理过的 SETUP 包个数**（3 位，>7 记满 7）。枚举一轮 Windows 要发十几个 ⇒ 停在 7 且不动 = 卡在某条请求上；一个都不亮 = 中断根本没进来 |
+试过好几版：`D+/D-/ATTACH/BUS_RESET/PU_EN` 五颗电平灯 → `bRequest` → `wValue` → `索引` → `wLength`，
+一轮一轮猜「卡在哪条请求」。**最后换成整屏日志**（一次实拍就能解码全部信息，比一颗一颗猜快得多）：
 
-★ **再往后（`usb_last_req` 版）**：8 颗灯改成显示**最后处理的那条 SETUP 的 `bRequest`**（① = bit0 … ⑧ = bit7）——
-常见值：`0x06`=GET_DESCRIPTOR（②③亮）｜`0x05`=SET_ADDRESS（①③）｜`0x09`=SET_CONFIGURATION（①④）｜
-`0x00`=GET_STATUS（全暗）｜`0x20/0x21/0x22`=CDC 类请求｜**全亮 0xFF = 一条 SETUP 都没收到**。
-「停在哪个 bRequest」就说明枚举卡在哪儿。
+```
+标题带：  ▣ 心跳(1 Hz)     ▣▣▣▣▣▣▣▣ = usb_log_cnt（一共来过几个 SETUP，左→右 b7…b0）      ■ 状态方块
+中间 8 行（最上面那行 = 最新一条 SETUP，往下越老），每行 3 组 × 8 颗灯：
+        组① = 字节 1（bRequest）   组② = 字节 2（wValue 低）   组③ = 字节 3（wValue 高）
+        每组的 8 颗灯 左→右 = b7…b0（最左亮 = 0x80，最右亮 = 0x01）
+        颜色：白 = 正常回了数据   橙 = 我们回了 STALL（usb_log_err[0]）
+最底一行 = 最新那条的**字节 6（wLength 低）**，8 颗大灯
+```
 
-★ **最新一版（`usb_last_type`）**：左 4 颗 ①②③④ = `bRequest` 低 4 位、右 4 颗 ⑤⑥⑦⑧ = `wValue` 高字节
-（GET_DESCRIPTOR 时就是**描述符类型**：`0x01` 设备｜`0x02` 配置｜`0x03` 字符串）。
-例：`GET_DESCRIPTOR 配置` ⇒ ②③ ＋ ⑥；`设备` ⇒ ②③ ＋ ⑤；`字符串` ⇒ ②③ ＋ ⑤⑥。
-
-★ **再往后（`usb_last_idx`）**：左 4 颗改成 `wValue` **低字节**（GET_DESCRIPTOR 时 = **索引**），右 4 颗仍是类型。
-例：字符串 #0 ⇒ 左全暗 ＋ 右 ⑤⑥；#2 ⇒ 左 ⑥ ＋ 右 ⑤⑥；#0xEE ⇒ 左 ②③④ ＋ 右 ⑤⑥。
-
-★ **最新（计数版）**：①②③④ = `usb_reset_cnt` 低 4 位、⑤⑥⑦⑧ = `usb_setup_cnt` 低 4 位 ——
-用来区分「Windows 放弃了（两个都不动）」vs「Windows 在反复 reset 重来（复位数一直涨）」。
-
-★ **最新（wLength 版）**：①②③④ = `wLength & 0xF`、⑤⑥⑦⑧ = `wValue & 0xF`（GET_DESCRIPTOR 时 = 索引）。
+解码举例：`80 06 00 01 | 00 00 40 00` ⇒ 组① = `06`（GET_DESCRIPTOR）、组② = `00`、组③ = `01`（设备描述符）、
+底行 = `40`（64 字节）；`00 09 01 00 | 00 00 00 00` ⇒ 组① = `09`（**SET_CONFIGURATION**，出现它就是枚举通了）、
+组② = `01`。★ 代码位置：`usb_cdc.c` 的 `log_setup()`（环形移位，最新在 `[0]`）＋
+`main.c` 的 `draw_setup_log()`。**热力图那一屏先让给它**（CDC 通了再换回去）。
 
 判读：插着主机、上拉起来了 ⇒ **①亮 ②暗**（全速空闲 = J 状态）、③亮；
 **全暗** = 线上没电 / 上拉没起 / 接的不是 USB1D（板子上另一个口叫 `USB2HD`，接的是 PB6/PB7 ✗）。
@@ -179,7 +171,41 @@ bootloader 用），`USB2HD` = **USBFS（PB6/PB7）** = 本固件用。万用表
 （`CM_PROB_FAILED_INSTALL`）。Windows 给它算的兼容 ID 是 `USB\Class_02&SubClass_01&Prot_00`，
 而 `C:\Windows\INF\usbser.inf` 只认 `USB\Class_02&SubClass_02&Prot_01` / `USB\Class_02&SubClass_02` ✗。
 原因是设备类 = 02（单功能 CDC）却**又放了 IAD**（IAD 是给 `0xEF/02/01` 复合设备用的）⇒
-把 IAD 那 8 字节删掉（配置描述符 75 → **67**），就是 FTDI/Arduino 那套最普通写法 ⇒ 自动绑 `usbser.sys` ✓
+把 IAD 那 8 字节删掉（配置描述符 75 → **67**），就是 FTDI/Arduino 那套最普通写法。
+（⚠ 这一条**不是**真正的原因，见下一条 —— 删 IAD 是对的、但不解决问题。）
+
+★★★ **第六颗坑（真元凶，2026-12-20 晚）：配置描述符里字段整体错位一格**
+
+删了 IAD、删了字符串、PA11/PA12、EXTEN 全补上之后，Windows 还是报
+`Class_02&SubClass_01&Prot_00`、**从来不发 SET_CONFIGURATION**（状态方块一直青）。
+`xxd` 出二进制看设备描述符明明是 `02 02 01`、配置描述符也确实是 67 字节 —— 于是「Windows 到底读了啥」
+绕了整整一晚。真正的答案是：**接口描述符里少写了一个字节**。
+
+```
+写的是： 09 04 00 01 02 02 01 00 00     ← 接口 0
+字段读： bLen=9 type=04 num=0 alt=**1** nEp=**2** class=02 sub=**01** proto=**00**
+                                        ↑ Windows 算出来的兼容 ID 就是这一组！
+应该是： 09 04 00 00 01 02 02 01 00     ← alt=0、nEp=1（通信接口只有 EP1 IN 一根）
+接口 1 一样错：09 04 01 02 0A 00 00 00 00  ⇒ alt=2、**nEp=0x0A(10)**、class=00 ✗
+```
+
+`bNumEndpoints=10` 会让主机往后数 10 个端点描述符 —— 读到的全是别的描述符 ⇒ Windows 判配置描述符非法
+⇒ 不发 `SET_CONFIGURATION`，顺手算了个 `Class_02&SubClass_01&Prot_00` 出来（就是接口 0 被写坏的那三个字节）。
+**根子是最初写 `cfg_desc[]` 时靠人眼数字节**（一样的问题之前已经咬过一次：少一字节导致 74 ≠ 75）。
+
+现在的防呆：
+- `src/usb_cdc.c` 里 `_Static_assert(sizeof cfg_desc == 67, ...)` ＋ `_Static_assert(sizeof dev_desc == 18, ...)`
+  ——**字节数**编译期钉死（C 的 `_Static_assert` **不能用数组元素**，所以字段级的检查放电脑侧）；
+- `hardware/pixel/tools/check_usb_desc.py`：把两个数组解析出来**按 bLength 链走一遍**，
+  逐字段核（每张描述符的 bLength 对不对、接口 alt 必须 0、`bNumEndpoints` == 后面真的跟着几个端点、
+  接口 0 = 02/02/01、接口 1 = 0x0A、别夹 IAD）。**改完描述符就跑一下**：
+
+```bat
+py -X utf8 hardware\pixel\tools\check_usb_desc.py      :: 0 = 全过；1 = 列出每个错字段
+```
+
+（拿旧版试过：它逐条吐出 `接口 0: bAlternateSetting=1` / `bNumEndpoints=2，但实际跟着 1 个` /
+`接口 0 类三元组 = 02/01/00` —— 就是 Windows 报的那一组 ✓）
 
 ★★ **第一次烧出来是「黄」**，原因就是向量表脚标写错：我按 CH32V003 的算法写成 `16 + 59 = 75`，
 而 CH32V20x 的 `ch32v20x.h` 里 **IRQn 枚举已经把 16 个核异常算进去了**（`NonMaskableInt = 2` …
@@ -203,7 +229,7 @@ py -X utf8 hardware\pixel\tools\cdc_read.py --ports    :: 先看看串口都在�
 | 症状 | 先查 |
 |---|---|
 | `--ports` 里没有 `1a86:8021` | **先看屏上那颗状态方块的颜色**（§6.1）；再看设备管理器有没有「未知 USB 设备」|
-| 设备管理器：「其他设备 / **pixel-main**」带感叹号（`CM_PROB_FAILED_INSTALL`）| 描述符里**别放 IAD**（见下）—— 带着 IAD 时 Windows 算的兼容 ID 是 `Class_02&SubClass_01&Prot_00`，`usbser.inf` 要的是 `...SubClass_02&Prot_01` ⇒ 装不上驱动 ✗ |
+| 设备管理器：「其他设备 / **pixel-main**」带感叹号（`CM_PROB_FAILED_INSTALL`）| **先跑 `tools/check_usb_desc.py`**（§6.1 第六颗坑：描述符字段错位会让兼容 ID 变成 `Class_02&SubClass_01&Prot_00`）；再确认配置描述符里**没有 IAD** |
 | 设备管理器：「未知 USB 设备（设备描述符请求失败）」| 多半是 EP0 **分包**的问题（67 B 的配置描述符要 64 ＋ 3 两包）—— 看 `usb_on_ep0_in()` |
 | COM 口有、但一个字节都没有 | `usb_cdc_ready()`（`dev_cfg`）置上了吗？`tx_busy` 卡住了吗（主机不读就走不动）|
 | 收到的不是 64 的倍数 / 乱 | 主机那侧要攒满 64 才切（`cdc_read.py` 已经是 ✓）|
@@ -231,6 +257,8 @@ main-mcu/
   src/startup.S             最小启动（向量表 + .data/.bss + 跳 main）
   src/regs.h                RCC（含 clk_init_144）/ GPIOA / SPI1 / SysTick / USBFS 寄存器 + delay_ms
   src/st7789.h/.c           ST7789 驱动（初始化、set_window、fill_rect）
-  src/usb_cdc.h/.c          USBFS 设备：最小 CDC-ACM（描述符、EP0 控制传输、批量上报）
-  src/main.c                画那张假 8×8 热力图 + 心跳 + 0.5 s 一次 USB-CDC 上报
+  src/usb_cdc.h/.c          USBFS 设备：最小 CDC-ACM（描述符、EP0 控制传输、批量上报、SETUP 日志）
+  src/main.c                USB 诊断屏（状态方块 + SETUP 灯阵）+ 心跳 + 0.5 s 一次 USB-CDC 上报
 ```
+
+★ 电脑侧工具（在 `hardware/pixel/tools/`）：`check_usb_desc.py`（描述符自检）、`cdc_read.py`（收 64 字节）。

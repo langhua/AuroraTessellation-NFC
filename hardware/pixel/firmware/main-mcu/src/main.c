@@ -4,10 +4,10 @@
  * ① 点亮 1.9″ 屏（SPI1）＋ ② **USB-CDC 上报 64 个读数**（2026-12-20 加 ✓，用户选「先做 CDC」）。
  * 数据这一版还是**假的**（8×8 的热力图模板），真读数要等 `USART1 ↔ U1` 那一版（README §6）。
  *
- * 屏上判据：上电 ~0.5 s 后屏亮：黑底、中间 8×8 彩块 —— **中央 4×4 红 → 橙 → 绿 → 青 → 四角蓝**，
- * 标题带上一颗小白点 1 Hz 闪（竖屏坐标的左上 ⇒ 屏横着放时它在右上 ✓ 2026-12-20 用户实拍确认）。
- * ★ 这不是 6 档全用上：`band = 5 − d2/20`，d2 最大 98 ⇒ 5 − 4 = **1（蓝）**，**黑（档 0）画不出来**
- *   （实拍就是四角蓝 ✓，别再照文档写"四角黑" ✗）。
+ * ★ 2026-12-20 晚：屏暂时让给 **USB 诊断**（`draw_setup_log()`）—— 枚举卡死那一晚靠它定位
+ *   （最后查出来是 cfg_desc 字段错位，见 `usb_cdc.c` 里那段注释）。CDC 通了就把 8×8 热力图换回来。
+ *   热力图那一版的判据（备查）：黑底 + 中央 4×4 红 → 橙 → 绿 → 青 → 四角蓝
+ *   （`band = 5 − d2/20`，d2 最大 98 ⇒ 5 − 4 = 1（蓝），**黑（档 0）画不出来**；2026-12-20 实拍确认 ✓）。
  *
  * USB 判据：电脑上多出一个 COM 口，每 0.5 s 来 **64 字节**（8×8，值 0…255，行优先）。
  */
@@ -20,8 +20,8 @@
 
 uint32_t g_sysclk_hz = 8000000u;         /* 复位后 HSI 8 MHz；`clk_init_144()` 改成 144 MHz */
 
-/* 5 档（照节点那颗 1010 灯的分档：没场 → 强）*/
-static const uint16_t BAND[6] = {
+/* 5 档（照节点那颗 1010 灯的分档：没场 → 强）—— 这一版屏被 USB 日志占了，先留着 */
+static const uint16_t BAND[6] __attribute__((unused)) = {
     RGB565(0x00, 0x00, 0x00),        /* 0 黑：没场 */
     RGB565(0x00, 0x00, 0xFF),        /* 1 蓝 */
     RGB565(0x00, 0xFF, 0xFF),        /* 2 青 */
@@ -47,20 +47,8 @@ static int band_of(int r, int c)
     return (band < 0) ? 0 : band;
 }
 
-static void draw_frame(void)
-{
-    int r, c;
+/* ★ 热力图这一版先不画（屏让给 USB 诊断）；CDC 通了再把它换回来（`BAND`/`GRID_*` 留着）*/
 
-    lcd_fill(BG);
-    lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);              /* 标题带（先不写字，见 README 下一步）*/
-
-    for (r = 0; r < 8; r++) {
-        for (c = 0; c < 8; c++) {
-            lcd_fill_rect(GRID_X + c * CELL_W, GRID_Y + r * CELL_H,
-                          CELL_W - GAP, CELL_H - GAP, BAND[band_of(r, c)]);
-        }
-    }
-}
 
 /* 64 字节上报帧：行优先，一字节一格；这一版 = 档位 × 51（0 / 51 / 102 / 153 / 204 / 255）*/
 static void build_frame(uint8_t *out)
@@ -94,22 +82,48 @@ static uint16_t usb_state_color(int clk_ok)
     return RGB565(0x00, 0xFF, 0x00);
 }
 
-/* ★ 底部 8 颗诊断灯 = 最后那条 SETUP 的 **wLength 低 4 位 ｜ wValue 低字节低 4 位**：
- *   ①②③④ = `wLength & 0xF`（主机这次想要多少字节；0xF = 255）
- *   ⑤⑥⑦⑧ = `wValue & 0xF`（GET_DESCRIPTOR 时 = 索引：0 语言｜1 厂商｜2 产品｜3 序列号｜0xE→0xEE）
- *   例：字符串 #2 且 wLength=255 ⇒ 左 ①②③④ 全亮、右 ⑥ 亮
+/* ★ SETUP 日志屏（2026-12-20 换成这个 —— 一张照片 = 最近 8 条 SETUP 全看得见）：
+ *
+ *   标题带：`24` 起 8 颗小灯 = `usb_log_cnt`（一共来过几个 SETUP，**左→右 = b7…b0**）
+ *   中间 8 行 = 最近 8 条 SETUP（**最上面那行 = 最新那条**，往下越老）；每行 3 组 8 颗灯：
+ *       组① = 字节 1（bRequest：0x06 GET_DESCRIPTOR｜0x05 SET_ADDRESS｜0x09 SET_CONFIGURATION…）
+ *       组② = 字节 2（wValue 低 = 描述符索引）
+ *       组③ = 字节 3（wValue 高 = 描述符类型：01 设备｜02 配置｜03 字符串）
+ *     每组的 8 颗灯**左→右 = b7…b0**（左 1 亮 = 0x80，最右 1 亮 = 0x01）
+ *     `16` 号灯颜色：白 = 我们回了数据；**橙 = 我们 STALL 了**（`usb_log_err`）
+ *   最底一行 = 最新那条的字节 6（wLength 低），8 颗大灯，同样左= b7
  */
-static void draw_lamps(void)
+static void draw_setup_log(void)
 {
-    uint8_t wl  = usb_last_wlen;
-    uint8_t idx = usb_last_idx;
-    int i;
+    static const uint16_t WHITE = 0xFFFFu;
+    static const uint16_t DIM   = 0x18E3u;
+    int r, i;
+    uint8_t cnt = usb_log_cnt;
 
-    for (i = 0; i < 4; i++) {
-        lcd_fill_rect(5 + i * 20, 308, 12, 10,
-                      ((wl >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
-        lcd_fill_rect(5 + (i + 4) * 20, 308, 12, 10,
-                      ((idx >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
+    for (i = 0; i < 8; i++) {                    /* 标题带右边的小灯 = usb_log_cnt */
+        lcd_fill_rect(24 + i * 12, 8, 8, 8,
+                      ((cnt >> (7 - i)) & 1u) ? WHITE : DIM);
+    }
+
+    for (r = 0; r < USB_LOG_N; r++) {
+        uint8_t b1 = usb_log[r][1];              /* bRequest */
+        uint8_t b2 = usb_log[r][2];              /* wValue 低 */
+        uint8_t b3 = usb_log[r][3];              /* wValue 高 */
+        uint16_t lit = usb_log_err[r] ? RGB565(0xFF, 0x80, 0x00) : WHITE;
+        int y = 40 + r * 32;
+
+        for (i = 0; i < 24; i++) {
+            uint8_t v = (i < 8) ? b1 : ((i < 16) ? b2 : b3);
+            int k = i & 7;
+            uint16_t c = ((v >> (7 - k)) & 1u) ? lit : DIM;
+
+            lcd_fill_rect(10 + i * 9 + (i / 8) * 5, y, 8, 22, c);
+        }
+    }
+
+    for (i = 0; i < 8; i++) {                    /* 最底行：最新那条的 wLength 低字节 */
+        lcd_fill_rect(15 + i * 26, 300, 18, 12,
+                      ((usb_log[0][6] >> (7 - i)) & 1u) ? WHITE : DIM);
     }
 }
 
@@ -121,16 +135,17 @@ int main(void)
 
     clk_ok = clk_init_144();                 /* HSE 8 MHz × 18 = 144 MHz，USBCLK = /3 = 48 MHz */
     lcd_init();
-    draw_frame();
     usb_cdc_init();
 
     build_frame(frame);
 
     for (;;) {
         (void)usb_cdc_send(frame, sizeof frame);   /* 没枚举好 / 上一包还没被读走 ⇒ 跳过 */
+        lcd_fill(BG);
+        lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);                    /* 标题带 */
         lcd_fill_rect(GRID_X, 7, 10, 10, on ? RGB565(0xFF, 0xFF, 0xFF) : HDR_BG);
         lcd_fill_rect(140, 3, 16, 16, usb_state_color(clk_ok));
-        draw_lamps();
+        draw_setup_log();
         on = !on;
         delay_ms(500);
     }

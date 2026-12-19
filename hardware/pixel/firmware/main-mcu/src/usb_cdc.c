@@ -6,7 +6,7 @@
  *     · 每条 UEPn_TX_CTRL / RX_CTRL 的低 2 位 = 应答（ACK/NAK/STALL），bit2 = DATA0/1 翻转
  *     · 中断里 `INT_FG = UIF_TRANSFER` 是**写 1 清**；bus reset 也一样
  * ★ 数据缓冲 = 普通 RAM 数组（4 字节对齐），`UEPn_DMA` 里存的就是它们的**地址** ✓
- * ★ 描述符共 75 字节（config）⇒ 枚举时会被拆成 64 + 11 两包发，EP0 的 IN 中断要接着发 ✗ 别忘了
+ * ★ 描述符共 67 字节（config）⇒ 枚举时会被拆成 64 + 3 两包发，EP0 的 IN 中断要接着发 ✗ 别忘了
  */
 #include "regs.h"
 #include "usb_cdc.h"
@@ -51,7 +51,7 @@ static void copy_to_ep0(const uint8_t *src, unsigned n)
     }
 }
 
-/* ── 描述符（CDC-ACM：通信接口 + 数据接口，带 IAD）──────────────────────────── */
+/* ── 描述符（CDC-ACM：通信接口 + 数据接口，单功能所以不带 IAD）──────────────── */
 static const uint8_t dev_desc[] = {
     0x12, 0x01,              /* bLength / DEVICE */
     0x10, 0x01,              /* bcdUSB 1.10 */
@@ -75,27 +75,34 @@ static const uint8_t cfg_desc[] = {
     0x09, 0x02, 67, 0x00, 0x02, 0x01, 0x00, 0x80, 0x32,
     /* ★ 没有 IAD —— 设备类 02 是"单功能 CDC"，配 IAD 就自相矛盾：
      *   2026-12-20 实测：带 IAD 时 Windows 给这个设备算的兼容 ID 是
-     *   `USB\Class_02&SubClass_01&Prot_00`（`usbser.inf` 要的是 `...SubClass_02&Prot_01`）⇒
-     *   装不上驱动（设备管理器「其他设备 / pixel-main」带感叹号，CM_PROB_FAILED_INSTALL）✗
-     *   去掉 IAD 就是 FTDI / Arduino 那套最普通的写法 ⇒ Windows 直接绑 `usbser.sys` ✓
+     *   `USB\Class_02&SubClass_01&Prot_00`（`usbser.inf` 要的是 `...SubClass_02&Prot_01`）
      */
-    /* 接口 0：CDC 通信（9）*/
-    0x09, 0x04, 0x00, 0x01, 0x02, 0x02, 0x01, 0x00, 0x00,
+    /* 接口 0：CDC 通信（9）bInterfaceNumber=0 bAlternateSetting=0 bNumEndpoints=1 */
+    /*                 ↓bLength   ↓type    ↓num       ↓alt        ↓nEp        ↓class     ↓sub       ↓proto     ↓iStr */
+    0x09, 0x04, 0x00, 0x00, 0x01, 0x02, 0x02, 0x01, 0x00,
     0x05, 0x24, 0x00, 0x10, 0x01,        /* Header (bcdCDC 1.10) */
     0x05, 0x24, 0x01, 0x00, 0x01,        /* Call Management：不用，数据接口 = 1 */
     0x04, 0x24, 0x02, 0x02,              /* ACM：支持 Set/Get_Line_Coding 等 */
     0x05, 0x24, 0x06, 0x00, 0x01,        /* Union：主 0 → 从 1 */
     0x07, 0x05, 0x81, 0x03, 0x08, 0x00, 0x10,   /* EP1 IN 中断，8 字节 */
-    /* 接口 1：CDC 数据（9）*/
-    0x09, 0x04, 0x01, 0x02, 0x0A, 0x00, 0x00, 0x00, 0x00,
+    /* 接口 1：CDC 数据（9）bInterfaceNumber=1 bAlternateSetting=0 bNumEndpoints=2 class=0x0A */
+    0x09, 0x04, 0x01, 0x00, 0x02, 0x0A, 0x00, 0x00, 0x00,
     0x07, 0x05, 0x02, 0x02, 0x40, 0x00, 0x00,   /* EP2 OUT 批量，64 字节 */
     0x07, 0x05, 0x83, 0x02, 0x40, 0x00, 0x00    /* EP3 IN  批量，64 字节 */
 };
 
-/* ★ 2026-12-20 抓到一个 bug：接口 1 那条少写了一个 0x00 ⇒ 整个配置描述符只有 74 字节，
- *   而 wTotalLength（第 3 字节）写的是 75 ⇒ 主机按 75 读，最后一字节是野的 ✗。
- *   `nm` 才看得见（`cfg_desc 0000004a`）。钉死它，别再靠人眼数字节 ✓ */
-_Static_assert(sizeof cfg_desc == 67, "cfg_desc 的 wTotalLength（第 3 字节）要与 sizeof 一致");
+/* ★★ 2026-12-20 晚抓到的**真元凶**：接口 1 那条一开始就少写了一个 `0x00`（bAlternateSetting）
+ *   ⇒ 后面所有字段整体前移一格：bNumEndpoints 变成 0x0A、bInterfaceClass 变成 0x00 ✗
+ *   接口 0 的 bAlternateSetting 也误写成 1、bNumEndpoints 误写成 2（实际只有 EP1 IN 一根）
+ *   ⇒ 主机按 bNumEndpoints=10 往后数端点，读到的全是别的描述符 ⇒ 配置描述符判为非法
+ *     ⇒ Windows **不发 SET_CONFIGURATION**（屏上状态方块一直青）、算出的兼容 ID 也是乱的
+ *     （`Class_02&SubClass_01&Prot_00`，跟设备描述符的 02/02/01 对不上 —— 就是这个原因）。
+ *   字节数由下面这个 assert 钉死；**字段对齐**由 `tools/check_usb_desc.py` 逐字段核（C 的
+ *   `_Static_assert` 里不能用数组元素，所以那个检查放在电脑侧）✓
+ */
+_Static_assert(sizeof cfg_desc == 67, "cfg_desc 的 wTotalLength（第 2/3 字节）要与 sizeof 一致");
+
+_Static_assert(sizeof dev_desc == 18, "dev_desc 必须 18 字节");
 
 static const uint8_t str_lang[] = { 4, 3, 0x09, 0x04 };                  /* 0x0409 en-US */
 static const uint8_t str_man[]  = { 16, 3, 'M', 0, 'u', 0, 's', 0, 'e', 0, 'L', 0, 'a', 0, 'b', 0 };
@@ -120,6 +127,30 @@ volatile uint8_t  usb_last_req = 0xFF;   /* 诊断：最后处理的那条 SETUP
 volatile uint8_t  usb_last_type = 0xFF;  /* 诊断：最后那条 SETUP 的 wValue 高字节 */
 volatile uint8_t  usb_last_idx  = 0xFF;  /* 诊断：最后那条 SETUP 的 wValue 低字节 */
 volatile uint8_t  usb_last_wlen = 0xFF;  /* 诊断：最后那条 SETUP 的 wLength 低字节 */
+
+volatile uint8_t  usb_log[USB_LOG_N][8];
+volatile uint8_t  usb_log_err[USB_LOG_N];
+volatile uint8_t  usb_log_cnt;
+
+/* 把刚到的 8 字节 SETUP 记到 `[0]`，旧的往后挪一格（丢最老的）*/
+static void log_setup(void)
+{
+    uint8_t i, s;
+
+    for (s = USB_LOG_N - 1u; s > 0u; s--) {
+        for (i = 0; i < 8u; i++) {
+            usb_log[s][i] = usb_log[s - 1u][i];
+        }
+        usb_log_err[s] = usb_log_err[s - 1u];
+    }
+    for (i = 0; i < 8u; i++) {
+        usb_log[0][i] = ep0_buf[i];
+    }
+    usb_log_err[0] = 0u;
+    if (usb_log_cnt < 255u) {
+        usb_log_cnt++;
+    }
+}
 
 int usb_cdc_ready(void)
 {
@@ -160,6 +191,7 @@ static void usb_on_setup(void)
 
     USBFS->UEP0_TX_CTRL = UEP_T_TOG | UEP_T_RES_NAK;
     USBFS->UEP0_RX_CTRL = UEP_R_TOG | UEP_R_RES_ACK;
+    log_setup();
     req_code = code;
     usb_last_req  = code;
     usb_last_type = (uint8_t)(val >> 8);
@@ -238,6 +270,7 @@ static void usb_on_setup(void)
     }
 
     if (err) {
+        usb_log_err[0] = 1u;
         USBFS->UEP0_TX_CTRL = UEP_T_TOG | UEP_T_RES_STALL;
         USBFS->UEP0_RX_CTRL = UEP_R_TOG | UEP_R_RES_STALL;
         return;

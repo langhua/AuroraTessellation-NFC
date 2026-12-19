@@ -22,6 +22,13 @@ extern volatile uint8_t  usb_last_type;                   /* 那条 SETUP 的 wV
 extern volatile uint8_t  usb_last_idx;                    /* 那条 SETUP 的 wValue 低字节（GET_DESCRIPTOR = 索引）*/
 extern volatile uint8_t  usb_last_wlen;                   /* 那条 SETUP 的 wLength（低字节）*/
 
+/* ★ SETUP 日志：最近 8 条 SETUP 的**原始 8 字节**（`[0]` = 最新那条），屏上整屏画成灯阵 ⇒
+ *   一张照片就能看清主机到底按什么顺序问了什么（枚举卡死的定位手段）*/
+#define USB_LOG_N 8
+extern volatile uint8_t  usb_log[USB_LOG_N][8];
+extern volatile uint8_t  usb_log_err[USB_LOG_N];          /* 该条我们回了 STALL（1）/ 正常（0）*/
+extern volatile uint8_t  usb_log_cnt;                     /* 一共来过几个 SETUP（255 饱和）*/
+
 void usb_cdc_init(void);                                  /* 时钟 + 端点 + 中断（挂在 USBHD_IRQn=59）*/
 int  usb_cdc_ready(void);                                 /* 主机 SET_CONFIGURATION 过了吗 */
 int  usb_cdc_send(const uint8_t *buf, unsigned len);       /* len ≤ 64；0 = 忙 / 还没枚举好 */
