@@ -4,12 +4,13 @@
  * ① 点亮 1.9″ 屏（SPI1）＋ ② **USB-CDC 上报 64 个读数**（2026-12-20 加 ✓，用户选「先做 CDC」）。
  * 数据这一版还是**假的**（8×8 的热力图模板），真读数要等 `USART1 ↔ U1` 那一版（README §6）。
  *
- * ★ 2026-12-20 晚：屏暂时让给 **USB 诊断**（`draw_setup_log()`）—— 枚举卡死那一晚靠它定位
- *   （最后查出来是 cfg_desc 字段错位，见 `usb_cdc.c` 里那段注释）。CDC 通了就把 8×8 热力图换回来。
- *   热力图那一版的判据（备查）：黑底 + 中央 4×4 红 → 橙 → 绿 → 青 → 四角蓝
+ * ★ 2026-12-20 晚：屏有一阵让给 **USB 诊断**（`draw_setup_log()`，`USB_DIAG_SCREEN = 1` 打开）——
+ *   枚举卡死那一晚靠它定位（真元凶是 cfg_desc 字段错位，见 `usb_cdc.c`）。CDC 通了、热力图换回来了 ✓。
+ *   热力图判据：黑底 + 中央 4×4 红 → 橙 → 绿 → 青 → 四角蓝
  *   （`band = 5 − d2/20`，d2 最大 98 ⇒ 5 − 4 = 1（蓝），**黑（档 0）画不出来**；2026-12-20 实拍确认 ✓）。
  *
- * USB 判据：电脑上多出一个 COM 口，每 0.5 s 来 **64 字节**（8×8，值 0…255，行优先）。
+ * USB 判据：电脑上多出一个 COM 口，每 ~0.5 s 来 **64 字节**（8×8，值 0…255，行优先）。
+ *   ★ 2026-12-20 实拍确认：COM14 + 帧内容 255/204/153/102/51 ✓（枚举已通）。
  */
 #include "regs.h"
 #include "st7789.h"
@@ -20,8 +21,8 @@
 
 uint32_t g_sysclk_hz = 8000000u;         /* 复位后 HSI 8 MHz；`clk_init_144()` 改成 144 MHz */
 
-/* 5 档（照节点那颗 1010 灯的分档：没场 → 强）—— 这一版屏被 USB 日志占了，先留着 */
-static const uint16_t BAND[6] __attribute__((unused)) = {
+/* 5 档（照节点那颗 1010 灯的分档：没场 → 强）*/
+static const uint16_t BAND[6] = {
     RGB565(0x00, 0x00, 0x00),        /* 0 黑：没场 */
     RGB565(0x00, 0x00, 0xFF),        /* 1 蓝 */
     RGB565(0x00, 0xFF, 0xFF),        /* 2 青 */
@@ -47,7 +48,24 @@ static int band_of(int r, int c)
     return (band < 0) ? 0 : band;
 }
 
-/* ★ 热力图这一版先不画（屏让给 USB 诊断）；CDC 通了再把它换回来（`BAND`/`GRID_*` 留着）*/
+/* ★ 2026-12-20 晚：屏暂时让给 **USB 诊断** 那一版已经用完（枚举已通 ✓），热力图换回来。
+ *   要再看 SETUP 日志屏就把下面这个开关改成 1（`draw_setup_log()` 还在）。*/
+#define USB_DIAG_SCREEN 0
+
+static void draw_frame(void)
+{
+    int r, c;
+
+    lcd_fill(BG);
+    lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);              /* 标题带（先不写字，见 README 下一步）*/
+
+    for (r = 0; r < 8; r++) {
+        for (c = 0; c < 8; c++) {
+            lcd_fill_rect(GRID_X + c * CELL_W, GRID_Y + r * CELL_H,
+                          CELL_W - GAP, CELL_H - GAP, BAND[band_of(r, c)]);
+        }
+    }
+}
 
 
 /* 64 字节上报帧：行优先，一字节一格；这一版 = 档位 × 51（0 / 51 / 102 / 153 / 204 / 255）*/
@@ -93,6 +111,7 @@ static uint16_t usb_state_color(int clk_ok)
  *     `16` 号灯颜色：白 = 我们回了数据；**橙 = 我们 STALL 了**（`usb_log_err`）
  *   最底一行 = 最新那条的字节 6（wLength 低），8 颗大灯，同样左= b7
  */
+#if USB_DIAG_SCREEN
 static void draw_setup_log(void)
 {
     static const uint16_t WHITE = 0xFFFFu;
@@ -126,6 +145,7 @@ static void draw_setup_log(void)
                       ((usb_log[0][6] >> (7 - i)) & 1u) ? WHITE : DIM);
     }
 }
+#endif /* USB_DIAG_SCREEN */
 
 int main(void)
 {
@@ -141,11 +161,15 @@ int main(void)
 
     for (;;) {
         (void)usb_cdc_send(frame, sizeof frame);   /* 没枚举好 / 上一包还没被读走 ⇒ 跳过 */
+#if USB_DIAG_SCREEN
         lcd_fill(BG);
         lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);                    /* 标题带 */
+        draw_setup_log();
+#else
+        draw_frame();
+#endif
         lcd_fill_rect(GRID_X, 7, 10, 10, on ? RGB565(0xFF, 0xFF, 0xFF) : HDR_BG);
         lcd_fill_rect(140, 3, 16, 16, usb_state_color(clk_ok));
-        draw_setup_log();
         on = !on;
         delay_ms(500);
     }

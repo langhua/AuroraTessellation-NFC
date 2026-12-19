@@ -132,14 +132,25 @@ static inline int clk_init_144(void)
  */
 #define SYSTICK_CTLR    REG32(0xE000F000u)
 #define SYSTICK_SR      REG32(0xE000F004u)
+#define SYSTICK_CNT     (*(volatile uint64_t *)0xE000F008u)
 #define SYSTICK_CMP     (*(volatile uint64_t *)0xE000F010u)
 
+/* ★★ 2026-12-20 实测抓到的坑：**每次延时前必须把 CNT 清零**。
+ *   比较模式（MODE=1）是「CNT **恰好等于** CMP」才算到点 —— 不是 ≥。
+ *   不清零的话 CNT 只会一路往上走：一旦 CNT 超过了某个 CMP（哪怕只超过一次），
+ *   后面所有 ≤ 它的延时**永远不命中** ⇒ 每次都跑满 `guard` 空循环（≈190 ms 固定值）。
+ *   症状：`delay_ms(500)` 实测只有 ~190 ms（＋画屏 ~75 ms）⇒ cdc_read.py 里帧周期 268 ms 而不是 574 ms；
+ *   屏照常亮、USB 照常通（因为有 guard 兜底），所以特别隐蔽。
+ *   照 LiteOS 的 V4A port（`los_timer.c: HalSysTickReload`）：`SysTick->CNT = 0; SysTick->SR = 0;`
+ */
 static inline void delay_ticks(uint32_t n)
 {
     uint32_t guard = 4000000u;
 
-    SYSTICK_SR &= ~1u;
-    SYSTICK_CMP = (uint64_t)n;
+    SYSTICK_CTLR &= ~1u;                /* 停表 */
+    SYSTICK_CNT   = 0;                  /* ★ 计数器归零（否则见上面那段）*/
+    SYSTICK_SR   &= ~1u;                /* 清 CNTIF */
+    SYSTICK_CMP   = (uint64_t)n;
     SYSTICK_CTLR |= (1u << 4);          /* 比较模式 */
     SYSTICK_CTLR |= (1u << 5) | 1u;     /* 自动重装 + 开跑 */
     while (!(SYSTICK_SR & 1u) && --guard) {
