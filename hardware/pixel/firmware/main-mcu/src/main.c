@@ -94,28 +94,29 @@ static uint16_t usb_state_color(int clk_ok)
     return RGB565(0x00, 0xFF, 0x00);
 }
 
-/* ★ 底部 8 颗诊断灯 = **最后处理的那条 SETUP 的 `bRequest`**（二进制，① = bit0 … ⑧ = bit7）
+/* ★ 底部 8 颗诊断灯 = 最后处理的那条 SETUP 的 **低 4 位 bRequest ＋ 高 4 位 wValue 高字节**
+ *   ① ② ③ ④ = bRequest 的 bit0..bit3（左边 4 颗）
+ *   ⑤ ⑥ ⑦ ⑧ = `wValue >> 8` 的 bit0..bit3（右边 4 颗；GET_DESCRIPTOR 时就是**描述符类型**）
  *
- *   常见值（亮灯 = 1）：
- *     0x06 = GET_DESCRIPTOR  0000_0110 ⇒ ②③ 亮
- *     0x05 = SET_ADDRESS     0000_0101 ⇒ ①③ 亮
- *     0x09 = SET_CONFIGURATION 0000_1001 ⇒ ①④ 亮
- *     0x00 = GET_STATUS      全暗
- *     0x20/0x21/0x22 = CDC 类请求（SET/GET_LINE_CODING、SET_CONTROL_LINE_STATE）
- *   停在 0x06 = 还在取描述符（卡 EP0 分包）；停在 0x05 = 地址没生效；
- *   停在 0x09 却还是青方块 ⇒ SET_CONFIGURATION 的状态阶段没走完。
- *   全亮（0xFF）= 一条 SETUP 都没收到过（中断没进来）。
+ *   bRequest：0x06 GET_DESCRIPTOR｜0x05 SET_ADDRESS｜0x09 SET_CONFIGURATION｜0x00 GET_STATUS
+ *             0x20/0x21/0x22 CDC 类请求
+ *   描述符类型：0x01 设备｜0x02 配置｜0x03 字符串
+ *
+ *   例：GET_DESCRIPTOR 配置 ⇒ 左 4 颗 ②③ 亮（6）、右 4 颗 ⑥ 亮（类型 2）
+ *       GET_DESCRIPTOR 设备 ⇒ ②③ ＋ ⑤
+ *       GET_DESCRIPTOR 字符串 ⇒ ②③ ＋ ⑤⑥
  */
 static void draw_lamps(void)
 {
-    uint8_t req = usb_last_req;
+    uint8_t req  = usb_last_req;
+    uint8_t type = usb_last_type;
     int i;
 
-    for (i = 0; i < 8; i++) {
-        int on = (req >> i) & 1u;
-
+    for (i = 0; i < 4; i++) {
         lcd_fill_rect(5 + i * 20, 308, 12, 10,
-                      on ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
+                      ((req >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
+        lcd_fill_rect(5 + (i + 4) * 20, 308, 12, 10,
+                      ((type >> i) & 1u) ? RGB565(0xFF, 0xFF, 0xFF) : RGB565(0x20, 0x20, 0x20));
     }
 }
 

@@ -111,6 +111,7 @@ static volatile unsigned rx_len;         /* 主机发来的最近一包长度 */
 volatile uint32_t usb_reset_cnt;         /* 诊断：总线复位次数 */
 volatile uint32_t usb_setup_cnt;         /* 诊断：SETUP 包个数 */
 volatile uint8_t  usb_last_req = 0xFF;   /* 诊断：最后处理的那条 SETUP 的 bRequest */
+volatile uint8_t  usb_last_type = 0xFF;  /* 诊断：最后那条 SETUP 的 wValue 高字节 */
 
 int usb_cdc_ready(void)
 {
@@ -152,7 +153,8 @@ static void usb_on_setup(void)
     USBFS->UEP0_TX_CTRL = UEP_T_TOG | UEP_T_RES_NAK;
     USBFS->UEP0_RX_CTRL = UEP_R_TOG | UEP_R_RES_ACK;
     req_code = code;
-    usb_last_req = code;
+    usb_last_req  = code;
+    usb_last_type = (uint8_t)(val >> 8);
     req_ptr  = 0;
     req_left = 0;
 
