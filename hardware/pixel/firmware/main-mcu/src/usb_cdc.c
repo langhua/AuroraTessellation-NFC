@@ -66,9 +66,13 @@ static const uint8_t dev_desc[] = {
 
 static const uint8_t cfg_desc[] = {
     /* 配置（9）*/
-    0x09, 0x02, 75, 0x00, 0x02, 0x01, 0x00, 0x80, 0x32,
-    /* IAD（8）*/
-    0x08, 0x0B, 0x00, 0x02, 0x02, 0x01, 0x00, 0x00,
+    0x09, 0x02, 67, 0x00, 0x02, 0x01, 0x00, 0x80, 0x32,
+    /* ★ 没有 IAD —— 设备类 02 是"单功能 CDC"，配 IAD 就自相矛盾：
+     *   2026-12-20 实测：带 IAD 时 Windows 给这个设备算的兼容 ID 是
+     *   `USB\Class_02&SubClass_01&Prot_00`（`usbser.inf` 要的是 `...SubClass_02&Prot_01`）⇒
+     *   装不上驱动（设备管理器「其他设备 / pixel-main」带感叹号，CM_PROB_FAILED_INSTALL）✗
+     *   去掉 IAD 就是 FTDI / Arduino 那套最普通的写法 ⇒ Windows 直接绑 `usbser.sys` ✓
+     */
     /* 接口 0：CDC 通信（9）*/
     0x09, 0x04, 0x00, 0x01, 0x02, 0x02, 0x01, 0x00, 0x00,
     0x05, 0x24, 0x00, 0x10, 0x01,        /* Header (bcdCDC 1.10) */
@@ -85,7 +89,7 @@ static const uint8_t cfg_desc[] = {
 /* ★ 2026-12-20 抓到一个 bug：接口 1 那条少写了一个 0x00 ⇒ 整个配置描述符只有 74 字节，
  *   而 wTotalLength（第 3 字节）写的是 75 ⇒ 主机按 75 读，最后一字节是野的 ✗。
  *   `nm` 才看得见（`cfg_desc 0000004a`）。钉死它，别再靠人眼数字节 ✓ */
-_Static_assert(sizeof cfg_desc == 75, "cfg_desc 的 wTotalLength（第 3 字节）要与 sizeof 一致");
+_Static_assert(sizeof cfg_desc == 67, "cfg_desc 的 wTotalLength（第 3 字节）要与 sizeof 一致");
 
 static const uint8_t str_lang[] = { 4, 3, 0x09, 0x04 };                  /* 0x0409 en-US */
 static const uint8_t str_man[]  = { 16, 3, 'M', 0, 'u', 0, 's', 0, 'e', 0, 'L', 0, 'a', 0, 'b', 0 };

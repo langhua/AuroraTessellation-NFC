@@ -32,8 +32,17 @@
 
 ★ 屏 6 根信号**必须**是 **SPI1**（PA5/PA7 是 SPI1 的默认脚，不用重映射）；U2 上排插在 row C ⇒ 引线从同列 row E 的孔走。
 
-★ **USB 线插哪个口**：nano 板上有**两个** USB-C —— 丝印 `USB1D`（= **USB1 设备**，接 **PA11/PA12** = USBFS ✓ **本固件用这个**）
-和 `USB2HD`（= USB2 主机/设备，接 **PB6/PB7** ✗）。插错口 ⇒ 我们的 USBFS 看不到任何东西（状态方块恒黄、4 颗灯全暗）。
+★★ **USB 线插哪个口（2026-12-20 实测定稿）**：nano 板上有**两个** USB-C，接的是**两个不同的 USB 外设**：
+
+| 口（丝印）| 芯片引脚 | 外设 | 谁在用 |
+|---|---|---|---|
+| `USB1D` | **PA11/PA12** | **USBD**（老式，0x4000_5C00，IRQn 35/36）| **WCH 的 ISP bootloader**（所以 `BOOT`+`RST` 烧录用它）|
+| `USB2HD` | **PB6/PB7** | **USBFS**（0x5000_0000，IRQn 59，`UEPn_DMA`）| ★ **本固件**（`usb_cdc.c` 写的就是 USBFS）|
+
+手册依据：RM 第 22 章（USBHD/USBFS）`R8_USB_CTRL` 那条写着「After this bit is cleared,
+**PB6/PB7** automatically switches to USBIO mode」；第 21 章才是 USBD（`BTABLE`、`ADDRx_RX`，PA11/PA12）。
+⇒ **烧录用 `USB1D`，烧完把线换到 `USB2HD`** 才是我们固件的 USB（2026-12-20 之前一直插 USB1D，
+所以状态方块恒黄、`cdc_read.py --ports` 什么都没有 ✓）。
 
 ## 3. 编译
 
@@ -89,7 +98,7 @@ Windows 10+ 认出 CDC-ACM 就自动挂 `usbser.sys` ⇒ 直接用串口助手/�
 | 项 | 值 |
 |---|---|
 | VID/PID | `0x1a86` / `0x8021`（自己定的 PID；**故意避开 CH340 的 0x7523** —— 那会被 CH341SER 驱动抢走 ✗）|
-| 描述符 | 设备 18 B ＋ 配置 **75 B**（IAD ＋ 通信接口 ＋ 数据接口；枚举时拆成 64＋11 两包）|
+| 描述符 | 设备 18 B（class/subclass/proto = **02/02/01**）＋ 配置 **67 B**（**没有 IAD**：通信接口 ＋ 数据接口；枚举时拆成 64＋3 两包）|
 | 端点 | EP1 IN 中断（通知，没用）、EP2 OUT 批量（**只收不解析**）、EP3 IN 批量（**数据从这里出**，64 B/包）|
 | 帧 | **64 字节**，行优先 8×8，一字节一格；这一版 = `档位 × 51`（0/51/102/153/204/255）|
 | 节奏 | 主循环每 0.5 s 挂一包；上一包还没被主机读走 ⇒ 这轮跳过（背压，不阻塞屏刷新）|
@@ -141,6 +150,18 @@ GPIOA->CFGHR &= 0xFFF00FFF;  GPIOA->OUTDR &= ~(3 << 11);
 我们之前 PA11/PA12 是复位缺省的**浮空输入**（`CFGHR = 0x4444…`）⇒ 现在照它设成 IPD（`CFGHR |= 0x88000`
 ＋ `OUTDR 位 11/12 = 0`），并且把 `GPIOA` 的时钟显式开一次。
 
+★★ **2026-12-20 的第四颗坑（真正的根因）：插错口了** —— 见 §2 那张表：`USB1D` = USBD（PA11/PA12，
+bootloader 用），`USB2HD` = **USBFS（PB6/PB7）** = 本固件用。万用表量 PA12 = 0 V 也对得上：
+我们的固件根本没在 PA11/PA12 上拉，它拉的是 **PB7**。<br>
+换到 `USB2HD` 后 Windows 立刻认出设备（设备管理器「其他设备」下出现 **`pixel-main`**，
+`USB\VID_1A86&PID_8021\0001`）✓
+
+★★ **第五颗坑：IAD 让驱动装不上** —— 设备出来了但是「其他设备 / pixel-main」带感叹号
+（`CM_PROB_FAILED_INSTALL`）。Windows 给它算的兼容 ID 是 `USB\Class_02&SubClass_01&Prot_00`，
+而 `C:\Windows\INF\usbser.inf` 只认 `USB\Class_02&SubClass_02&Prot_01` / `USB\Class_02&SubClass_02` ✗。
+原因是设备类 = 02（单功能 CDC）却**又放了 IAD**（IAD 是给 `0xEF/02/01` 复合设备用的）⇒
+把 IAD 那 8 字节删掉（配置描述符 75 → **67**），就是 FTDI/Arduino 那套最普通写法 ⇒ 自动绑 `usbser.sys` ✓
+
 ★★ **第一次烧出来是「黄」**，原因就是向量表脚标写错：我按 CH32V003 的算法写成 `16 + 59 = 75`，
 而 CH32V20x 的 `ch32v20x.h` 里 **IRQn 枚举已经把 16 个核异常算进去了**（`NonMaskableInt = 2` …
 `WWDG_IRQn = 16` … `USBHD_IRQn = 59`）⇒ **脚标 == IRQn**。
@@ -163,7 +184,8 @@ py -X utf8 hardware\pixel\tools\cdc_read.py --ports    :: 先看看串口都在�
 | 症状 | 先查 |
 |---|---|
 | `--ports` 里没有 `1a86:8021` | **先看屏上那颗状态方块的颜色**（§6.1）；再看设备管理器有没有「未知 USB 设备」|
-| 设备管理器：「未知 USB 设备（设备描述符请求失败）」| 多半是 EP0 **分包**的问题（75 B 的配置描述符要 64 ＋ 11 两包）—— 看 `usb_on_ep0_in()` |
+| 设备管理器：「其他设备 / **pixel-main**」带感叹号（`CM_PROB_FAILED_INSTALL`）| 描述符里**别放 IAD**（见下）—— 带着 IAD 时 Windows 算的兼容 ID 是 `Class_02&SubClass_01&Prot_00`，`usbser.inf` 要的是 `...SubClass_02&Prot_01` ⇒ 装不上驱动 ✗ |
+| 设备管理器：「未知 USB 设备（设备描述符请求失败）」| 多半是 EP0 **分包**的问题（67 B 的配置描述符要 64 ＋ 3 两包）—— 看 `usb_on_ep0_in()` |
 | COM 口有、但一个字节都没有 | `usb_cdc_ready()`（`dev_cfg`）置上了吗？`tx_busy` 卡住了吗（主机不读就走不动）|
 | 收到的不是 64 的倍数 / 乱 | 主机那侧要攒满 64 才切（`cdc_read.py` 已经是 ✓）|
 
