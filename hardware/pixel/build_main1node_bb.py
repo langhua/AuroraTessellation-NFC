@@ -51,19 +51,23 @@ C_5V, C_GND, C_DATA = "#cc1414", "#404040", "#418dd9"
 LANE = {"5V": 364.0, "GND": 352.0, "DATA": 340.0}     # ★ 5V 最低、DATA 最高 ⇒ 不交叉
 
 # ── 图上的中文标注（x = 左缘、y = 上缘；单位＝草图单位）────────────────────────
-CAP_MAIN = "① 主板（主控 U2 ＋ 链主控 U1 ＋ 屏 LCD1）"
-CAP_NODE = "② 节点（像素台架）"
+# ★★ 2026-12-20 晚：**`font`（SVG 里的字号，单位=viewBox 单位）必须留 10.0** ✗ 别调大！
+#   `bb_legend3.shape_svg()` 的 viewBox 是 `10 × 字数` ⇒ 每个字只有 **10 单位**宽，
+#   把 font 设成 14.4 就等于让字宽 14.4 单位 ⇒ 文字比盒子宽 44% ⇒ **Fritzing 按盒子裁字** ✗
+#   （用户 2026-12-20 实拍：`② 节点（像素台…` 被切了半句，`①` 那段侥幸没露馅）
+#   ⇒ 要“标题大一号”就把**盒子的 mm 尺寸**乘 1.44（字随盒子等比放大 ✓ 宽高比不变 ✓）。
 LABELS = [
-    (CAP_MAIN,                     -4.6, -46.0, 14.4),
-    ("主控 U2（nanoCH32V203）",     20.0, -20.0, 10.0),
-    ("屏 LCD1",                   205.0, -20.0, 10.0),
-    ("链主控 U1（CH32V003）",      300.0, -20.0, 10.0),
-    ("J3 链首",                   480.0, -20.0, 10.0),
-    (CAP_NODE,                    185.0, 392.0, 14.4),
-    ("线圈 L1",                   185.0, 412.0, 10.0),
-    ("节点 MCU（CH32V003）",       240.0, 412.0, 10.0),
-    ("1010 灯",                   545.0, 412.0, 10.0),
-    ("3P 线：5V / GND / DATA —— 主板 J3 → 节点 J1", 570.0, 340.0, 10.0),
+    # 文本                                          x      y     scale
+    ("① 主板（主控 U2 ＋ 链主控 U1 ＋ 屏 LCD1）",  -4.6, -46.0, 1.44),
+    ("主控 U2（nanoCH32V203）",                     20.0, -20.0, 1.0),
+    ("屏 LCD1",                                    205.0, -20.0, 1.0),
+    ("链主控 U1（CH32V003）",                       300.0, -20.0, 1.0),
+    ("J3 链首",                                    480.0, -20.0, 1.0),
+    ("② 节点（像素台架）",                          185.0, 392.0, 1.44),
+    ("线圈 L1",                                    185.0, 412.0, 1.0),
+    ("节点 MCU（CH32V003）",                        240.0, 412.0, 1.0),
+    ("1010 灯",                                    545.0, 412.0, 1.0),
+    ("3P 线：5V / GND / DATA —— 主板 J3 → 节点 J1",  570.0, 340.0, 1.0),
 ]
 
 NOTES = [
@@ -78,19 +82,19 @@ NOTES = [
 ]
 
 
-def tw(s, font=10.0):
+def tw(s, scale=1.0):
     """文字盒宽度（mm）—— **每个字一格**（`bb_legend3.shape_svg` 的 viewBox 是 `10 × 字数`），
-    所以宽高都得按**字数**算（中文/西文同宽），不然盒子比例和 viewBox 对不上 ⇒ 字被拉伸 ✗
-    （`render_bb.py` 的「盒内缩放两边相等」那一行会当场报 ✓）"""
+    宽高都得按**字数**算（中文/西文同宽），不然盒子比例和 viewBox 对不上 ⇒ 字被拉伸 ✗
+    （`render_bb.py` 的「盒内缩放两边相等」那一行会当场报 ✓）；`scale` 只放大盒子 ✓"""
     sys.path.insert(0, str(TOOLS))
     import bb_legend3 as LG                                                  # noqa: E402
-    return LG.W_CJK * len(s) * (font / 10.0)
+    return LG.W_CJK * len(s) * scale
 
 
-def th(font=10.0):
+def th(scale=1.0):
     sys.path.insert(0, str(TOOLS))
     import bb_legend3 as LG                                                  # noqa: E402
-    return LG.H_TITLE * (font / 10.0)
+    return LG.H_TITLE * scale
 
 
 def main():
@@ -141,9 +145,9 @@ def main():
     tmpl = next(e for e in host
                 if (e.get("moduleIdRef") or "").endswith("BreadboardLogoTextModuleID"))
     mi = max(int(i.get("modelIndex")) for i in host.iter("instance")) + 1
-    for text, x, y, font in LABELS:
-        host.append(LG.make_text(tmpl, mi, text, "#111111", x, y, tw(text, font),
-                                 th(font), font))
+    for text, x, y, scale in LABELS:
+        host.append(LG.make_text(tmpl, mi, text, "#111111", x, y, tw(text, scale),
+                                 th(scale), LG.FONT_ROW))        # ★ font 固定 10.0（见上面那段）
         mi += 1
     print("中文标注 %d 条 ✓" % len(LABELS))
 
