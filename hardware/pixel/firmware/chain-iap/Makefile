@@ -8,7 +8,8 @@
 # 产物（build/）：
 #   chain-node.hex     bootloader，链接在 0x0000（限 2 KB）—— 用 WCH-LinkUtility 烧
 #   chain-master.hex   主控，链接在 0x0000 —— 用 WCH-LinkUtility 烧（内嵌 app 镜像）
-#   chain-app.hex      应用，链接在 0x800 —— **不用烧**：它在 master 里，由 IAP 写进节点
+#   u1-master.hex      ★ U1 主板固件（读数版）：链主控 ＋ USART1 给 U2 推 64 字节读数
+#   chain-app.hex      应用，链接在 APP_BASE(0x1800) —— **不用烧**：它在 master 里，由 IAP 写进节点
 #   chain-app.bin      上一条的二进制（tools/bin2h.py 拿它生成 build/app_img.h）
 
 BUILD  := build
@@ -40,16 +41,17 @@ LDFLAGS := $(ARCH) -nostartfiles -nostdlib -Wl,--gc-sections
 MB := ../min-bringup/src
 WS := $(MB)/ws2812_gpio.c
 
-all: $(BUILD)/chain-node.hex $(BUILD)/chain-app.hex $(BUILD)/chain-master.hex
+all: $(BUILD)/chain-node.hex $(BUILD)/chain-app.hex $(BUILD)/chain-master.hex $(BUILD)/u1-master.hex
 
-# ── ① 节点 bootloader（0x0000，2 KB）──
-$(BUILD)/chain-node.hex: src/startup.S src/node_boot.c src/link.c src/flashw.c src/chain.h $(WS) ld/ch32v003_node.ld
+# ── ① 节点 bootloader（0x0000，4 KB）──
+# ★ 2026-12-20：加了 rc.c（读数的 ADC 采样：PD5 放电 / PD6 = A6）
+$(BUILD)/chain-node.hex: src/startup.S src/node_boot.c src/link.c src/flashw.c src/chain.h $(WS) $(MB)/rc.c $(MB)/rc.h ld/ch32v003_node.ld
 	$(MKDIR)
-	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_node.ld -Wl,-Map=$(BUILD)/chain-node.map -o $(BUILD)/chain-node.elf src/startup.S src/node_boot.c src/link.c src/flashw.c $(WS) -lgcc
+	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_node.ld -Wl,-Map=$(BUILD)/chain-node.map -o $(BUILD)/chain-node.elf src/startup.S src/node_boot.c src/link.c src/flashw.c $(WS) $(MB)/rc.c -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/chain-node.elf $(BUILD)/chain-node.hex
 	@"$(SIZE)" $(BUILD)/chain-node.elf
 
-# ── ② 应用（0x800）—— 不直接烧，供 master 内嵌 ──
+# ── ② 应用（0x1800）—— 不直接烧，供 master 内嵌 ──
 $(BUILD)/chain-app.hex: src/startup.S src/app.c src/chain.h $(WS) ld/ch32v003_app.ld
 	$(MKDIR)
 	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_app.ld -Wl,-Map=$(BUILD)/chain-app.map -o $(BUILD)/chain-app.elf src/startup.S src/app.c $(WS) -lgcc
@@ -67,6 +69,14 @@ $(BUILD)/chain-master.hex: src/startup.S src/master.c src/link.c src/chain.h $(B
 	"$(CC)" $(CFLAGS) -I$(BUILD) $(LDFLAGS) -T ld/ch32v003_node.ld -Wl,-Map=$(BUILD)/chain-master.map -o $(BUILD)/chain-master.elf src/startup.S src/master.c src/link.c -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/chain-master.elf $(BUILD)/chain-master.hex
 	@"$(SIZE)" $(BUILD)/chain-master.elf
+
+# ── ④ U1 主板固件（链主控 ＋ USART1 给 U2 供读数）──
+# ★ 2026-12-20 新加：不刷机、只扫读数，每轮把 64 字节从 USART1 推给 U2（`AA 55 40 40 … CRC8`）
+$(BUILD)/u1-master.hex: src/startup.S src/master_uart.c src/link.c src/chain.h ld/ch32v003_node.ld
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_node.ld -Wl,-Map=$(BUILD)/u1-master.map -o $(BUILD)/u1-master.elf src/startup.S src/master_uart.c src/link.c -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/u1-master.elf $(BUILD)/u1-master.hex
+	@"$(SIZE)" $(BUILD)/u1-master.elf
 
 clean:
 	$(RMDIR)

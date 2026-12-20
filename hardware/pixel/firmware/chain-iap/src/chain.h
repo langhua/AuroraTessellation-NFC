@@ -28,6 +28,35 @@
 #define CH_CMD_QUERY  0x03u        /* 下行 1 B = 问第 n 块（`index == n` 且成功的那块在反向时隙应答）*/
 #define CH_CMD_REPORT 0x04u        /* 下行 1 B = 主控汇总的应答位图（bit i = 第 i 块应答了）*/
 
+/* ★★ 2026-12-20：**读数回传**（`bus-protocol.md` §4.4 的台架版，这次真的带回一个字节）
+ *
+ *   下行 `READV(index)`（载荷 1 B）⇒ 被点名的那块（`index == n`）在反向时隙里发
+ *   **一个起始标记 ＋ 8 个数据脉冲**，宽度编码（和链上 TX 那套同一个思路 ✓）：
+ *
+ *       起始标记：低 **3 ms**          ← 主控先等它（「你在不在」＋ 定个起点）
+ *       数据位  ：低 **0.5 ms** = 0 ｜ 低 **1.5 ms** = 1   （**高位先出** bit7 → bit0）
+ *       脉冲之间：高电平 **≥ 2 ms**
+ *
+ *   ★ 为什么不用「固定时隙」编码：两块芯片的 SYSTICK 各有误差（HSI ±1~2%），
+ *     8 个时隙走下来就漂出半格 ✗。**宽度编码只看单个脉冲多宽** ⇒ 不依赖两台时钟对齐 ✓
+ *   ★ 中间节点照旧只做「低脉冲接力」（只传不造 ✓）—— 脉冲宽 0.5 ms，接力毫无压力
+ *     （之前 ACK 那版也是 0.5 ms 的脉冲 ✓）
+ */
+#define CH_CMD_READV  0x05u
+#define RV_MARK_US    3000u        /* 起始标记：低多久 */
+#define RV_LOW0_US     500u        /* 数据位 0：低多久 */
+#define RV_LOW1_US    1500u        /* 数据位 1：低多久 */
+#define RV_GAP_US     2000u        /* 脉冲之间至少这么长的高电平 */
+#define RV_DELAY_US   2000u        /* 被点名的：收到后先等这么久再发标记（让上游都进窗口）*/
+#define RV_TOTAL_US  80000u        /* 整个反向窗口（接力要一直干到这儿；主控也按它安排节奏）
+                                    * ★ 80 ms 是按最坏情况留的：被点名的那块要先「转发 1.65 ms ＋ 白闪 10 ms
+                                    *   ＋ 量线圈 7 ms ＋ RV_DELAY 2 ms」才开始发标记，再走 35 ms 的剧本
+                                    *   ⇒ 它自己就占了 ~54 ms；上游接力的那块窗口是从**它收到帧**那一刻
+                                    *   算的（比被点名的早 1.65 ms × 跳数）⇒ 得留出这段差 ✓ */
+/* 主控判别门限（都在 0 与 1 之间 / 标记与数据之间取中值 ✓）*/
+#define RV_T_MARK_MIN 2200u        /* > 这么宽 ⇒ 是起始标记 */
+#define RV_T_ONE_MIN  1000u        /* 数据脉冲：> 这么宽 ⇒ 1，否则 0 */
+
 #define CH_PAGE       64u          /* fast 编程的页大小 = 64 B */
 #define CH_MAX_PAYLOAD (1u + CH_PAGE)
 
@@ -53,6 +82,11 @@
  *   孔位见 README §2.4（每颗的 PD 脚都在 row C／row G 上，同列的另一半还有空孔 ✓）*/
 #define PIN_TX_MASK   ((1u << 0) | (1u << 2) | (1u << 3) | (1u << 4) \
                      | (1u << 5) | (1u << 6) | (1u << 7))
+/* ★★ 2026-12-20：**主板（U1）上 PD5/PD6 不是链脚了** —— 它们是 USART1（接 U2：`PD5=TX → U2.PA10`、
+ *   `PD6=RX ← U2.PA9`），节点板上 PD5/PD6 是线圈采样脚（`PD5` 放电、`PD6`=A6）。
+ *   ⇒ 所有固件**必须**在 `link_tx_init()` 之前调 `link_tx_mask(1u << PIN_TX)`，只驱动 PD2 ✓
+ *   （丢掉了「7 只 PD 一起驱动」那个冗余办法，换 USART1/ADC 更值 ✓）*/
+#define PIN_TX_SOLO   (1u << PIN_TX)
 
 /* ── 「这一次上电是刚被 IAP 刷过的」标记（bootloader 写 → app 读）──
  * ★ 2026-12-17 晚：用户说「app 跑起来都是亮绿，分不出是正常启动还是刚刷成功」✓
@@ -66,16 +100,17 @@
 #define CH_FRESH_MAGIC 0x49504132u
 
 /* ── 应用区 ── */
-/* bootloader 占 0x0000..0x0FFF（4 KB；先按 2 KB 划、实测链接溢出 356 B ⇒ 放到 4 KB）
+/* bootloader 占 0x0000..0x17FF（**6 KB**：4 KB 时加了 rc.c 的 ADC 采样溢出 576 B ⇒ 放到 6 KB）
  * ★ APP_BASE 必须 **1 KB 对齐**（`mtvec` 的要求）✓ —— 与 ld/ch32v003_app.ld 的 ORIGIN 一致
  * ★ 最末一页 0x3FC0 留给 bootloader 的元数据页（META_ADDR，见 node_boot.c）*/
-#define APP_BASE      0x00001000u
+#define APP_BASE      0x00001800u
 
 /* ── 时间基准（SYSTICK_CNTL 实测 ≈1 MHz ⇒ 1 tick ≈ 1 µs）── */
 void chain_clock_init(void);
 
 /* ── 物理层 ＋ 帧层 ── */
 void link_tx_init(void);
+void link_tx_mask(uint32_t mask);  /* ★ 2026-12-20：换 TX 掩码（默认 PIN_TX_MASK）；`PIN_TX_SOLO` = 只 PD2 */
 void link_rx_init(uint32_t pin);   /* 把 `pin`（0…7 = PC0…PC7）设成 RX 脚 ✓ */
 /* ★ 反向时隙（§4.4 的台架简化版）：TX 脚让出总线 / RX 脚开漏拉低再放开 */
 void link_tx_release(void);        /* 所有 TX 脚 → 输入上拉（总线交给下游）*/

@@ -1,0 +1,164 @@
+/*
+ * master_uart.c —— U1（CH32V003，主板上的链主控）**读数版**：`build/u1-master.hex`
+ *
+ * 和 `master.c`（IAP 刷机版，`chain-master.hex`）的区别：
+ *   ① **不刷机了** —— 节点早就烧好了；这一版只做「位置枚举 ＋ 问读数」
+ *   ② 多了 **USART1**（`PD5`=TX → U2.PA10、`PD6`=RX ← U2.PA9，115200 8N1）
+ *      ⇒ 每扫完一轮就把 64 字节读数用 `AA 55 40 40 … CRC8` 帧推给 U2 ✓
+ *   ③ **链 TX 只驱动 PD2**（`link_tx_mask(PIN_TX_SOLO)`）—— PD5/PD6 现在是 USART1 ✗ 不能再当链脚
+ *
+ * 每轮（≈0.5 s）：
+ *   ① 对上电位置没定的情况：`ENUM(0)`（每 `ENUM_EVERY` 轮重来一次，节点跑飞了能自己回来）
+ *   ② 对 `index = 0…SCAN_N-1` 各发一次 `READV(index)`，采样 8 个脉宽 ⇒ 一个字节
+ *   ③ 拼 `0x40` 帧（64 B 读数）从 USART1 推给 U2
+ *
+ * ★ 采样口径（见 chain.h 的 RV_*）：脉冲**宽度**编码 —— 起始标记 3 ms ＞ 数据位（0.5 ms = 0、
+ *   1.5 ms = 1）⇒ 只看单个脉冲多宽，不靠两块芯片的时钟对齐 ✓
+ */
+#include "regs.h"
+#include "chain.h"
+
+#define SCAN_N       8u          /* 问 0…7 这 8 个位置（台架 4 块；没人的位置超时拿 0 ✓）*/
+#define SCAN_GAP_MS  100u        /* 一轮扫完再等这么久，凑 ≈0.5 s 一轮 */
+#define ENUM_EVERY   20u         /* 每 20 轮（≈10 s）重新枚举一次位置 */
+#define ENUM_GAP_MS  600u        /* ★ ENUM 之后要等够：节点的 `blink_index()` 最坏 8 闪 × 50 ms = 400 ms
+                                  *   （闪的期间它收不了后面的 READV 帧 ⇒ 等不够会白丢一轮）*/
+#define FRAME_GAP_MS  20u
+
+/* ── USART1（CH32V003：PD5 = TX、PD6 = RX，默认引脚不用重映射）──────────────── */
+#define USART1_STATR    REG16(0x40013800u + 0x00)
+#define USART1_DATAR    REG16(0x40013800u + 0x04)
+#define USART1_BRR      REG16(0x40013800u + 0x08)
+#define USART1_CTLR1    REG16(0x40013800u + 0x0C)
+#define USART_STATR_TXE 0x0080u
+#define USART_STATR_TC  0x0040u
+#define USART_CTLR1_UE  0x2000u
+#define USART_CTLR1_TE  0x0008u
+
+static void uart_init(void)
+{
+    RCC_APB2PCENR |= RCC_APB2EN_IOPD | 0x00004000u;   /* 0x4000 = RCC_APB2Periph_USART1 */
+    (void)RCC_APB2PCENR;
+
+    GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(5)))
+                | ((uint32_t)GPIO_CFG_AF_PP_50M << GPIO_CFG_SHIFT(5));   /* PD5 = TX */
+    GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(6)))
+                | ((uint32_t)GPIO_CFG_IN_PU << GPIO_CFG_SHIFT(6));       /* PD6 = RX（上拉）*/
+    GPIOD_BSHR = (1u << 6);
+
+    USART1_BRR   = 24000000u / 115200u;      /* ★ CH32V003 **不配 PLL ⇒ HCLK = HSI = 24 MHz**；
+                                              *   24e6/115200 = 208.33 ⇒ 208 ⇒ 实际 115385（+0.16% ✓）*/
+    USART1_CTLR1 = USART_CTLR1_UE | USART_CTLR1_TE;
+}
+
+static void uart_tx(uint8_t b)
+{
+    while ((USART1_STATR & USART_STATR_TXE) == 0u) {
+    }
+    USART1_DATAR = b;
+}
+
+/* 和 U2 那边 `pixlink.c` 同一套帧：`AA 55 CMD LEN payload CRC8`（CRC8 poly 0x07、初值 0）*/
+static void uart_frame(uint8_t cmd, const uint8_t *p, uint8_t n)
+{
+    uint8_t crc;
+    uint32_t i;
+
+    uart_tx(0xAAu);
+    uart_tx(0x55u);
+    uart_tx(cmd);
+    uart_tx(n);
+    crc = crc8(0u, cmd);
+    crc = crc8(crc, n);
+    for (i = 0u; i < n; i++) {
+        uart_tx(p[i]);
+        crc = crc8(crc, p[i]);
+    }
+    uart_tx(crc);
+}
+
+/* ── 反向时隙：量一个脉冲的宽度（TX 脚已经松手成输入上拉）──────────────────── */
+static int get_pulse(uint32_t timeout_us, uint32_t *w)
+{
+    uint32_t t0 = SYSTICK_CNTL;
+    uint32_t t1;
+
+    while ((GPIOD_INDR & (1u << PIN_TX)) != 0u) {          /* 等低电平 */
+        if ((uint32_t)(SYSTICK_CNTL - t0) > timeout_us) {
+            return 0;
+        }
+    }
+    t1 = SYSTICK_CNTL;
+    while ((GPIOD_INDR & (1u << PIN_TX)) == 0u) {          /* 量这一段的宽度 */
+        if ((uint32_t)(SYSTICK_CNTL - t1) > 8000u) {       /* 异常长（>8 ms）就当结束 */
+            break;
+        }
+    }
+    *w = (uint32_t)(SYSTICK_CNTL - t1);
+    return 1;
+}
+
+/* 问第 `idx` 块要一个字节：`READV(idx)` → 起始标记 → 8 个脉宽（高位先出）*/
+static uint8_t read_value(uint8_t idx)
+{
+    uint8_t payload[1];
+    uint8_t v = 0u;
+    uint32_t w, t_start;
+    int i;
+
+    payload[0] = idx;
+    frame_send(CH_CMD_READV, payload, 1u);
+    link_tx_release();                                    /* 让出总线（TX 脚 → 输入上拉）*/
+    t_start = SYSTICK_CNTL;
+    delay_us(200u);                                       /* 换配置那一下的毛刺别当脉冲 ✓ */
+
+    if (!get_pulse(50000u, &w) || w < RV_T_MARK_MIN) {    /* 没等到起始标记 ⇒ 这块不在 */
+        goto done;
+    }
+    for (i = 7; i >= 0; i--) {                            /* 高位先出 */
+        if (!get_pulse(8000u, &w)) {
+            break;                                        /* 超时 ⇒ 剩下的位算 0 */
+        }
+        if (w > RV_T_ONE_MIN) {
+            v |= (uint8_t)(1u << i);
+        }
+    }
+
+done:
+    while ((uint32_t)(SYSTICK_CNTL - t_start) < (RV_TOTAL_US + 3000u)) {
+    }                                                     /* 等节点们的窗口走完再问下一个 */
+    link_tx_init();                                       /* 收回总线（推挽、空闲高）*/
+    return v;
+}
+
+void main(void)
+{
+    uint8_t readings[64];
+    uint8_t payload[1];
+    uint32_t i, round = 0u;
+
+    chain_clock_init();
+    link_tx_mask(PIN_TX_SOLO);          /* ★ 只驱动 PD2 —— PD5/PD6 是 USART1 ✓ */
+    link_tx_init();
+    uart_init();
+
+    for (i = 0u; i < 64u; i++) {
+        readings[i] = 0u;
+    }
+
+    for (;;) {
+        if ((round % ENUM_EVERY) == 0u) {                 /* 位置枚举（上电第一次 + 每 10 s 一次）*/
+            payload[0] = 0u;
+            frame_send(CH_CMD_ENUM, payload, 1u);
+            delay_ms(ENUM_GAP_MS);
+        }
+        round++;
+
+        for (i = 0u; i < SCAN_N; i++) {
+            readings[i] = read_value((uint8_t)i);
+        }
+
+        uart_frame(0x40u, readings, 64u);                /* 给 U2：CMD 0x40 = 64 字节读数 */
+        delay_ms(SCAN_GAP_MS);
+    }
+}

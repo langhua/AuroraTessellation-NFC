@@ -265,16 +265,19 @@ py -X utf8 hardware\pixel\tools\cdc_read.py --ports    :: 先看看串口都在�
 
 ### ⚠ 这一版**故意不开 TX**（PA9 保持输入）
 
-U1（CH32V003）现在烧的还是 `chain-master.hex`，它 `chain.h` 的 `PIN_TX_MASK` 把
-**PD0/PD2…PD7 七个脚一起当链 TX 推挽驱动** —— 其中 **PD5/PD6 正是接 U2 的 PA10/PA9 那两根线** ✗。
-U2 要是把 PA9 也设成复用推挽，两头就在同一根线上对顶（中间没串阻）。
-⇒ 现在只把 PA10 设成输入上拉（收）；**等 U1 换成「只有 PD2 出链波形 ＋ USART1 从机」的新固件**，
-再调 `usart1_tx_enable()` ✓（代码已经在 `usart1.c` 里备好）
+U1（CH32V003）**之前**烧的 `chain-master.hex` 里 `PIN_TX_MASK` 把 **PD0/PD2…PD7 七个脚一起当链 TX
+推挽驱动** —— 其中 **PD5/PD6 正是接 U2 的 PA10/PA9 那两根线** ✗。U2 要是把 PA9 也设成复用推挽，
+两头就在同一根线上对顶（中间没串阻）。
+⇒ U2 这一版只把 PA10 设成输入上拉（收）。
+★ 2026-12-20：**U1 的读数版固件已经写好了**（`../chain-iap` 的 `build/u1-master.hex`，见那份 README §11.6）——
+它 `link_tx_mask(PIN_TX_SOLO)` = **只驱动 PD2**，`PD5/PD6` 让给 USART1 ⇒ 对顶问题没有了，
+那时就可以（但**目前还没什么要发的**）调 `usart1_tx_enable()` ✓
 
-### 怎么验（U1 还没改也能验：**电脑当「假 U1」**）
+### 怎么验（两条路都能验）
 
 `px_feed()` 这个解析器有**两个**字节来源：`USART1 RX`（U1）和 **`USB-CDC EP2 OUT`（电脑）**。
-所以 U1 没换固件之前，直接让电脑灌一帧读数：
+- **A. 电脑当「假 U1」**（不用改 U1 就能验）：
+
 
 ```bat
 py -X utf8 hardware\pixel\tools\cdc_send.py                :: 发「从左到右渐亮」那一张
@@ -290,13 +293,18 @@ py -X utf8 hardware\pixel\tools\cdc_send.py --pattern rand --n 5 --interval 1
 帧本身自检（不接板子）：`--pattern ramp` 发出去的应当是
 `AA 55 40 40 00 04 08 0C … FC <CRC>`。
 
+- **B. 真的 U1**（2026-12-20 起）：U1 烧 `../chain-iap/build/u1-master.hex`，
+  它每 ~0.7 s 从 USART1 推一帧 `0x40`（节点读数，见那份 README §11.6 / §5.6）；
+  U2 这边**一行都不用改** ⇒ 屏上的 8×8 和 `cdc_read.py` 收到的 64 个数就是**节点量到的场强** ✓
+  （⚠ 节点 bootloader 也要换新的 `chain-node.hex`，`APP_BASE` 改了）。
+
 ## 7. 已知限制 / 下一步
 
 1. **`USART1 ↔ U1`** 还剩两半：
-   - **U1 侧**（CH32V003）：加 USART1 从机（**链 TX 只留 PD2**，别再驱动 PD5/PD6），
-     把节点读数汇总成 `0x40` 帧喂给 U2 —— 之后 U2 侧**一行都不用改** ✓；
-   - **节点侧**（CH32V003）：`app.c` 现在只亮灯、**不测场强** ⇒ 把 `../min-bringup` 那套
-     ADC（`PD6`=A6、`PD5` 放电、16× 过采样、~180 Hz）搬进 app，并在链上被问到时回报档位。
+   - **U1 侧**（CH32V003）：★ 2026-12-20 已写 —— [`../chain-iap/README.md`](../chain-iap/README.md) **§11.6**，
+     产物 `build/u1-master.hex`（链 TX 只 PD2 ＋ USART1 推 `0x40` 帧 ＋ `READV` 问读数）；
+   - **节点侧**（CH32V003）：bootloader 里加 `READV` 应答（宽度编码 8 个脉冲）＋ `rc.c` 的 ADC 采样
+     —— 见 §5.6；`APP_BASE` 已 0x1000 → 0x1800 ⇒ 节点要重烧 `chain-node.hex`。
 3. **SPI1 用 DMA**（SPI1_TX = DMA1 通道 3）：现在是 CPU 一个字节一个字节怼进 SPI1_DATAR 的
    （18 MHz；局部刷新之后每轮通常只有几格 = 几 KB，先不急了）；上 DMA 之后顺手能把 SPI 提到 36 MHz。
 4. **字**：标题带还没写字（要一张 5×7 或 8×16 的点阵字库）。

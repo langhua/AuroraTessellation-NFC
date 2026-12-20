@@ -18,6 +18,7 @@
 #include "regs.h"
 #include "chain.h"
 #include "ws2812.h"
+#include "rc.h"                        /* ★ 2026-12-20：读数回传要量线圈（PD6=ADC_IN6、PD5 放电）*/
 
 void flash_unlock(void);
 void flash_lock(void);
@@ -279,6 +280,66 @@ static void reverse_slot(uint8_t n, uint32_t rx_pin, uint8_t mine)
     link_tx_init();                /* 收回总线（推挽、空闲高）*/
 }
 
+/* ★★ 2026-12-20：`READV(index)` 的反向应答 —— **一个起始标记 ＋ 8 个数据脉冲**（宽度编码）
+ *
+ *   剧本（相对进入反向窗口的时刻 t0）：先等 `RV_DELAY_US`，然后
+ *      标记：低 `RV_MARK_US`(3 ms) → 高 `RV_GAP_US`(2 ms) →
+ *      数据：从 bit7 到 bit0，每位「低 0.5 ms（0）/ 1.5 ms（1）→ 高 2 ms」
+ *   只有**被点名的**那块（`named != 0`）照剧本驱动；别的块（以及被点名块在"不驱动"的空档）
+ *   照旧做「下游低 ⇒ 我把上游也拉低」的接力 ✓（只传不造）
+ *   ⇒ 主控那边只看**单个脉冲多宽**就能解码 —— 两块芯片的 SYSTICK 有误差也不怕 ✓（见 chain.h RV_*）
+ */
+static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
+{
+    uint32_t t0, dt;
+    uint32_t next = RV_DELAY_US;          /* 剧本里下一个跳变点（相对 t0）*/
+    int seg = 0;                          /* 0 = 还没发 ｜ 1 = 标记 ｜ 2..17 = 数据位 / 空档 */
+    int sched = 0;                        /* 剧本要求现在是不是低 */
+    int applied = 0;                      /* 引脚现在实际是不是低 */
+    int want;
+
+    link_tx_release();
+    link_rx_low(0);
+    t0 = SYSTICK_CNTL;
+
+    while ((uint32_t)(SYSTICK_CNTL - t0) < RV_TOTAL_US) {
+        dt = (uint32_t)(SYSTICK_CNTL - t0);
+
+        if (named != 0u && dt >= next) {
+            if (seg == 0) {                              /* 起始标记 */
+                sched = 1;
+                next = dt + RV_MARK_US;
+                seg = 1;
+            } else if (seg <= 16) {                      /* 1,3,5…15 = 数据位 ｜ 2,4…16 = 空档 */
+                if ((seg & 1) != 0) {
+                    uint32_t bitsh = (uint32_t)(8 - (seg + 1) / 2);   /* seg=1→bit7 … seg=15→bit0 */
+
+                    sched = 1;
+                    next = dt + (((value >> bitsh) & 1u) ? RV_LOW1_US : RV_LOW0_US);
+                } else {
+                    sched = 0;
+                    next = dt + RV_GAP_US;
+                }
+                seg++;
+            } else {
+                sched = 0;
+            }
+        }
+
+        want = sched;
+        if ((GPIOD_INDR & (1u << PIN_TX)) == 0u) {       /* 下游被拉低 ⇒ 接力 */
+            want = 1;
+        }
+        if (want != applied) {
+            applied = want;
+            link_rx_low(want);
+        }
+    }
+    link_rx_low(0);
+    link_rx_init(rx_pin);
+    link_tx_init();
+}
+
 void main(void)
 {
     uint8_t payload[CH_MAX_PAYLOAD];
@@ -304,7 +365,9 @@ void main(void)
         for (;;) {
         }
     }
+    link_tx_mask(PIN_TX_SOLO);         /* ★ 只驱动 PD2 —— PD5/PD6 是线圈采样脚（rc.c）✓ */
     link_tx_init();
+    rc_init();                         /* ★ 线圈采样（PD5 开漏放电 / PD6 = A6）—— READV 时用 */
     rx_pin = pick_rx_pin();            /* PC0…PC5 谁有活动用谁 ✓（默认 PC1）*/
     link_rx_init(rx_pin);
     blink_alt(rx_pin);                 /* 用了备用脚 ⇒ 闪黄（次数 = 脚号 + 1）*/
@@ -452,6 +515,18 @@ void main(void)
             if (plen >= 1u) {
                 uint8_t mine = (iap_ok != 0u && payload[0] == my_index) ? 1u : 0u;
                 reverse_slot(payload[0], rx_pin, mine);
+            }
+        } else if (cmd == CH_CMD_READV) {
+            /* ★ 2026-12-20：**读数回传** —— 被点名的量一次线圈（12-bit → 8-bit）再在反向时隙
+             *   用 8 个脉宽发回来；没被点名的只做「低脉冲接力」✓ */
+            if (plen >= 1u) {
+                uint8_t mine = (payload[0] == my_index) ? 1u : 0u;
+                uint8_t v = 0u;
+
+                if (mine != 0u) {
+                    v = (uint8_t)(rc_read12() >> 4);
+                }
+                reverse_readv(mine, v, rx_pin);
             }
         } else if (cmd == CH_CMD_REPORT) {
             /* 主控汇总的应答位图：我的位是 1 ⇒ 它确实收到我的应答 ⇒ 跳 app（洋红）*/

@@ -18,8 +18,15 @@
 #include "chain.h"
 
 /* ★ 2026-12-17 晚：TX 改成**多只 PD 脚一起驱动**（PD0 / PD2…PD7，PD1 = SWIO 不碰 ✓）
- *   掩码在 chain.h 的 `PIN_TX_MASK`（缘由见那里的长注释）*/
-#define TX_MASK       PIN_TX_MASK
+ *   掩码在 chain.h 的 `PIN_TX_MASK`（缘由见那里的长注释）
+ * ★★ 2026-12-20：改成**变量** —— 主板（U1）和节点上 PD5/PD6 都另有用途（USART1 / ADC），
+ *   要在 `link_tx_init()` 之前调 `link_tx_mask(PIN_TX_SOLO)` 只留 PD2 ✓ */
+static uint32_t tx_mask = PIN_TX_MASK;
+
+void link_tx_mask(uint32_t mask)
+{
+    tx_mask = mask;
+}
 
 /* ★ 2026-12-17：RX 脚不再写死 —— `link_rx_init(pin)` 设 `rx_mask`，节点开机时自己挑
  *   （PC1 / PC2 / PC4 三只里谁有信号用谁 ✓ 见 node_boot.c 的 `pick_rx_pin()`）*/
@@ -85,28 +92,28 @@ void link_tx_init(void)
     (void)RCC_APB2PCENR;
 
     for (i = 0u; i < 8u; i++) {                 /* 掩码里每只脚都设成推挽输出 50 MHz */
-        if ((TX_MASK & (1u << i)) != 0u) {
+        if ((tx_mask & (1u << i)) != 0u) {
             GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(i)))
                         | (GPIO_CFG_OUT_PP_50M << GPIO_CFG_SHIFT(i));
         }
     }
-    GPIOD_BSHR = TX_MASK;          /* 空闲 = 高 */
+    GPIOD_BSHR = tx_mask;          /* 空闲 = 高 */
 }
 
 void tx_byte(uint8_t b)
 {
     uint32_t i;
 
-    GPIOD_BCR = TX_MASK;           /* 起始位：低 12 µs */
+    GPIOD_BCR = tx_mask;           /* 起始位：低 12 µs */
     wait_ticks(W_START);
-    GPIOD_BSHR = TX_MASK;
+    GPIOD_BSHR = tx_mask;
     wait_ticks(W_START_GAP);
 
     for (i = 0u; i < 8u; i++) {
         uint32_t w = (b & 0x80u) ? W_ONE : W_ZERO;
-        GPIOD_BCR = TX_MASK;
+        GPIOD_BCR = tx_mask;
         wait_ticks(w);
-        GPIOD_BSHR = TX_MASK;
+        GPIOD_BSHR = tx_mask;
         wait_ticks(W_BIT - w);
         b = (uint8_t)(b << 1);
     }
@@ -136,7 +143,7 @@ void link_tx_release(void)
     uint32_t i;
 
     for (i = 0u; i < 8u; i++) {
-        if ((TX_MASK & (1u << i)) != 0u) {
+        if ((tx_mask & (1u << i)) != 0u) {
             GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(i)))
                         | (GPIO_CFG_IN_PU << GPIO_CFG_SHIFT(i));
         }
