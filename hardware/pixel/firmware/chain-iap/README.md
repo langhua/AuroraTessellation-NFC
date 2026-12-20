@@ -579,7 +579,7 @@ ws2812 模式**，不用 `--proto chain`）能直接读出每一帧 RGB：
 
 | 区 | 地址 | 大小 | 内容 |
 |---|---|---|---|
-| bootloader | `0x0000`–`0x17FF` | **6 KB** | `chain-node.hex`（实测文本段 **5912 B**）|
+| bootloader | `0x0000`–`0x17FF` | **6 KB** | `chain-node.hex`（实测文本段 **5924 B**）|
 | 应用区 | `0x1800`–`0x3FBF` | ≈10 KB | app（本次 668 B → 补到 **704 B = 11 页**）|
 | 元数据页 | `0x3FC0`–`0x3FFF` | 64 B | `magic` + `len` + `crc16`（bootloader 用）|
 
@@ -620,6 +620,13 @@ ws2812 模式**，不用 `--proto chain`）能直接读出每一帧 RGB：
   （那 80 ms 里节点在 `reverse_readv()` 的死循环里，**根本没收帧**）⇒ 白丢一轮 ⇒ 隔一块才回一次
   （单节点 = 每 2 轮才有 1 次读数）✗；
 - **空位置**（没等到标记）⇒ 只等 5 ms 就过（8 个位置里 7 个是空的）⇒ 一轮 ≈ **0.5 s**（原来 1.06 s）。
+
+> ★★ **2026-12-21 凌晨（`_work/la/iap-master1node.sr` 抓包）—— 节点「放开总线」其实是把线拉死成低**
+> `link_rx_low(0)` 只把 `GPIOC_CFGLR` 切到 `IN_PU`，**没写 `GPIOC_BSHR`** —— F1 那套 GPIO 的
+> 「输入上拉/下拉」是同一个 `CNF=10`，靠 **ODR** 选（`ODR=1` 上拉、`ODR=0` **下拉**）⇒ ODR 还是 0
+> ⇒ 节点一进 `reverse_readv()`（80 ms）就把 DATA 线拉低 ⇒ 主控 `get_pulse()` 量到的是上限 8 ms
+> ⇒ 标记照过、8 位全判 1 ⇒ 帧里 **`readings[0..7]` 全是 `0xFF`**（CRC 还是对的 ✓）。
+> 修：`GPIOC_BSHR = rx_mask;` 再切 `IN_PU`（`link_tx_release()` 也补 `GPIOD_BSHR = tx_mask`）✓
 
 **★★ 节点固件现在「一份固件两种身份」**（2026-12-20 晚二改，用户要的）：
 
@@ -679,15 +686,15 @@ cd hardware\pixel\firmware\chain-iap
 build.bat                     :: 找 MounRiver 自带 gcc + make，产出 build\*.hex
 ```
 
-产物：`build/chain-node.hex`（**5912 B** 文本段，bootloader 区 6 KB）、
+产物：`build/chain-node.hex`（**5924 B** 文本段，bootloader 区 6 KB）、
 `build/chain-master.hex`（2768 B，IAP 刷机版，内嵌 704 B 镜像）、
-**`build/u1-master.hex`（2436 B，★ 2026-12-20 加：U1 读数版，见 §11.6）**、
+**`build/u1-master.hex`（2448 B，★ 2026-12-20 加：U1 读数版，见 §11.6）**、
 `build/chain-app.bin`（668 B → 补到 704 B）、`build/app_img.h`（生成物）。
 （★ 2026-12-17 晚：app 加了「刚被刷过 ⇒ 洋红」后从 628 → **668 B** ⇒ 镜像 640 → **704 B = 11 页** ✓；
 再往后 node 因「TX 7 脚并行」「扫描 300 ms×10 轮」「闪灯延时缩短」→ 3236 B；
 加「位置枚举 + 回读」→ 3728 B；★ 2026-12-20 加 `rc.c`（线圈 ADC）＋ `READV` ⇒ 4752 B；
-再往后「灯显示读数 ＋ 单板/链上两份身份（`sa_*` / `cm_*`）」⇒ **5912 B** ⇒
-bootloader 区 4 KB → **6 KB**（`APP_BASE` 0x1000 → 0x1800）｜master 2768 B｜u1-master 2436 B）
+再往后「灯显示读数 ＋ 单板/链上两份身份（`sa_*` / `cm_*`）」⇒ **5924 B** ⇒
+bootloader 区 4 KB → **6 KB**（`APP_BASE` 0x1000 → 0x1800）｜master 2780 B｜u1-master 2448 B）
 
 ### 7.1 ★ 链长上限与预算（2026-12-17 晚 加 ✓）
 
@@ -998,9 +1005,9 @@ U1 那块 CH32V003 现在要干两件事：**链主控**（`PD2` 出链波形）
 
 | | |
 |---|---|
-| 源 / 产物 | [`src/master_uart.c`](src/master_uart.c) ⇒ `build/u1-master.hex`（**2436 B**）|
+| 源 / 产物 | [`src/master_uart.c`](src/master_uart.c) ⇒ `build/u1-master.hex`（**2448 B**）|
 | 链 TX | `link_tx_mask(PIN_TX_SOLO)` = **只驱动 PD2** —— `PD5`/`PD6` 现在是 USART1（`PD5`=TX → U2.PA10、`PD6`=RX ← U2.PA9）|
-| USART1 | **115200 8N1**（CH32V003 不配 PLL ⇒ HCLK = HSI 24 MHz ⇒ `BRR = 208` ⇒ 实际 115385，+0.16% ✓）|
+| USART1 | **115200 8N1**（★ 2026-12-21 凌晨抓包实测：**CH32V003 复位后 HCLK = 8 MHz**（不是 24 MHz）⇒ `BRR = 8000000/115200 = 69` ⇒ 实际 115 942，+0.64% ✓；原来写 208 ⇒ 实际 38 461 ✗）|
 | 每轮 | `ENUM(0)`（上电第一次 ＋ 每 20 轮 ＋ **连着 2 轮一个节点都没回**就重发）→ 对 `index = 0…7` 各发一次 `READV`｜采样 8 个脉宽 → 拼 **`AA 55 40 40` ＋ 64 B ＋ CRC8** 从 USART1 推给 U2 → 等 100 ms |
 | 节奏 | 一轮 ≈ **0.5 s**（有节点答的 ≈ 120 ms／空位置 ≈ 56 ms，见 §5.6）|
 | 不做什么 | **不刷机**（节点早就烧好了）；`chain-master.hex` 那份 IAP 版留着不动 ✓ |

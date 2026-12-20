@@ -142,6 +142,7 @@ void link_tx_release(void)
 {
     uint32_t i;
 
+    GPIOD_BSHR = tx_mask;          /* ★ 先把 ODR 置 1 —— `IN_PU` 要靠它才是**上拉**（见 `link_rx_low` 的注释）*/
     for (i = 0u; i < 8u; i++) {
         if ((tx_mask & (1u << i)) != 0u) {
             GPIOD_CFGLR = (GPIOD_CFGLR & ~(0xFu << GPIO_CFG_SHIFT(i)))
@@ -158,6 +159,16 @@ void link_rx_low(int on)
         GPIOC_BCR = rx_mask;                    /* 先写 0 ⇒ 一开开漏就是低 */
         GPIOC_CFGLR = (GPIOC_CFGLR & ~(0xFu << sh)) | (GPIO_CFG_OUT_OD_2M << sh);
     } else {
+        /* ★★ 2026-12-21 凌晨（抓包抓到的真凶）：**`IN_PU` 要 ODR=1 才是上拉**
+         *   F1 那套 GPIO 里「输入上拉／下拉」是**同一个** `CNF=10`，靠 **ODR** 选：
+         *     ODR=1 ⇒ 上拉 ｜ ODR=0 ⇒ **下拉**
+         *   这里原来只改 `CFGLR`、不写 `BSHR` ⇒ ODR 还是 0（复位值／上次拉低留下的 0）
+         *   ⇒ 所谓「放开总线」其实把**总线拉死成低** ✗
+         *   后果（`_work/la/iap-master1node.sr` 实测）：主控 `get_pulse()` 看到「一直低」⇒
+         *     量到的宽度全是上限 8 ms ⇒ 起始标记照样过（8000 > 2200）、8 位全判 1
+         *     ⇒ `readings[0..7]` 全是 **0xFF**（帧里 `AA 55 40 40` 后头 8 个 FF ＋ 其余 00，CRC 还是对的 ✓）
+         *   ⇒ 必须先把 ODR 置 1 再切到 `IN_PU` ✓ */
+        GPIOC_BSHR = rx_mask;
         GPIOC_CFGLR = (GPIOC_CFGLR & ~(0xFu << sh)) | (GPIO_CFG_IN_PU << sh);
     }
 }

@@ -46,8 +46,12 @@ static void uart_init(void)
                 | ((uint32_t)GPIO_CFG_IN_PU << GPIO_CFG_SHIFT(6));       /* PD6 = RX（上拉）*/
     GPIOD_BSHR = (1u << 6);
 
-    USART1_BRR   = 24000000u / 115200u;      /* ★ CH32V003 **不配 PLL ⇒ HCLK = HSI = 24 MHz**；
-                                              *   24e6/115200 = 208.33 ⇒ 208 ⇒ 实际 115385（+0.16% ✓）*/
+    /* ★★ 2026-12-21 凌晨（抓包实测）：**CH32V003 复位后 HCLK = 8 MHz，不是 24 MHz** ——
+     *   原来写 `24000000/115200 = 208` ⇒ 实际波特率 38 461（`_work/la/iap-master1node.sr` 量出来
+     *   的位宽 = 25.96 µs ✓）⇒ U2 按 115200 收 = 全是垃圾 ✗
+     *   旁证：SYSTICK ≈ 1 MHz（= HCLK/8）、`ws2812_gpio.c` 实测 1 nop ≈ 0.125 µs（= 8 MHz）✓
+     *   8e6/115200 = 69.44 ⇒ **69** ⇒ 实际 115 942（+0.64%，UART 容差 ±3.5% ⇒ 够用 ✓）*/
+    USART1_BRR   = 8000000u / 115200u;
     USART1_CTLR1 = USART_CTLR1_UE | USART_CTLR1_TE;
 }
 
