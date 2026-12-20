@@ -20,6 +20,12 @@
 
 ## 2. 接线（和主板图逐脚一致）
 
+★ 图：**主板 ＋ 1 个节点（只接一块像素台架）** = [`pixel-main1node-breadboard.fzz`](../../pixel-main1node-breadboard.fzz)
+（预览 `pixel-main1node-breadboard_preview.png`，生成器 [`build_main1node_bb.py`](../../build_main1node_bb.py)）——
+上面写着中文标注（主控 U2 / 链主控 U1 / 屏 LCD1 / 节点 / 线圈 L1 / 1010 灯 / 3P 线）。
+只看主板那张 = [`pixel-main-breadboard.fzz`](../../pixel-main-breadboard.fzz)。
+
+
 | 屏 `LCD1` 脚（`connectorN`）| nano 脚 | 用来干什么 |
 |---|---|---|
 | `connector0` `GND` | —— | `24J → 24Z` 进 Z 轨 |

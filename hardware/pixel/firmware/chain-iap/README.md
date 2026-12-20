@@ -863,6 +863,14 @@ CH32V003：**16 KB Flash ／ 2 KB SRAM**（48 MHz，**无 DMA**）
 图：[`pixel-main-breadboard.fzz`](../../pixel-main-breadboard.fzz)（预览 `pixel-main-breadboard_preview.png`）｜
 生成器 [`build_main_bb.py`](../../build_main_bb.py)｜判据 [`pixel_main_nets.py`](../../pixel_main_nets.py)
 
+★ **2026-12-20 又出了一张「主板 ＋ 1 个节点」的台架图**：
+[`pixel-main1node-breadboard.fzz`](../../pixel-main1node-breadboard.fzz)（预览 `pixel-main1node-breadboard_preview.png`，
+生成器 [`build_main1node_bb.py`](../../build_main1node_bb.py)）——
+主板这张（U2 主控 ＋ U1 链主控 ＋ 屏）**原样** ＋ 一块**像素台架**（`../pixel-breadboard116.fzz`：
+线圈 L1 ＋ D3 ＋ R1/C1 ＋ CH32V003 ＋ 1010 灯），中间只接**一根 3P 线**（主板 `J3` → 节点 `J1`）。
+图上直接写了中文标注（主控 U2 / 链主控 U1 / 屏 LCD1 / 节点 / 线圈 L1 / 节点 MCU / 1010 灯 / 3P 线）⇒
+「只接一个 node」看这张就够 ✓（§11.6 的判据用它）。
+
 = §10 那张「主控 + 配电」**＋ 1.9″ 屏**（`pixel-master-breadboard.fzz` / `pixel-display-breadboard.fzz`
 两张台架图原样留着 ✓）。
 
