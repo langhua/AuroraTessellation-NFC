@@ -1028,3 +1028,30 @@ U1 那块 CH32V003 现在要干两件事：**链主控**（`PD2` 出链波形）
 ⚠ **先决条件**：节点的 bootloader 也要换成这一版（`chain-node.hex`，**`APP_BASE` 0x1000 → 0x1800**，
 `READV` 是在 bootloader 里实现的）⇒ **每颗节点都要用 WCH-LinkE 重烧一次**。
 （烧完它们会停在 bootloader ＝ 正好听主控的话；要再跑 app 就用 `chain-master.hex` 再 IAP 一遍。）
+
+### 11.7 ★★ 台架 116 的接线坑：`LED2` 的 **DO 脚**把链 DATA 拉死在 0 V（2026-12-21 抓到 ✓）
+
+**现象**：U1/U2 都对了（波特率、`IN_PU`+`BSHR` 都修了），可 U2 屏上一直是**假模板**、
+`cdc_read.py` 的 `readings[0..7]` 全是 `0xFF`，节点也从不被 `ENUM`。万用表（节点**单独**上电）：
+`N_J1.3` 对 GND ＝ **0.267 V**（本该 ≈ 5 V 上拉）。
+
+**原因**：`LED2`（WS2812B-1010）的 4 只脚在 `pixel-breadboard116.fzz` 里是
+`connector0=DO@pin38F`、`connector1=GND@pin38E`、`connector2=DI@pin40E`、`connector3=VDD@pin40F`；
+而 **`pin38F` 和 `pin38J`（`J1.3` = 链 DATA）在同一条 38 列 `F–J` 铜片上** ⇒
+`DO`（级联输出，空闲输出**低**）把整条 DATA 线一直压在 0 V ✗：
+
+| 谁 | 后果 |
+|---|---|
+| 主控 `get_pulse()` | 量到上限 8 ms ⇒ 起始标记过、8 位全判 1 ⇒ 读数 **`FF`** |
+| 节点 `PC1` | 永远读不到帧 ⇒ 从不被 `ENUM` ⇒ 灯只显示单板那套 |
+| 万用表 | `J1.3 = 0.267 V`（≈ DO 的 VOL ✓ 就是它压的）|
+
+**修**（图 ＋ 实板各一步）：
+- 实板：**把 `LED2` 的 DO 脚拔出来别插**（`DO` 是级联输出，本设计不用它）—— 其余一个不动 ✓
+- 图：[`fix_led_do_float.py`](../../fix_led_do_float.py) 删掉 `LED2.connector0 ↔ pin38F` 那条连接
+  （`pixel-breadboard116.fzz`；`pixel-main1node-breadboard.fzz`、`pixel-system-breadboard.fzz`
+  跟着重生成 ✓）—— 为什么不是"把灯挪 3 列"：116 上没空位（`LED2` 本体 2.4 列宽，41/43 压 `R7`＋
+  `LINK1`，49/51 只有 1.3 列，1…9 全在 `L1` 底下 ✗，见 docstring）。
+
+**判据**：拔掉 DO 后 `N_J1.3` 应回到 **≈ 5 V**（R2 上拉）⇒
+U2 屏第 0 格开始随场强变、`cdc_read.py` 只有第 1 个数有值、节点灯与屏同色 ✓。
