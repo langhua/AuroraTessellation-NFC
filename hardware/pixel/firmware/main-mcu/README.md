@@ -12,7 +12,8 @@
 | ✅ 做 | **SPI1 + ST7789 初始化**；屏现在画的是 **USB SETUP 日志屏**（2026-12-20 晚临时占位，见 §6.1）＋ 左上角 1 Hz 心跳点。**假数据 8×8 热力图**那一屏先让位，CDC 通了就换回来（`band_of()`/`BAND`/`GRID_*` 都还在）|
 | ✅ 做（2026-12-20 加）| **USB-CDC**：电脑上多一个 COM 口，每 0.5 s 上报 **64 字节**（8×8，行优先）—— 数据这一版还是假的 |
 | ✅ 顺带 | **PLL 144 MHz**（HSE 8 MHz × 18）＋ USBCLK = PLL/3 = **48 MHz**（USBFS 必须，不做它 USB 根本不工作）；SPI1 改 /8 = 18 MHz |
-| ✗ 不做（下一步）| `USART1 ↔ U1`（收回读 / 发颜色帧）、SPI1 用 DMA、中文字库、真读数 |
+| ✅ 做（2026-12-20 加）| **USART1 ↔ U1**：收 64 字节读数帧（`AA 55 40 40 … CRC8`），屏和 USB 都换成**真读数** —— 见 **§6.2**（这一版只做「收」，TX 等 U1 换固件）|
+| ✗ 不做（下一步）| U1/节点的固件（链上汇总读数 / 节点 ADC 测场强）、发颜色帧、SPI1 用 DMA、中文字库 |
 
 ★ 为什么先点屏：屏那 6 根信号是 2026-12-20 刚按 A15（线距 2.54 mm）重排走线的
 （见 [`../chain-iap/README.md`](../chain-iap/README.md) §11.1），**点得亮 = 那 6 根接对了** ✓。
@@ -250,20 +251,64 @@ py -X utf8 hardware\pixel\tools\cdc_read.py --ports    :: 先看看串口都在�
 | COM 口有、但一个字节都没有 | `usb_cdc_ready()`（`dev_cfg`）置上了吗？`tx_busy` 卡住了吗（主机不读就走不动）|
 | 收到的不是 64 的倍数 / 乱 | 主机那侧要攒满 64 才切（`cdc_read.py` 已经是 ✓）|
 
+## 6.2 `USART1 ↔ U1`（2026-12-20 加：这一版**只做「收」**）
+
+| 项 | 值 |
+|---|---|
+| 接线 | `PA9` = USART1_TX → `U1.PD6`｜`PA10` = USART1_RX ← `U1.PD5` |
+| 参数 | **115200 8N1**（144 MHz / 115200 = **1250**，整除、零误差 ✓）|
+| RX | **中断 ＋ 256 B 环形缓冲**（主循环 20 ms 一轮，靠轮询 `RXNE` 会丢字节 ✗）；向量表脚标 **53** ＝ `USART1_IRQn` ✓ |
+| 帧 | 和链上**同一套**：`[0xAA][0x55][CMD][LEN][payload×LEN][CRC8]`（CRC8 = poly 0x07、初值 0，覆盖 CMD/LEN/payload）|
+| 命令 | `0x40` 读数：载荷 **64 B** = 8×8 读数，行优先，一字节一格（0…255）|
+| 显示 | 读数 → 档位 = `v*6 >> 8`（0…42→0、…、214…255→5）；屏按档上色、USB 上报**原始 64 个数** |
+| 没有读数时 | 还是**假模板**（`band_of()`：中央强、边缘弱）⇒ 屏上"还是那张假图" = 还没收到任何读数帧 ✓ |
+
+### ⚠ 这一版**故意不开 TX**（PA9 保持输入）
+
+U1（CH32V003）现在烧的还是 `chain-master.hex`，它 `chain.h` 的 `PIN_TX_MASK` 把
+**PD0/PD2…PD7 七个脚一起当链 TX 推挽驱动** —— 其中 **PD5/PD6 正是接 U2 的 PA10/PA9 那两根线** ✗。
+U2 要是把 PA9 也设成复用推挽，两头就在同一根线上对顶（中间没串阻）。
+⇒ 现在只把 PA10 设成输入上拉（收）；**等 U1 换成「只有 PD2 出链波形 ＋ USART1 从机」的新固件**，
+再调 `usart1_tx_enable()` ✓（代码已经在 `usart1.c` 里备好）
+
+### 怎么验（U1 还没改也能验：**电脑当「假 U1」**）
+
+`px_feed()` 这个解析器有**两个**字节来源：`USART1 RX`（U1）和 **`USB-CDC EP2 OUT`（电脑）**。
+所以 U1 没换固件之前，直接让电脑灌一帧读数：
+
+```bat
+py -X utf8 hardware\pixel\tools\cdc_send.py                :: 发「从左到右渐亮」那一张
+py -X utf8 hardware\pixel\tools\cdc_send.py --pattern dot  :: 只有右下角亮
+py -X utf8 hardware\pixel\tools\cdc_send.py --pattern rand --n 5 --interval 1
+```
+
+判据（三条同时）：
+1. **屏上 8×8 变成那张图**（`--pattern grad` ⇒ 每行从左到右 黑→蓝→青→绿→橙→红 渐亮）；
+2. `cdc_read.py` 收到的 64 个数**和 `cdc_send.py` 发的完全一样**（屏和 USB 同源 ✓）；
+3. 屏只在**变了的格子**上动作（局部刷新，不闪）。
+
+帧本身自检（不接板子）：`--pattern ramp` 发出去的应当是
+`AA 55 40 40 00 04 08 0C … FC <CRC>`。
+
 ## 7. 已知限制 / 下一步
 
-1. **`USART1 ↔ U1`**（`PA9`=TX → `U1.PD6`、`PA10`=RX ← `U1.PD5`）：收 64 个节点的读数、
-   发颜色帧 —— 之后**屏上的 8×8 和 USB 报的 64 字节就都是真数据**（现在两边是同一个假模板）。
-2. **SPI1 用 DMA**（SPI1_TX = DMA1 通道 3）：现在是 CPU 一个字节一个字节怼进 SPI1_DATAR 的
+1. **`USART1 ↔ U1`** 还剩两半：
+   - **U1 侧**（CH32V003）：加 USART1 从机（**链 TX 只留 PD2**，别再驱动 PD5/PD6），
+     把节点读数汇总成 `0x40` 帧喂给 U2 —— 之后 U2 侧**一行都不用改** ✓；
+   - **节点侧**（CH32V003）：`app.c` 现在只亮灯、**不测场强** ⇒ 把 `../min-bringup` 那套
+     ADC（`PD6`=A6、`PD5` 放电、16× 过采样、~180 Hz）搬进 app，并在链上被问到时回报档位。
+3. **SPI1 用 DMA**（SPI1_TX = DMA1 通道 3）：现在是 CPU 一个字节一个字节怼进 SPI1_DATAR 的
    （18 MHz；局部刷新之后每轮通常只有几格 = 几 KB，先不急了）；上 DMA 之后顺手能把 SPI 提到 36 MHz。
-3. **字**：标题带还没写字（要一张 5×7 或 8×16 的点阵字库）。
-4. **USB 只做了「上报」**：EP2 OUT 收得到但没解析（主机发命令还没做）。
-5. **`delay_ms` 的口径**：照 WCH 自己 `Debug/debug.c` 的写法（SysTick 比较模式，
+4. **字**：标题带还没写字（要一张 5×7 或 8×16 的点阵字库）。
+5. **USB 的「收」已经用起来了**（EP2 OUT → 环形缓冲 → `px_feed()`，见 §6.2），
+   但**还没有命令**：现在只认 `0x40` 读数帧。要加"主机发命令/配置"就在 `pixlink.c` 的 `dispatch()` 里加 case。
+6. **`delay_ms` 的口径**：照 WCH 自己 `Debug/debug.c` 的写法（SysTick 比较模式，
    `p_ms = SystemCoreClock / 8000`）。现在是 `g_sysclk_hz`（`clk_init_144()` 改成 144 MHz，
    失败就留在 8 MHz）—— ★ 2026-12-20 已修掉「CNT 不清零 ⇒ 延时永远跑满 guard（~190 ms）」那个坑
    （见 §6.1 第七颗坑）；修完帧周期应当 ~0.57 s。
-6. ⚠ **PLL 成不成要在真机确认**：`clk_init_144()` 返回 0（HSE 没起振）时会**悄悄退回 8 MHz** ——
+7. ⚠ **PLL 成不成要在真机确认**：`clk_init_144()` 返回 0（HSE 没起振）时会**悄悄退回 8 MHz** ——
    屏照常亮（SPI 变 1 MHz，慢但不黑），但 USB 一定不通 ⇒ 见 §6 排错第 1 行。
+8. ⚠ **U1 换新固件之前别调 `usart1_tx_enable()`**（理由见 §6.2：PA9↔PD6 会跟 U1 的链 TX 对顶）。
 
 ## 8. 文件
 
@@ -271,11 +316,15 @@ py -X utf8 hardware\pixel\tools\cdc_read.py --ports    :: 先看看串口都在�
 main-mcu/
   Makefile / build.bat      编译
   ld/ch32v203c8t6.ld        64 KB Flash @0x0000_0000 ＋ 20 KB RAM @0x2000_0000
-  src/startup.S             最小启动（向量表 + .data/.bss + 跳 main）
-  src/regs.h                RCC（含 clk_init_144）/ GPIOA / SPI1 / SysTick / USBFS 寄存器 + delay_ms
+  src/startup.S             最小启动（向量表：53 = USART1、59 = USBHD，其余 trap）
+  src/regs.h                RCC / GPIOA（gpioa_cfg / gpioa_cfg_hi）/ SPI1 / USART1 / SysTick / USBFS + delay_ms
   src/st7789.h/.c           ST7789 驱动（初始化、set_window、fill_rect）
-  src/usb_cdc.h/.c          USBFS 设备：最小 CDC-ACM（描述符、EP0 控制传输、批量上报、SETUP 日志）
-  src/main.c                USB 诊断屏（状态方块 + SETUP 灯阵）+ 心跳 + 0.5 s 一次 USB-CDC 上报
+  src/usb_cdc.h/.c          USBFS 设备：最小 CDC-ACM（描述符、EP0、批量上报、EP2 OUT 环形缓冲、SETUP 日志）
+  src/usart1.h/.c           USART1：115200 8N1，RX 中断 + 256 B 环形缓冲（TX 备好但默认不开）
+  src/pixlink.h/.c          U1↔U2 帧解析（AA 55 CMD LEN payload CRC8），`px_feed()` 逐字节喂
+  src/main.c                20 ms 一轮：喂字节→0.5 s 一帧（屏局部刷新 + USB 上报）
 ```
 
-★ 电脑侧工具（在 `hardware/pixel/tools/`）：`check_usb_desc.py`（描述符自检）、`cdc_read.py`（收 64 字节）。
+★ 电脑侧工具（在 `hardware/pixel/tools/`）：
+`check_usb_desc.py`（描述符自检）、`cdc_read.py`（收 64 字节）、
+**`cdc_send.py`（当「假 U1」灌读数，验真数据上屏）**。

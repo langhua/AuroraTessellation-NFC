@@ -3,8 +3,8 @@
  *              那段搬运：这一版不写 Flash）
  *
  * ★ `mtvec = _start | 3`：整个固件链接在 0x0000_0000（CH32V203 的 Flash 在 0 处有别名）✓
- * ★ 向量表后面全填 `trap`（死循环）—— 这版不开任何中断；真进了 trap 就停在那儿，
- *   逻辑分析仪抓 SPI 会看到 CLK 不动 ⇒ 一眼看出"跑飞了"✓
+ * ★ 只填了两条中断：**53 = USART1**、**59 = USBHD**；其余全 `trap`（死循环）——
+ *   真进了 trap 就停在那儿，逻辑分析仪抓 SPI 会看到 CLK 不动 ⇒ 一眼看出"跑飞了"✓
  */
     .section .init, "ax", @progbits
     .globl  _start
@@ -23,8 +23,12 @@ _start:
     .rept   14
     .word   trap                       /* 2…15：核自己的异常 */
     .endr
-    .rept   43
-    .word   trap                       /* 16…58：WWDG(16) … USBWakeUp(58) */
+    .rept   37
+    .word   trap                       /* 16…52：WWDG(16) … USART1 之前 */
+    .endr
+    .word   usart1_isr                 /* 53 = USART1_IRQn ✓（2026-12-20 加）*/
+    .rept   5
+    .word   trap                       /* 54…58：USART2(54) … USBWakeUp(58) */
     .endr
     .word   usbhd_isr                  /* 59 = USBHD_IRQn ✓ */
     .rept   24

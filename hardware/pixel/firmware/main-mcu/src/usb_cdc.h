@@ -34,4 +34,10 @@ int  usb_cdc_ready(void);                                 /* 主机 SET_CONFIGUR
 int  usb_cdc_send(const uint8_t *buf, unsigned len);       /* len ≤ 64；0 = 忙 / 还没枚举好 */
 unsigned usb_cdc_rx_len(void);                            /* 上一次主机发来的字节数 */
 
+/* ★ 主机发来的字节（EP2 OUT）→ 环形缓冲，逐字节取出来喂 `px_feed()`。
+ *   电脑当「假 U1」灌读数走的就是这条路（`../tools/cdc_send.py`）*/
+int usb_cdc_rx_pop(uint8_t *out);                         /* 1 = 取到 1 字节 */
+extern volatile uint32_t usb_rx_cnt;                      /* 诊断：一共收到多少字节 */
+extern volatile uint32_t usb_rx_ovf;                      /* 诊断：环形缓冲满丢了多少字节 */
+
 #endif /* USB_CDC_H */

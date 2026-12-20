@@ -121,6 +121,25 @@ static uint8_t  scratch[8];
 static volatile uint8_t  tx_busy;        /* EP3 上已挂一包，等 IN 完成 */
 static volatile unsigned rx_len;         /* 主机发来的最近一包长度 */
 
+/* ★ 2026-12-20：EP2 OUT 的字节搬进环形缓冲（`px_feed()` 逐字节吃）——
+ *   电脑当「假 U1」时就是从这条路灌 64 字节读数进来（见 ../tools/cdc_send.py）*/
+#define USB_RX_RING 256u
+static volatile uint8_t  rx_ring[USB_RX_RING];
+static volatile uint16_t rx_head;
+static volatile uint16_t rx_tail;
+volatile uint32_t usb_rx_cnt;
+volatile uint32_t usb_rx_ovf;
+
+int usb_cdc_rx_pop(uint8_t *out)
+{
+    if (rx_tail == rx_head) {
+        return 0;
+    }
+    *out = rx_ring[rx_tail];
+    rx_tail = (uint16_t)((rx_tail + 1u) % USB_RX_RING);
+    return 1;
+}
+
 volatile uint32_t usb_reset_cnt;         /* 诊断：总线复位次数 */
 volatile uint32_t usb_setup_cnt;         /* 诊断：SETUP 包个数 */
 volatile uint8_t  usb_last_req = 0xFF;   /* 诊断：最后处理的那条 SETUP 的 bRequest */
@@ -346,7 +365,25 @@ void __attribute__((interrupt)) usbhd_isr(void)
             }
         } else if (token == UIS_TOKEN_OUT) {
             if (ep == 2u && (USBFS->INT_ST & UIS_TOG_OK)) {
-                rx_len = USBFS->RX_LEN;              /* 这一版不解析主机的命令 */
+                unsigned n = USBFS->RX_LEN;
+                unsigned i;
+
+                if (n > 64u) {
+                    n = 64u;
+                }
+                rx_len = n;
+                for (i = 0u; i < n; i++) {           /* ★ 搬进环形缓冲：主循环 20 ms 才来取一次，
+                                                      *   直接留在 ep2_buf 里会被下一包盖掉 ✗ */
+                    uint16_t nx = (uint16_t)((rx_head + 1u) % USB_RX_RING);
+
+                    if (nx == rx_tail) {
+                        usb_rx_ovf++;
+                    } else {
+                        rx_ring[rx_head] = ep2_buf[i];
+                        rx_head = nx;
+                        usb_rx_cnt++;
+                    }
+                }
             }
         }
         USBFS->INT_FG = UIF_TRANSFER;

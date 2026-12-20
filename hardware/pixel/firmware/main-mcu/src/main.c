@@ -1,8 +1,11 @@
 /*
  * main.c —— 主板主控 U2（CH32V203C8T6）固件
  *
- * ① 点亮 1.9″ 屏（SPI1）＋ ② **USB-CDC 上报 64 个读数**（2026-12-20 加 ✓，用户选「先做 CDC」）。
- * 数据这一版还是**假的**（8×8 的热力图模板），真读数要等 `USART1 ↔ U1` 那一版（README §6）。
+ * ① 点亮 1.9″ 屏（SPI1）＋ ② **USB-CDC 上报 64 个读数**（2026-12-20 ✓）
+ * ③ **USART1 ↔ U1**（2026-12-20 加）：收 `AA 55 40 40 <64 B> CRC8` 的读数帧，
+ *   屏上的 8×8 和 USB 上报的 64 字节就都换成**真读数**；还没收到读数时用**假模板**
+ *   （`band_of()` 那张"中央强、边缘弱"的图）先顶着 —— 所以「屏还是那张假图」= 还没收到读数 ✓
+ *   ★ 电脑可以**当假 U1**：`tools/cdc_send.py` 走 USB-CDC 灌同样的帧（`px_feed()` 同一个解析器）
  *
  * ★ 2026-12-20 晚：屏有一阵让给 **USB 诊断**（`draw_setup_log()`，`USB_DIAG_SCREEN = 1` 打开）——
  *   枚举卡死那一晚靠它定位（真元凶是 cfg_desc 字段错位，见 `usb_cdc.c`）。CDC 通了、热力图换回来了 ✓。
@@ -15,6 +18,8 @@
 #include "regs.h"
 #include "st7789.h"
 #include "usb_cdc.h"
+#include "usart1.h"
+#include "pixlink.h"
 
 #define BG          0x0000u          /* 黑 */
 #define HDR_BG      0x18E3u          /* 深灰（170×320 上沿那条标题带）*/
@@ -37,7 +42,7 @@ static const uint16_t BAND[6] = {
 #define CELL_H      34               /* 8 × 34 = 272，下面还剩 14 */
 #define GAP         1                /* 格子之间留 1 px 黑缝 */
 
-/* 8×8 里的某一格属于哪一档（0…5）—— 屏上的颜色和 USB 报出去的数是同一个值 ✓ */
+/* 8×8 里的某一格属于哪一档（0…5）—— **假模板**用（"中央强、边缘弱"那张图）*/
 static int band_of(int r, int c)
 {
     int dr = 2 * r - 7;
@@ -48,6 +53,13 @@ static int band_of(int r, int c)
     return (band < 0) ? 0 : band;
 }
 
+/* ★ 读数（0…255）→ 档位（0…5）：`v*6 >> 8` ⇒ 0…42→0、43…85→1…214…255→5
+ *   假模板那边 `band*51` 正好原路回来（51*6>>8=1、102→2…）✓ 两边口径一致 */
+static uint8_t band_of_val(uint8_t v)
+{
+    return (uint8_t)(((unsigned)v * 6u) >> 8);
+}
+
 /* ★ 2026-12-20 晚：屏暂时让给 **USB 诊断** 那一版已经用完（枚举已通 ✓），热力图换回来。
  *   要再看 SETUP 日志屏就把下面这个开关改成 1（`draw_setup_log()` 还在）。*/
 #define USB_DIAG_SCREEN 0
@@ -56,8 +68,6 @@ static int band_of(int r, int c)
  *   屏上「现在是什么」记在 `shown[][]`，每轮只重画**变了**的格子；
  *   背景 + 标题带 只在 `screen_init()` 里画一次，之后不再碰它（也就不闪了）。
  *   整屏重画 = 76 800 px = 153 KB 像素流 ≈ 70 ms，每 0.5 s 来一次，肉眼就是闪一下。
- *   假数据这一版其实一格都不会变 ⇒ 每轮 **0 字节**像素流 ✓
- *   （真读数上来之后，一轮通常也只跳几格。）
  */
 static uint8_t shown[8][8];                              /* 0xFF = 还没画过 */
 
@@ -74,13 +84,27 @@ static void screen_init(void)
     }
 }
 
+/* 当前这 64 个数（屏 + USB 上报共用）—— 收到读数帧就是真数据，否则是假模板 */
+static uint8_t readings[64];
+
+static void build_fake(void)
+{
+    int r, c;
+
+    for (r = 0; r < 8; r++) {
+        for (c = 0; c < 8; c++) {
+            readings[r * 8 + c] = (uint8_t)(band_of(r, c) * 51);
+        }
+    }
+}
+
 static void draw_changed_cells(void)
 {
     int r, c;
 
     for (r = 0; r < 8; r++) {
         for (c = 0; c < 8; c++) {
-            uint8_t b = (uint8_t)band_of(r, c);
+            uint8_t b = band_of_val(readings[r * 8 + c]);
 
             if (b != shown[r][c]) {
                 lcd_fill_rect(GRID_X + c * CELL_W, GRID_Y + r * CELL_H,
@@ -91,17 +115,20 @@ static void draw_changed_cells(void)
     }
 }
 
-
-/* 64 字节上报帧：行优先，一字节一格；这一版 = 档位 × 51（0 / 51 / 102 / 153 / 204 / 255）*/
-static void build_frame(uint8_t *out)
+/* 有新读数进来 ⇒ 换成真数据（`px_rd_ok` 变了就说明来了一帧）*/
+static uint32_t seen_rd;
+static int adopt_readings(void)
 {
-    int r, c;
+    unsigned i;
 
-    for (r = 0; r < 8; r++) {
-        for (c = 0; c < 8; c++) {
-            out[r * 8 + c] = (uint8_t)(band_of(r, c) * 51);
-        }
+    if (px_rd_ok == seen_rd) {
+        return 0;
     }
+    seen_rd = px_rd_ok;
+    for (i = 0u; i < 64u; i++) {
+        readings[i] = px_readings[i];
+    }
+    return 1;
 }
 
 /* ★ USB 状态方块（标题带右边那一颗，颜色就看这一段）—— 屏是唯一"不用电脑也能看"的诊断口 ✓
@@ -173,17 +200,19 @@ static void draw_setup_log(void)
 
 int main(void)
 {
-    uint8_t frame[64];
     uint16_t last_state = 0xFFFFu;
     uint16_t sc;
+    uint16_t tick = 0;
+    uint8_t b;
     int on = 0;
     int clk_ok;
 
     clk_ok = clk_init_144();                 /* HSE 8 MHz × 18 = 144 MHz，USBCLK = /3 = 48 MHz */
     lcd_init();
     usb_cdc_init();
+    usart1_init();
 
-    build_frame(frame);
+    build_fake();
 #if USB_DIAG_SCREEN
     lcd_fill(BG);                            /* 诊断屏还是整屏重画（只有调试时才开）*/
 #else
@@ -191,20 +220,33 @@ int main(void)
 #endif
 
     for (;;) {
-        (void)usb_cdc_send(frame, sizeof frame);   /* 没枚举好 / 上一包还没被读走 ⇒ 跳过 */
-#if USB_DIAG_SCREEN
-        draw_setup_log();
-#else
-        draw_changed_cells();                /* ★ 只画变了的那几格 */
-#endif
-        sc = usb_state_color(clk_ok);        /* 状态方块：颜色没变就别重画 */
-        if (sc != last_state) {
-            lcd_fill_rect(140, 3, 16, 16, sc);
-            last_state = sc;
+        /* ── 每一轮（20 ms）：把两个来源的字节都喂给同一个帧解析器 ── */
+        while (usb_cdc_rx_pop(&b)) {         /* 电脑当「假 U1」走这条 */
+            px_feed(b);
         }
-        lcd_fill_rect(GRID_X, 7, 10, 10, on ? RGB565(0xFF, 0xFF, 0xFF) : HDR_BG);
-        on = !on;
-        delay_ms(500);
+        while (usart1_rx_pop(&b)) {          /* U1（链主控）走这条 */
+            px_feed(b);
+        }
+
+        if (++tick >= 25u) {                 /* 25 × 20 ms = 0.5 s */
+            tick = 0;
+            (void)adopt_readings();          /* 有新读数就换成真数据（屏 + USB 一起换）*/
+            (void)usb_cdc_send(readings, sizeof readings);   /* 没枚举好/上一包没读完 ⇒ 跳过 */
+
+#if USB_DIAG_SCREEN
+            draw_setup_log();
+#else
+            draw_changed_cells();            /* ★ 只画变了的那几格 */
+#endif
+            sc = usb_state_color(clk_ok);    /* 状态方块：颜色没变就别重画 */
+            if (sc != last_state) {
+                lcd_fill_rect(140, 3, 16, 16, sc);
+                last_state = sc;
+            }
+            lcd_fill_rect(GRID_X, 7, 10, 10, on ? RGB565(0xFF, 0xFF, 0xFF) : HDR_BG);
+            on = !on;
+        }
+        delay_ms(20);
     }
     return 0;
 }

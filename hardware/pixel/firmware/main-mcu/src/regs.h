@@ -94,6 +94,8 @@ static inline int clk_init_144(void)
 #define GPIO_CFG_OUT_PP_50M   0x3u   /* MODE=11 CNF=00 ⇒ 推挽输出 50 MHz */
 #define GPIO_CFG_AF_PP_50M    0xBu   /* MODE=11 CNF=10 ⇒ 复用推挽 50 MHz */
 #define GPIO_CFG_IN_FLOAT     0x4u   /* MODE=00 CNF=01 ⇒ 浮空输入 */
+#define GPIO_CFG_IN_PU        0x8u   /* MODE=00 CNF=10 ⇒ 输入上拉（要 OUTDR 那一位置 1）*/
+#define GPIO_CFG_IN_PD        0x8u   /* 同上，OUTDR 那一位清 0 ⇒ 下拉 */
 
 /* ── SPI1（寄存器是 16 位的；偏奇数地址的 0x02 那半是保留）────────────────── */
 #define SPI1_BASE       0x40013000u
@@ -268,16 +270,55 @@ typedef struct {
 
 /* ── PFIC（中断使能）──
  *   USBHD_IRQn = **59** ⇒ IENR[1]（IRQn 32…63）bit 27 ⇒ 0xE000E100 + 4 ✓
+ *   USART1_IRQn = **53** ⇒ 同一个 IENR[1] 的 bit 21 ✓
  */
 #define PFIC_IENR1      REG32(0xE000E104u)
 #define USBHD_IRQ_BIT   (1u << (59u - 32u))
+#define USART1_IRQ_BIT  (1u << (53u - 32u))
 
-/* ── GPIO 小工具（只碰 GPIOA 的 pin 0…7 ⇒ 全在 CFGLR 里）──────────────────── */
+/* ── USART1（0x4001_3800）── U1（CH32V003 链主控）↔ U2 的连线：
+ *     PA9  = USART1_TX → U1.PD6
+ *     PA10 = USART1_RX ← U1.PD5
+ *   ⚠ 这一版固件**只开 RX**（PA9 保持输入）——理由见 usart1.c 的注释（U1 还是 chain-master.hex 时
+ *     PD5/PD6 被它当链 TX 推挽驱动，两头一起推会顶牛）。
+ */
+#define USART1_BASE     0x40013800u
+#define USART1_STATR    REG32(USART1_BASE + 0x00)
+#define USART1_DATAR    REG32(USART1_BASE + 0x04)
+#define USART1_BRR      REG32(USART1_BASE + 0x08)
+#define USART1_CTLR1    REG32(USART1_BASE + 0x0C)
+#define USART1_CTLR2    REG32(USART1_BASE + 0x10)
+#define USART1_CTLR3    REG32(USART1_BASE + 0x14)
+
+#define USART1_STATR_PE    0x0001u
+#define USART1_STATR_FE    0x0002u
+#define USART1_STATR_NE    0x0004u
+#define USART1_STATR_ORE   0x0008u
+#define USART1_STATR_IDLE  0x0010u
+#define USART1_STATR_RXNE  0x0020u
+#define USART1_STATR_TC    0x0040u
+#define USART1_STATR_TXE   0x0080u
+
+#define USART1_CTLR1_UE      0x2000u
+#define USART1_CTLR1_TXEIE   0x0080u
+#define USART1_CTLR1_TCIE    0x0040u
+#define USART1_CTLR1_RXNEIE  0x0020u
+#define USART1_CTLR1_TE      0x0008u
+#define USART1_CTLR1_RE      0x0004u
+
+/* ── GPIO 小工具（pin 0…7 在 CFGLR，pin 8…15 在 CFGHR）────────────────────── */
 static inline void gpioa_cfg(uint32_t pin, uint32_t nibble)
 {
     uint32_t sh = 4u * pin;
 
     GPIOA_CFGLR = (GPIOA_CFGLR & ~(0xFu << sh)) | ((nibble & 0xFu) << sh);
+}
+
+static inline void gpioa_cfg_hi(uint32_t pin, uint32_t nibble)
+{
+    uint32_t sh = 4u * (pin - 8u);
+
+    GPIOA_CFGHR = (GPIOA_CFGHR & ~(0xFu << sh)) | ((nibble & 0xFu) << sh);
 }
 
 static inline void gpioa_high(uint32_t pin) { GPIOA_BSHR = (1u << pin); }
