@@ -57,6 +57,13 @@
 #define RV_T_MARK_MIN 2200u        /* > 这么宽 ⇒ 是起始标记 */
 #define RV_T_ONE_MIN  1000u        /* 数据脉冲：> 这么宽 ⇒ 1，否则 0 */
 
+/* ★★ 2026-12-20 晚：**主控问完一块之后要等多久才能问下一块** —— 原来写死 `RV_TOTAL_US + 3 ms`
+ *   = 83 ms，比节点真正忙的时间短 ⇒ 下一个 `READV` **正好落在节点的反向窗口里**（那时它听不了）
+ *   ⇒ 白丢一轮 ⇒ 隔一块才回一次（单节点就是每 2 轮才有 1 次读数）✗
+ *   节点的忙时（从收到帧那一刻算）＝ 量线圈 ~8 ms ＋ 反向窗口 `RV_TOTAL_US` ＋ 灯显示 ~17 ms
+ *   ⇒ 主控给 `RV_TOTAL_US + 40 ms`（= 120 ms）✓ */
+#define RV_QUIET_US  (RV_TOTAL_US + 40000u)
+
 #define CH_PAGE       64u          /* fast 编程的页大小 = 64 B */
 #define CH_MAX_PAYLOAD (1u + CH_PAGE)
 

@@ -340,6 +340,30 @@ static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
     link_tx_init();
 }
 
+/* ★ 2026-12-20 晚：**节点灯直接显示读数**（这一版 bootloader 的灯只讲状态机，看不出场强）
+ *   `v` 就是 READV 回传的那个字节（= `rc_read12() >> 4`，1 单位 ≈ 19.5 mV）；
+ *   分档表照 `min-bringup/main.c`：500 / 800 / 1500 / 2500 / 3500 mV ⇒ v = 26 / 41 / 77 / 128 / 179 ✓
+ *   ⚠ 这里**不做零点跟踪**（bootloader 里没有滑动窗口那套）⇒ 只是"有场/多强"的粗指示 ✓
+ *   时长 15 ms：主控的 `RV_QUIET_US`(= 120 ms) 是照「量线圈 8 ＋ 窗口 80 ＋ 灯 17」留的 ✓ */
+static void led_band(uint8_t v)
+{
+    if (v < 26u) {                      /* < 500 mV：当没场 ⇒ 不亮（交给暗蓝）*/
+        return;
+    }
+    if (v < 41u) {
+        led(0u, 0u, 255u);              /* 蓝：弱 */
+    } else if (v < 77u) {
+        led(0u, 200u, 255u);            /* 青 */
+    } else if (v < 128u) {
+        led(0u, 255u, 0u);              /* 绿 */
+    } else if (v < 179u) {
+        led(255u, 120u, 0u);            /* 橙 */
+    } else {
+        led(255u, 0u, 0u);              /* 红：很强 */
+    }
+    delay_ms(15u);
+}
+
 void main(void)
 {
     uint8_t payload[CH_MAX_PAYLOAD];
@@ -449,6 +473,27 @@ void main(void)
             frame_send(cmd, payload, plen);      /* 原样转发给下游（接力）*/
         }
 
+        /* ★★ 2026-12-20 晚：`READV` 是**周期轮询**（一轮 ~0.17 s 就来一次）——
+         *   ✗ 不能走下面那句「收到任一帧就白闪」：灯会一直白（老版本的 `led(255,255,255)` 之后
+         *      READV/QUERY 分支都不再把灯改回来 ⇒ 用户看到"先蓝一会儿，然后一直白" ✓ 就是这个）
+         *   ⇒ 单独处理：量一次 → 反向回传 → **用档位色亮 15 ms**（= 直接在节点灯上看读数）→ 回暗蓝 ✓ */
+        if (cmd == CH_CMD_READV) {
+            if (plen >= 1u) {
+                uint8_t mine = (payload[0] == my_index) ? 1u : 0u;
+                uint8_t v = 0u;
+
+                if (mine != 0u) {                    /* 被点名的那块才量线圈 ✓ */
+                    v = (uint8_t)(rc_read12() >> 4);
+                }
+                reverse_readv(mine, v, rx_pin);
+                if (mine != 0u) {
+                    led_band(v);
+                }
+            }
+            led(0u, 0u, 32u);                        /* 暗蓝 = 空闲等下一帧 ✓ */
+            continue;
+        }
+
         /* ★ 2026-12-17：**阶段色**（用户：别再纠结蓝的深浅，用别的颜色说事 ✓）
          *   白闪 = 收到**任一合法帧**（CRC8 过了 ⇒ 解码确实通了）
          *   紫（120,0,120）= 正要写这一页 Flash（**卡在这儿就是 hang 在擦/写**）
@@ -508,26 +553,15 @@ void main(void)
             if (plen >= 1u && payload[0] != my_index) {
                 my_index = payload[0];
                 blink_index(my_index);
-                led(0u, 0u, 32u);
             }
+            led(0u, 0u, 32u);
         } else if (cmd == CH_CMD_QUERY) {
             /* 回读：被点名的（且这次成功）在反向时隙应答；其余人只做「低脉冲接力」✓ */
             if (plen >= 1u) {
                 uint8_t mine = (iap_ok != 0u && payload[0] == my_index) ? 1u : 0u;
                 reverse_slot(payload[0], rx_pin, mine);
             }
-        } else if (cmd == CH_CMD_READV) {
-            /* ★ 2026-12-20：**读数回传** —— 被点名的量一次线圈（12-bit → 8-bit）再在反向时隙
-             *   用 8 个脉宽发回来；没被点名的只做「低脉冲接力」✓ */
-            if (plen >= 1u) {
-                uint8_t mine = (payload[0] == my_index) ? 1u : 0u;
-                uint8_t v = 0u;
-
-                if (mine != 0u) {
-                    v = (uint8_t)(rc_read12() >> 4);
-                }
-                reverse_readv(mine, v, rx_pin);
-            }
+            led(0u, 0u, 32u);                        /* 反向窗口完了 ⇒ 回暗蓝（别停在白 ✓）*/
         } else if (cmd == CH_CMD_REPORT) {
             /* 主控汇总的应答位图：我的位是 1 ⇒ 它确实收到我的应答 ⇒ 跳 app（洋红）*/
             if (plen >= 1u && iap_ok != 0u) {
@@ -538,7 +572,11 @@ void main(void)
                     iap_ok = 0u;
                     led(200u, 0u, 0u);       /* 红 = 主控**没**收到我的应答（停住）*/
                 }
+            } else {
+                led(0u, 0u, 32u);
             }
+        } else {
+            led(0u, 0u, 32u);                /* 不认识的 cmd：别把灯留在「收到帧」的白 ✓ */
         }
     }
 }

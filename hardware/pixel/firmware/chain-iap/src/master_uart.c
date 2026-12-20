@@ -98,23 +98,28 @@ static int get_pulse(uint32_t timeout_us, uint32_t *w)
     return 1;
 }
 
-/* 问第 `idx` 块要一个字节：`READV(idx)` → 起始标记 → 8 个脉宽（高位先出）*/
-static uint8_t read_value(uint8_t idx)
+/* 问第 `idx` 块要一个字节：`READV(idx)` → 起始标记 → 8 个脉宽（高位先出）
+ * `*ok` = 1 表示真等到起始标记了（= 这块在线且在回答）✓
+ * ★ 2026-12-20 晚：原来「没有回」和「读数是 0」分不开 ⇒ 主控没法知道节点在不在
+ *   （节点上电晚一点就错过那次 ENUM，要等 20 轮 ≈15 s 才再枚举）⇒ 现在分开 ✓ */
+static uint8_t read_value(uint8_t idx, int *ok)
 {
     uint8_t payload[1];
     uint8_t v = 0u;
     uint32_t w, t_start;
     int i;
 
+    *ok = 0;
     payload[0] = idx;
     frame_send(CH_CMD_READV, payload, 1u);
     link_tx_release();                                    /* 让出总线（TX 脚 → 输入上拉）*/
     t_start = SYSTICK_CNTL;
     delay_us(200u);                                       /* 换配置那一下的毛刺别当脉冲 ✓ */
 
-    if (!get_pulse(50000u, &w) || w < RV_T_MARK_MIN) {    /* 没等到起始标记 ⇒ 这块不在 */
-        goto done;
+    if (!get_pulse(50000u, &w) || w < RV_T_MARK_MIN) {    /* 没等到起始标记 ⇒ 这个位置没节点 */
+        goto quiet_short;
     }
+    *ok = 1;
     for (i = 7; i >= 0; i--) {                            /* 高位先出 */
         if (!get_pulse(8000u, &w)) {
             break;                                        /* 超时 ⇒ 剩下的位算 0 */
@@ -124,18 +129,26 @@ static uint8_t read_value(uint8_t idx)
         }
     }
 
-done:
-    while ((uint32_t)(SYSTICK_CNTL - t_start) < (RV_TOTAL_US + 3000u)) {
-    }                                                     /* 等节点们的窗口走完再问下一个 */
+    /* 有节点在答 ⇒ 必须等它把窗口走完（不然下一个 READV 落在它的反向窗口里，它听不见 ✗）*/
+    while ((uint32_t)(SYSTICK_CNTL - t_start) < RV_QUIET_US) {
+    }
     link_tx_init();                                       /* 收回总线（推挽、空闲高）*/
     return v;
+
+quiet_short:
+    /* 没人答 ⇒ 不用等整个静音窗口（8 个位置里 7 个是空的，每个都省 65 ms ⇒ 一轮 1.06 s → 0.6 s ✓）*/
+    delay_ms(5u);
+    link_tx_init();
+    return v;
 }
+
+#define EMPTY_ENUM_AFTER 2u      /* ★ 连着这么多轮**一个节点都没回** ⇒ 立刻重发 ENUM（不等那 20 轮）✓ */
 
 void main(void)
 {
     uint8_t readings[64];
     uint8_t payload[1];
-    uint32_t i, round = 0u;
+    uint32_t i, round = 0u, empty = 0u;
 
     chain_clock_init();
     link_tx_mask(PIN_TX_SOLO);          /* ★ 只驱动 PD2 —— PD5/PD6 是 USART1 ✓ */
@@ -147,15 +160,23 @@ void main(void)
     }
 
     for (;;) {
-        if ((round % ENUM_EVERY) == 0u) {                 /* 位置枚举（上电第一次 + 每 10 s 一次）*/
+        if ((round % ENUM_EVERY) == 0u || empty >= EMPTY_ENUM_AFTER) {
             payload[0] = 0u;
             frame_send(CH_CMD_ENUM, payload, 1u);
             delay_ms(ENUM_GAP_MS);
+            empty = 0u;
         }
         round++;
 
+        uint32_t got = 0u;
         for (i = 0u; i < SCAN_N; i++) {
-            readings[i] = read_value((uint8_t)i);
+            int ok;
+
+            readings[i] = read_value((uint8_t)i, &ok);
+            got += (uint32_t)(ok != 0);
+        }
+        if (got == 0u) {
+            empty++;
         }
 
         uart_frame(0x40u, readings, 64u);                /* 给 U2：CMD 0x40 = 64 字节读数 */
