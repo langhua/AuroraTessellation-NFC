@@ -3610,16 +3610,38 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - 38 列 `F–J` 那条铜片里：`J1.3`（`pin38J`）、DATA 桥线（`pin38G`→29 列）、**还有 `LED2.connector0 = DO`（`pin38F`）** ✗
 - `WS2812B-1010` 的 **DO = 级联输出**，空闲时**输出低**（VOL）⇒ 整条 DATA 被它按在 0 V ✓（0.267 V 正好是它的 VOL ✓）
 
-**修法**（图 ＋ 实板各一步）：
-1. 实板：**把 `LED2` 的 DO 脚拔出来别插**（`DO` 本设计不用；其余 3 脚不动 ✓）；
-2. 图上：[`fix_led_do_float.py`](fix_led_do_float.py) 删掉 `LED2.connector0 ↔ pin38F`（
-   `pixel-breadboard116.fzz`）⇒ `pixel-main1node-breadboard.fzz`、`pixel-system-breadboard.fzz` 跟着重生成 ✓。
-   - **不是**把灯右移 3 列（41/43）：116 上 `LED2` 本体 2.4 列宽、脚必须跨中缝落 `(c, c+2)` 的 `E/F` 孔 ⇒
-     能用的只有 `(1,3)…(7,9)`（全在 `L1` 线圈底下 ✗）、`(41,43)`（压 `R7` 41.5–42.5 ＋ `LINK1` 42.8– ✗）、
-     `(49,51)`（`LINK1`…`LA0` 之间只剩 1.3 列 ✗）—— 没地方。
-   - 核对：改前/改后 `bb_probe` 同样那 5 项不过（① ② ④ ⑥ ⑧，都早就有）、跳线 191 根 / 用孔 73 个不变 ✓；
-     逐脚网表 diff **只有 `LED2.connector0`** 从 `{bus29-DN, bus38-DN}` 变成**无边** ✓；
-     `J1.3 / R2 / R3 / U1.PA1` 那张网成员一个没少 ✓；Fritzing 1.0.3 `-svg` 导出正常 ✓。
+**修法（2026-12-21 凌晨 用户手改 ✓ ⇒ 已发布成 `pixel-breadboard116.fzz`）**：
+**把 `J1`（3P 链插座）左移 1 列**（`36/37/38J` → `35/36/37J`），跟着把挨着它的 5 根线的孔各左移 1 列
+—— 这样 `LED2` **4 只脚照原样全插**（`DO` 留在 `pin38F` ✓ 那条 38 列 `F–J` 铜片上再没别的东西 ✓）：
 
-**下一步判据**：拔掉 DO ⇒ `N_J1.3` 应回 **≈ 5 V**（R2 上拉到 5 V）⇒ 节点重烧 `build/chain-node.hex`
-（5924 B）⇒ U2 屏第 0 格随场强变、`cdc_read.py` 只有第 1 个数有值、节点灯与屏同档位色 ✓。
+| 件 / 线 | 旧孔 | 新孔 | 网 |
+|---|---|---|---|
+| `J1.1` | `pin36J` | `pin35J` | 5V |
+| `J1.2` | `pin37J` | `pin36J` | GND |
+| `J1.3` | `pin38J` | `pin37J` | DATA |
+| `Wire90016172` | `pin36F` | `pin35F` | 5V |
+| `Wire90021802` | `pin36H` | `pin35H` | 5V |
+| `Wire90015704` | `pin37F` | `pin36F` | GND |
+| `Wire90015701` | `pin37I` | `pin36I` | GND |
+| `Wire90016512`（DATA 桥线）| `pin38G` | `pin37G` | DATA |
+
+- 更早一版（commit `53723a1`）是**把 `LED2` 的 DO 脚拔掉不插** —— 电上等价 ✓ 但图上表达不出来
+  （Fritzing 的 pin 没有"拔出来"这种状态 ✗）⇒ 用户这版（挪 `J1`）更好 ✓；那个
+  `fix_led_do_float.py` 已删 ✗（留着会被误重跑、又把 DO 断开 ✗）。
+- 为什么**不挪灯**：116 上 `LED2` 本体 2.4 列宽、脚必须跨中缝落在 `(c, c+2)` 的 `E/F` 孔 ⇒
+  能用的只有 `(1,3)…(7,9)`（全在 `L1` 线圈底下 ✗）、`(41,43)`（压 `R7` 41.5–42.5 ＋ `LINK1` 42.8– ✗）、
+  `(49,51)`（`LINK1`…`LA0` 之间只剩 1.3 列 ✗）—— 没地方 ✓。
+
+核对（手改稿 ⇒ 发布件）：
+- 逐脚连通（union-find）：`bus38-DN` **只剩 `LED2.connector0`**（0 根线）✓；DATA = `{bus29-DN, bus37-DN}`
+  （`J1.3 / R2 / R3 / U1.PA1` 一个没少 ✓ 且不含 LED ✓）；5V 在 `bus35-DN`、GND 在 `bus36-DN` + `bus38-UP` ✓；
+  `37-UP`（`J2.3` DATA_OUT）与 `37-DN`（DATA）**不碰** ✓
+- `bb_probe`：还是那 5 项不过（① ② ④ ⑥ ⑧，都早就有 ✓），跳线 190 根 / 用孔 73 个（Fritzing 顺手丢掉
+  1 根零长装饰线、删了那条 `Wire90017021` 幽灵 ✓ 无损失）
+- 每根跳线「画出来的端点 ↔ 它登记的孔」**全部对得上**（只有 1 根老的 `Wire90015711` 差 9 单位，改前就有 ✓）
+- 面包板/原理图**两个视图**都跟着挪了 ✓；`finalize_byhand.py` 补回 Fritzing 存盘时丢掉的 6 个内嵌件
+  （`CH213` / `Cap-Adapter` / `NetLabel-Pad` / `TVS-Ada2P` / `WCH-LinkE-V` / `nanoDLA`）✓ 共 67 条目 ✓
+- `pixel-main1node-breadboard.fzz`、`pixel-system-breadboard.fzz` 跟着重生成 ✓（子图 81 片连通全在 ✓）
+
+**下一步判据**：`N_J1.3` 对 GND 应回 **≈ 5 V**（`R2` 上拉）⇒ 节点重烧 `build/chain-node.hex`（5924 B）
+⇒ U2 屏第 0 格随场强变、`cdc_read.py` 只有第 1 个数有值、节点灯与屏同档位色 ✓。
