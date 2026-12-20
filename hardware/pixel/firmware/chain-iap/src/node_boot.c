@@ -340,28 +340,234 @@ static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
     link_tx_init();
 }
 
-/* ★ 2026-12-20 晚：**节点灯直接显示读数**（这一版 bootloader 的灯只讲状态机，看不出场强）
- *   `v` 就是 READV 回传的那个字节（= `rc_read12() >> 4`，1 单位 ≈ 19.5 mV）；
- *   分档表照 `min-bringup/main.c`：500 / 800 / 1500 / 2500 / 3500 mV ⇒ v = 26 / 41 / 77 / 128 / 179 ✓
- *   ⚠ 这里**不做零点跟踪**（bootloader 里没有滑动窗口那套）⇒ 只是"有场/多强"的粗指示 ✓
- *   时长 15 ms：主控的 `RV_QUIET_US`(= 120 ms) 是照「量线圈 8 ＋ 窗口 80 ＋ 灯 17」留的 ✓ */
-static void led_band(uint8_t v)
+/* ★ 2026-12-20 晚：**节点灯显示读数**（链上模式）—— 和单板模式同一套灯语：无场=暖白，有场=档位色
+ *   `v` = `(峰值 − 零点) >> 4`（1 单位 ≈ 19.5 mV）；门限照 `min-bringup/main.c`：
+ *   500 / 800 / 1500 / 2500 / 3500 mV ⇒ v = 26 / 41 / 77 / 128 / 179 ✓
+ *   ★ 2026-12-20 二改（用户）：灯色**留着**（不再 15 ms 就撤）—— 「节点时灯色也要随场强变」✓ */
+#define SA_ALIVE_R   52u                 /* 暖白 = 没场（两种模式同一套灯语 ✓）*/
+#define SA_ALIVE_G   40u
+#define SA_ALIVE_B   24u
+
+static void led_band_show(uint8_t v)
 {
-    if (v < 26u) {                      /* < 500 mV：当没场 ⇒ 不亮（交给暗蓝）*/
+    if (v < 26u) {                           /* < 500 mV：没场 ⇒ 暖白（和单板模式一样 ✓）*/
+        led(SA_ALIVE_R, SA_ALIVE_G, SA_ALIVE_B);
         return;
     }
     if (v < 41u) {
-        led(0u, 0u, 255u);              /* 蓝：弱 */
+        led(0u, 0u, 255u);                   /* 蓝：弱 */
     } else if (v < 77u) {
-        led(0u, 200u, 255u);            /* 青 */
+        led(0u, 200u, 255u);                 /* 青 */
     } else if (v < 128u) {
-        led(0u, 255u, 0u);              /* 绿 */
+        led(0u, 255u, 0u);                   /* 绿 */
     } else if (v < 179u) {
-        led(255u, 120u, 0u);            /* 橙 */
+        led(255u, 120u, 0u);                 /* 橙 */
     } else {
-        led(255u, 0u, 0u);              /* 红：很强 */
+        led(255u, 0u, 0u);                   /* 红：很强 */
     }
-    delay_ms(15u);
+}
+
+/* ── 链上模式的「量一次」：每次 READV 采 `CM_SAMPLES` 点 ＋ 2 s 峰值保持 ──
+ * ★ 为什么不是采 1 点：**手机 NFC 是脉冲场**（每 ~1.15 s 打一包、占空 ≈4%、一包 ≈45 ms，
+ *   见 `bench-instruments.md` §E3-实测2）⇒ 单点采到的概率只有 ~4% ⇒ 读数会一闪一闪 ✗
+ *   多采几个点（3 × 7.5 ms ≈ 22 ms）＋ 峰值保持 2 s（和单板窗口同样长）⇒ 读数稳得住 ✓
+ * ★ 时间账：采样 22.5 ms ＋ 反向窗口 `RV_TOTAL_US` 80 ms ＋ 灯 1 ms = **104 ms < `RV_QUIET_US` 120 ms** ✓
+ *   （主控等标记最多 50 ms：标记在 22.5 + `RV_DELAY_US` 2 = ~25 ms 才发 ⇒ 还有 25 ms 余量 ✓）*/
+#define CM_SAMPLES       3u
+#define CM_PEAK_HOLD_US  2000000u
+
+static uint16_t cm_base, cm_peak;
+static uint32_t cm_peak_at;
+static uint8_t  cm_inited, cm_last_v;
+
+static uint16_t cm_read(void)
+{
+    uint16_t best = 0u;
+    uint32_t now;
+    uint8_t i;
+
+    for (i = 0u; i < CM_SAMPLES; i++) {
+        uint16_t s = rc_read12();            /* ≈7.5 ms 一次 */
+
+        if (cm_inited == 0u) {
+            cm_inited = 1u;
+            cm_base = s;
+            cm_peak = s;
+            cm_peak_at = SYSTICK_CNTL;
+        }
+        if (s < cm_base) {                   /* 零点：往下跟得快（同 min-bringup）*/
+            cm_base = (uint16_t)(cm_base - (uint16_t)(((cm_base - s) + 3u) >> 2));
+        }
+        if (s > best) {
+            best = s;
+        }
+    }
+
+    now = SYSTICK_CNTL;
+    if (best >= cm_peak || (uint32_t)(now - cm_peak_at) > CM_PEAK_HOLD_US) {
+        if ((uint32_t)(now - cm_peak_at) > CM_PEAK_HOLD_US && best < cm_base) {
+            cm_base = (uint16_t)(cm_base + (uint16_t)((cm_base - best) >> 4));  /* 没场 ⇒ 零点慢慢上跟 */
+        }
+        cm_peak = best;
+        cm_peak_at = now;
+    }
+    return (cm_peak > cm_base) ? (uint16_t)(cm_peak - cm_base) : 0u;
+}
+
+/* ══════════════ 单板模式（没有主控点名）：照 `min-bringup/main.c` 自己量 ＋ 灯按档变色 ══════════════
+ * ★★ 2026-12-20 晚（用户要）：**一份固件两种身份**
+ *   ① 链上（1 s 内收到过帧）—— 只听帧；每次 `READV` 量一次 → 反向回传 ＋ 灯亮档位色（`led_band`）
+ *   ② 单板（> 1 s 没帧）    —— 自己循环量（零点跟踪 ＋ `SA_WIN_N` 点峰值窗口 ＋ 进出档确认 ＋ 滞回）
+ *      → 灯按档变色（无场 = 暖白 `(52,40,24)`，正是 `min-bringup` 那套灯语）
+ *   单板模式下每轮只留 3 ms 听帧（`frame_recv(…,3)`）⇒ 主控一出现（ENUM 每 ~1.2 s 重发）就能切回 ① ✓
+ *   判据/门限**照抄** `min-bringup/main.c`（500/400 mV、ENTER 8 / EXIT 24、滞回 100 mV、
+ *   窗口 192 点 ≈ 2.2 s —— 这里采样 ≈86 Hz，比那份慢一点点，所以 `WIN_N` 256→192 保持同样时长）*/
+#define SA_NOISE_MV    500u
+#define SA_RELEASE_MV  400u
+#define SA_ENTER_N       8u
+#define SA_EXIT_N       24u
+#define SA_HYST_MV     100u
+#define SA_WIN_N       192u          /* ⚠ 192 不是 2 的幂 ⇒ 别用 &(N-1) 绕圈，见 `sa_step()` 里的 if ✓ */
+#define SA_DISPLAY      10u          /* 每 10 次采样刷一次灯（≈115 ms）*/
+
+static const uint16_t SA_BAND_MV[4] = { 800u, 1500u, 2500u, 3500u };
+
+static uint16_t sa_win[SA_WIN_N];
+static uint16_t sa_base, sa_widx;
+static uint16_t sa_base_tick;
+static uint8_t  sa_hot, sa_band, sa_n_hi, sa_n_lo, sa_tick, sa_inited;
+
+static void sa_reset(void)
+{
+    sa_inited = 0u;
+    sa_hot = 0u;
+    sa_band = 0u;
+    sa_n_hi = 0u;
+    sa_n_lo = 0u;
+    sa_tick = 0u;
+    sa_base_tick = 0u;
+    sa_widx = 0u;
+}
+
+static uint8_t sa_band_of(uint32_t mv)
+{
+    uint8_t b = 0u;
+
+    while (b < 4u && mv >= SA_BAND_MV[b]) {
+        b++;
+    }
+    return b;
+}
+
+static uint8_t sa_band_hyst(uint8_t b, uint32_t mv)
+{
+    uint32_t lo = (b == 0u) ? 0u : SA_BAND_MV[b - 1u];
+    uint32_t hi = (b >= 4u) ? 0xFFFFFFFFu : SA_BAND_MV[b];
+
+    if (b < 4u && mv >= hi + SA_HYST_MV) {
+        return (uint8_t)(b + 1u);
+    }
+    if (b > 0u && mv + SA_HYST_MV < lo) {
+        return (uint8_t)(b - 1u);
+    }
+    return b;
+}
+
+static uint8_t sa_level(uint32_t mv)
+{
+    uint32_t lv = 40u + (mv * 215u) / 2500u;
+
+    return (uint8_t)((lv > 255u) ? 255u : lv);
+}
+
+static uint8_t sa_scale(uint8_t c, uint8_t lv)
+{
+    return (uint8_t)(((uint16_t)c * lv) >> 8);
+}
+
+static void sa_step(void)
+{
+    uint16_t s = rc_read12();
+    uint16_t i, peak = 0u, exc;
+    uint32_t mv;
+
+    if (sa_inited == 0u) {
+        sa_inited = 1u;
+        sa_base = s;
+        for (i = 0u; i < SA_WIN_N; i++) {
+            sa_win[i] = s;
+        }
+    }
+
+    /* 零点：只在没进档时跟（往下快 / 往上很慢，进档期间冻结）—— 同 `min-bringup` ✓ */
+    if (sa_hot == 0u) {
+        if (s < sa_base) {
+            uint16_t d = (uint16_t)(sa_base - s);
+            sa_base = (uint16_t)(sa_base - (uint16_t)((d + 3u) >> 2));
+        } else if (++sa_base_tick >= 256u) {
+            uint16_t d;
+
+            sa_base_tick = 0u;
+            d = (uint16_t)(s - sa_base);
+            sa_base = (uint16_t)(sa_base + (uint16_t)((d + 8u) >> 4));
+        }
+    }
+
+    sa_win[sa_widx] = s;
+    if (++sa_widx >= SA_WIN_N) {
+        sa_widx = 0u;
+    }
+
+    for (i = 0u; i < SA_WIN_N; i++) {          /* 窗口峰值（脉冲场被连成稳定读数）*/
+        if (sa_win[i] > peak) {
+            peak = sa_win[i];
+        }
+    }
+    exc = (peak > sa_base) ? (uint16_t)(peak - sa_base) : 0u;
+    mv = rc_code_to_mv(exc);
+
+    if (sa_hot == 0u) {
+        if (mv >= SA_NOISE_MV) {
+            if (++sa_n_hi >= SA_ENTER_N) {
+                sa_hot = 1u;
+                sa_n_lo = 0u;
+                sa_band = sa_band_of(mv);
+            }
+        } else {
+            sa_n_hi = 0u;
+        }
+    } else {
+        if (mv < SA_RELEASE_MV) {
+            if (++sa_n_lo >= SA_EXIT_N) {
+                sa_hot = 0u;
+                sa_n_hi = 0u;
+                sa_band = 0u;
+            }
+        } else {
+            sa_n_lo = 0u;
+        }
+    }
+    if (sa_hot != 0u) {
+        sa_band = sa_band_hyst(sa_band, mv);
+    }
+
+    if (++sa_tick >= SA_DISPLAY) {
+        sa_tick = 0u;
+        if (sa_hot == 0u) {
+            led(SA_ALIVE_R, SA_ALIVE_G, SA_ALIVE_B);   /* 暖白 = 没场（和 min-bringup 一样）*/
+        } else {
+            uint8_t r, g, b, lv = sa_level(mv);
+
+            switch (sa_band) {
+            case 0u:  r = 0u;   g = 0u;   b = 255u; break;   /* 蓝：弱 */
+            case 1u:  r = 0u;   g = 200u; b = 255u; break;   /* 青 */
+            case 2u:  r = 0u;   g = 255u; b = 0u;   break;   /* 绿 */
+            case 3u:  r = 255u; g = 120u; b = 0u;   break;   /* 橙 */
+            default:  r = 255u; g = 0u;   b = 0u;   break;   /* 红：很强 */
+            }
+            led(sa_scale(r, lv), sa_scale(g, lv), sa_scale(b, lv));
+        }
+    }
 }
 
 void main(void)
@@ -374,6 +580,8 @@ void main(void)
     uint8_t iap_ok = 0u;               /* 这一次 IAP 成没成（回读时要不要应答 ✓）*/
     uint32_t ok_at = 0u;               /* END 成功的时刻（老主控不来回读 ⇒ 3 s 后自己跳）*/
     uint32_t rx_pin;
+    uint32_t last_frame = 0u;          /* 最后一次收到帧的时刻（判「链上 / 单板」✓）*/
+    int chain = 0;                     /* 0 = 单板（自己量＋按档变色）｜1 = 链上（只听主控）*/
 
     ws_init();
     /* 先把上一次可能留下的「刚被刷过」标记清掉（复位不丢 RAM ⇒ 不清会误报 ✓）*/
@@ -451,15 +659,28 @@ void main(void)
 
     for (;;) {
         if (have == 0u) {
-            if (!frame_recv(&cmd, payload, &plen, 100u)) {
+            /* ★ 2026-12-20 晚：**两种身份** ——
+             *   链上（1 s 内收到过帧）⇒ 只听帧（100 ms 一轮，连续听 ⇒ 一帧都不会丢）
+             *   单板（> 1 s 没帧）    ⇒ 自己量一次 ＋ 刷灯，再留 3 ms 听帧（主控一出现就切回链上 ✓）*/
+            if (!frame_recv(&cmd, payload, &plen, (chain != 0) ? 100u : 3u)) {
                 /* ★ 2026-12-17 晚：IAP 成功之后**先等主控回读**（QUERY → 应答 → REPORT）；
                  *   老主控/没回读 ⇒ 3 s 超时自己跳 app（退回以前的行为 ✓）*/
                 if (iap_ok != 0u && (uint32_t)(SYSTICK_CNTL - ok_at) > 3000000u) {
                     *(volatile uint32_t *)CH_FRESH_ADDR = CH_FRESH_MAGIC;
                     jump_to_app();
                 }
+                if (chain != 0) {
+                    if ((uint32_t)(SYSTICK_CNTL - last_frame) > 1000000u) {
+                        chain = 0;              /* 主控没了 ⇒ 回单板模式 ✓ */
+                        sa_reset();
+                    }
+                } else {
+                    sa_step();                  /* 自己量一次 ＋ 按档刷灯 ✓ */
+                }
                 continue;
             }
+            last_frame = SYSTICK_CNTL;
+            chain = 1;
         }
         have = 0u;
 
@@ -473,24 +694,30 @@ void main(void)
             frame_send(cmd, payload, plen);      /* 原样转发给下游（接力）*/
         }
 
-        /* ★★ 2026-12-20 晚：`READV` 是**周期轮询**（一轮 ~0.17 s 就来一次）——
+        /* ★★ 2026-12-20 晚：`READV` 是**周期轮询**（一轮 ~0.6 s 就来一次）——
          *   ✗ 不能走下面那句「收到任一帧就白闪」：灯会一直白（老版本的 `led(255,255,255)` 之后
          *      READV/QUERY 分支都不再把灯改回来 ⇒ 用户看到"先蓝一会儿，然后一直白" ✓ 就是这个）
-         *   ⇒ 单独处理：量一次 → 反向回传 → **用档位色亮 15 ms**（= 直接在节点灯上看读数）→ 回暗蓝 ✓ */
-        if (cmd == CH_CMD_READV) {
-            if (plen >= 1u) {
-                uint8_t mine = (payload[0] == my_index) ? 1u : 0u;
-                uint8_t v = 0u;
+         *   ⇒ 单独处理：量（3 点 ＋ 2 s 峰值保持）→ 反向回传 → **灯留着档位色**（无场=暖白）✓ */
+        if (cmd == CH_CMD_READV || cmd == CH_CMD_ENUM) {
+            if (cmd == CH_CMD_READV) {
+                if (plen >= 1u) {
+                    uint8_t mine = (payload[0] == my_index) ? 1u : 0u;
+                    uint8_t v = 0u;
 
-                if (mine != 0u) {                    /* 被点名的那块才量线圈 ✓ */
-                    v = (uint8_t)(rc_read12() >> 4);
+                    if (mine != 0u) {                /* 被点名的那块才量线圈 ✓ */
+                        v = (uint8_t)(cm_read() >> 4);
+                        cm_last_v = v;
+                    }
+                    reverse_readv(mine, v, rx_pin);
+                    if (mine != 0u) {
+                        led_band_show(cm_last_v);
+                    }
                 }
-                reverse_readv(mine, v, rx_pin);
-                if (mine != 0u) {
-                    led_band(v);
-                }
+            } else if (plen >= 1u && payload[0] != my_index) {
+                my_index = payload[0];               /* 位置枚举：记下位置，蓝闪 n+1 下 ✓ */
+                blink_index(my_index);
+                led_band_show(cm_last_v);
             }
-            led(0u, 0u, 32u);                        /* 暗蓝 = 空闲等下一帧 ✓ */
             continue;
         }
 
@@ -548,20 +775,13 @@ void main(void)
                     led(200u, 0u, 0u);           /* 红 = CRC/长度不对 */
                 }
             }
-        } else if (cmd == CH_CMD_ENUM) {
-            /* ★ 2026-12-17 晚（§4.2）：记下自己的位置；**变了才闪**（蓝 n+1 下）*/
-            if (plen >= 1u && payload[0] != my_index) {
-                my_index = payload[0];
-                blink_index(my_index);
-            }
-            led(0u, 0u, 32u);
         } else if (cmd == CH_CMD_QUERY) {
             /* 回读：被点名的（且这次成功）在反向时隙应答；其余人只做「低脉冲接力」✓ */
             if (plen >= 1u) {
                 uint8_t mine = (iap_ok != 0u && payload[0] == my_index) ? 1u : 0u;
                 reverse_slot(payload[0], rx_pin, mine);
             }
-            led(0u, 0u, 32u);                        /* 反向窗口完了 ⇒ 回暗蓝（别停在白 ✓）*/
+            led_band_show(cm_last_v);        /* 别停在白（IAP 阶段色用完回读数色 ✓）*/
         } else if (cmd == CH_CMD_REPORT) {
             /* 主控汇总的应答位图：我的位是 1 ⇒ 它确实收到我的应答 ⇒ 跳 app（洋红）*/
             if (plen >= 1u && iap_ok != 0u) {
@@ -573,10 +793,10 @@ void main(void)
                     led(200u, 0u, 0u);       /* 红 = 主控**没**收到我的应答（停住）*/
                 }
             } else {
-                led(0u, 0u, 32u);
+                led_band_show(cm_last_v);
             }
         } else {
-            led(0u, 0u, 32u);                /* 不认识的 cmd：别把灯留在「收到帧」的白 ✓ */
+            led_band_show(cm_last_v);        /* 不认识的 cmd：别把灯留在「收到帧」的白 ✓ */
         }
     }
 }

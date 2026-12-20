@@ -58,7 +58,7 @@ cd hardware\pixel\firmware\main-mcu
 build.bat                     :: 自动找 MounRiver 自带 gcc + make
 ```
 产物：`build/main-mcu.hex`（烧录用）、`build/main-mcu.bin`、`build/main-mcu.map`
-（现在 **3552 B** text ＋ 4 B data ＋ 288 B bss，64 KB Flash 用掉 5%）。
+（现在 **5072 B** text ＋ 8 B data ＋ 1188 B bss，64 KB Flash 用掉 8%）。
 
 ★ 与 `../chain-iap` 不是同一套编译参数：这颗是 **`-march=rv32imac -mabi=ilp32`**
 （CH32V003 是 rv32ec / ilp32e）⇒ 两个 Makefile 别混用。
@@ -266,7 +266,7 @@ py -X utf8 hardware\pixel\tools\cdc_read.py --ports    :: 先看看串口都在�
 | RX | **中断 ＋ 256 B 环形缓冲**（主循环 20 ms 一轮，靠轮询 `RXNE` 会丢字节 ✗）；向量表脚标 **53** ＝ `USART1_IRQn` ✓ |
 | 帧 | 和链上**同一套**：`[0xAA][0x55][CMD][LEN][payload×LEN][CRC8]`（CRC8 = poly 0x07、初值 0，覆盖 CMD/LEN/payload）|
 | 命令 | `0x40` 读数：载荷 **64 B** = 8×8 读数，行优先，一字节一格（0…255）|
-| 显示 | 读数 → 档位 = `v*6 >> 8`（0…42→0、…、214…255→5）；屏按档上色、USB 上报**原始 64 个数** |
+| 显示 | 读数 → 档位 = **门限 26/41/77/128/179**（= 500/800/1500/2500/3500 mV，**与节点灯同一套** ✓ 2026-12-20 晚改，原来是 `v*6>>8` 均分）；屏按档上色、USB 上报**原始 64 个数** |
 | 没有读数时 | 还是**假模板**（`band_of()`：中央强、边缘弱）⇒ 屏上"还是那张假图" = 还没收到任何读数帧 ✓ |
 
 ### ⚠ 这一版**故意不开 TX**（PA9 保持输入）

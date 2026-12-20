@@ -53,11 +53,28 @@ static int band_of(int r, int c)
     return (band < 0) ? 0 : band;
 }
 
-/* ★ 读数（0…255）→ 档位（0…5）：`v*6 >> 8` ⇒ 0…42→0、43…85→1…214…255→5
- *   假模板那边 `band*51` 正好原路回来（51*6>>8=1、102→2…）✓ 两边口径一致 */
+/* ★ 读数（0…255）→ 档位（0…5）：**和节点灯的门限一模一样**
+ *   （`min-bringup/main.c` / `chain-iap` 的 `led_band_show`：500/800/1500/2500/3500 mV
+ *    ⇒ 12-bit 码 410/656/1232/2048/2864 ⇒ `v = 码>>4` = **26/41/77/128/179**）✓
+ *   ★ 2026-12-20 晚改：原来是 `v*6>>8`（每档均分 0…255）⇒ 屏上的颜色和节点灯上的颜色**对不上** ✗ */
 static uint8_t band_of_val(uint8_t v)
 {
-    return (uint8_t)(((unsigned)v * 6u) >> 8);
+    if (v < 26u) {
+        return 0u;                   /* 黑：没场（< 500 mV）*/
+    }
+    if (v < 41u) {
+        return 1u;                   /* 蓝：500–800 mV */
+    }
+    if (v < 77u) {
+        return 2u;                   /* 青：800–1500 mV */
+    }
+    if (v < 128u) {
+        return 3u;                   /* 绿：1500–2500 mV */
+    }
+    if (v < 179u) {
+        return 4u;                   /* 橙：2500–3500 mV */
+    }
+    return 5u;                       /* 红：≥ 3500 mV */
 }
 
 /* ★ 2026-12-20 晚：屏暂时让给 **USB 诊断** 那一版已经用完（枚举已通 ✓），热力图换回来。
@@ -89,11 +106,14 @@ static uint8_t readings[64];
 
 static void build_fake(void)
 {
+    /* 每档取一个代表值（`v`，0…255）—— ★ 2026-12-20 晚：`band_of_val()` 改成分档门限之后
+     *   必须用「落在该档里的值」，不能再拿 `band*51`（51 会落进第 2 档 ✗）✓ */
+    static const uint8_t BAND_V[6] = { 12u, 33u, 59u, 102u, 153u, 220u };
     int r, c;
 
     for (r = 0; r < 8; r++) {
         for (c = 0; c < 8; c++) {
-            readings[r * 8 + c] = (uint8_t)(band_of(r, c) * 51);
+            readings[r * 8 + c] = BAND_V[band_of(r, c)];
         }
     }
 }
