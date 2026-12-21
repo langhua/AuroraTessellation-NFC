@@ -591,6 +591,9 @@ ws2812 模式**，不用 `--proto chain`）能直接读出每一帧 RGB：
 （见 `ld/ch32v003_node.ld` / `ld/ch32v003_app.ld` / `chain.h` 的 `APP_BASE`）。
 ⚠ **改了 `APP_BASE` ⇒ 节点 bootloader 和 app 两个都要重烧**（镜像搬家：旧 app 还在 0x1800，
 新 bootloader 去 0x2000 找 → 元数据对不上 ⇒ 它就**留在 bootloader**，正好是读数版主控要的状态 ✓）。
+★ **2026-12-21 用户定：后面节点换 `CH32V006F8U7`**（QFN20，与 `CH32V003F4U6` 逐脚 pin-compatible）
+＝ **62 KB Flash ／ 8 KB RAM**（现在 16 KB ／ 2 KB）⇒ 上面这张表的空间限制届时作废
+（详见 [`../../ch32v006-migration.md`](../../ch32v006-migration.md)）。
 
 ### 5.6 ★★ 读数回传 `READV`（2026-12-20 加 ✓）—— 第一次把「一个字节的读数」带回主控
 
