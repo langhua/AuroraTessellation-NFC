@@ -430,6 +430,20 @@ static int wait_no_edge(uint32_t us)
 
     while ((uint32_t)(SYSTICK_CNTL - t0) < us) {
         if (link_rx_is_low() != 0) {
+            /* ★★ 2026-12-22（抓包 19 定案）：**就地把这一个低脉冲量到底**
+             *   以前是「看到低就 return 0」⇒ 主循环 → `frame_recv` → `rx_byte` → `rx_pulse`
+             *   才真正开始量，中间几 µs 把**起始位量短**了 ⇒ 门限歪 ⇒ 首字节 ≠ 0xAA ⇒ 整帧丢 ✗
+             *   而被打断会把 `bg_sample` 的循环相位"归零" ⇒ 之后每帧都落进 `bg_sample` ⇒
+             *   **chain 模式一帧都听不见**（抓包 19：256 帧只听到 14 = 单板模式那 3 ms 窗口的数）
+             *   ⇒ 这里等到上升沿、把宽度存进 `rx_pre_w`，`rx_pulse()` 第一次就直接交出来 ✓ */
+            uint32_t t1 = SYSTICK_CNTL;
+
+            while (link_rx_is_low() != 0) {
+                if ((uint32_t)(SYSTICK_CNTL - t1) > 2000u) {
+                    break;                   /* 超长低（上电/没驱动）⇒ 别死等 */
+                }
+            }
+            rx_pre_w = (uint32_t)(SYSTICK_CNTL - t1);
             return 0;
         }
     }
