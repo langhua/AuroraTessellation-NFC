@@ -38,12 +38,12 @@ ARCH := -march=rv32imac -mabi=ilp32 -msmall-data-limit=0 -mno-save-restore
 CFLAGS  := $(ARCH) -Os -ffreestanding -fno-common -fno-builtin -fno-strict-aliasing -Wall -Wextra -Isrc
 LDFLAGS := $(ARCH) -nostartfiles -nostdlib -Wl,--gc-sections
 
-SRC := src/startup.S src/main.c src/st7789.c src/usb_cdc.c src/usart1.c src/pixlink.c
+SRC := src/startup.S src/main.c src/st7789.c src/usb_cdc.c src/usart1.c src/pixlink.c src/font5x7.c
 
 all: $(BUILD)/main-mcu.hex
 
 # .hex 是"烧录用的那一个"；.bin 顺手一起出（同一条 recipe，省得为它再链一次）
-$(BUILD)/main-mcu.hex: $(SRC) src/regs.h src/st7789.h src/usb_cdc.h src/usart1.h src/pixlink.h ld/ch32v203c8t6.ld
+$(BUILD)/main-mcu.hex: $(SRC) src/regs.h src/st7789.h src/usb_cdc.h src/usart1.h src/pixlink.h src/font5x7.h ld/ch32v203c8t6.ld
 	$(MKDIR)
 	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v203c8t6.ld -Wl,-Map=$(BUILD)/main-mcu.map -o $(BUILD)/main-mcu.elf $(SRC) -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/main-mcu.elf $(BUILD)/main-mcu.hex

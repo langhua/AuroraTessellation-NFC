@@ -23,6 +23,7 @@
 #include "usb_cdc.h"
 #include "usart1.h"
 #include "pixlink.h"
+#include "font5x7.h"
 
 #define BG          0x0000u          /* 黑 */
 #define HDR_BG      0x18E3u          /* 深灰（170×320 上沿那条标题带）*/
@@ -100,7 +101,7 @@ static void screen_init(void)
     int r, c;
 
     lcd_fill(BG);
-    lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);             /* 标题带（先不写字，见 README 下一步）*/
+    lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);             /* 标题带（字由 draw_title_text() 写）*/
     for (r = 0; r < 8; r++) {
         for (c = 0; c < 8; c++) {
             shown[r][c] = 0xFFu;
@@ -116,6 +117,7 @@ static uint8_t readings[64];
  *   ⇒ 屏上分三档画：新鲜的按档位色｜旧的**压暗一半**｜从没答过的画**深灰**（CDC 的 64 B 不动 ✓）*/
 static uint8_t ages[64];
 static uint8_t age_ok;                   /* 收到过 0x41 没有（没收到就还按老样子画）*/
+static uint32_t seen_rd;                 /* 读数帧来了几次（0 = 屏上还是假模板 ⇒ 标题带不写数）*/
 
 static void build_fake(void)
 {
@@ -176,8 +178,122 @@ static void draw_changed_cells(void)
     }
 }
 
+/* ── 标题带上的读数文字（★ 2026-12-22 加）：`2340mV GRN` ────────────────────
+ *   写的是**0 格**（台架上那一颗节点）：`v` = 8-bit 读数，`(peak−base)>>4`
+ *   ⇒ 物理值 mV = 12-bit 码 × 1251 / 1024 = (v<<4) × 1251 / 1024 = **v × 1251 / 64** ✓
+ *   文字颜色 = 这一格**档位色**（和热力图 / 节点灯同一个颜色 ✓）
+ *   只在**收到过真读数**之后才写（假模板那阵标题带空着，不然会写假数）；字没变就不重画（不闪）*/
+#define TXT_SC   2                       /* 字放大 2 倍 ⇒ 10×14，10 个字 = 120 px */
+#define TXT_X   18                       /* 左边那颗 1 Hz 白点在 (5,7) 10×10 ⇒ 从 18 起 */
+#define TXT_Y    5
+#define TXT_N    10                      /* 字数（`2340mV GRN` / ` ---mV ---`）*/
+
+static const char *const BAND_TXT[6] = { "WHT", "BLU", "GRN", "YEL", "ORG", "RED" };
+
+static void text_draw(int x, int y, const char *s, uint16_t color, int sc)
+{
+    while (*s != '\0') {
+        const uint8_t *g = font5x7_glyph(*s);
+        int col;
+
+        for (col = 0; col < FONT5X7_COLS; col++) {
+            int row = 0;
+
+            while (row < FONT5X7_ROWS) {
+                int r0;
+
+                if ((g[col] & (1u << row)) == 0u) {
+                    row++;
+                    continue;
+                }
+                r0 = row;
+                while (row < FONT5X7_ROWS && (g[col] & (1u << row)) != 0u) {
+                    row++;               /* 竖着连着的一串一起画（一个 fill_rect）*/
+                }
+                lcd_fill_rect(x + col * sc, y + r0 * sc, sc, (row - r0) * sc, color);
+            }
+        }
+        x += (FONT5X7_COLS + 1) * sc;       /* 5 列 ＋ 1 列字距 */
+        s++;
+    }
+}
+
+/* 4 位右对齐的十进制（前导 0 换空格）*/
+static void put_num4(char *p, uint32_t v)
+{
+    char d[4];
+    int i;
+
+    if (v > 9999u) {
+        v = 9999u;
+    }
+    for (i = 3; i >= 0; i--) {
+        d[i] = (char)('0' + (char)(v % 10u));
+        v /= 10u;
+    }
+    for (i = 0; i < 3; i++) {
+        if (d[i] != '0') {
+            break;
+        }
+        d[i] = ' ';
+    }
+    for (i = 0; i < 4; i++) {
+        p[i] = d[i];
+    }
+}
+
+static void draw_title_text(void)
+{
+    static char last[TXT_N + 1];
+    char s[TXT_N + 1];
+    uint8_t v;
+    uint8_t b;
+    int i;
+
+    if (seen_rd == 0u) {                 /* 还没收到过真读数 ⇒ 假模板不写数 */
+        return;
+    }
+    v = readings[0];
+    b = band_of_val(v);
+    if (age_ok != 0u && ages[0] == 15u) { /* 这格从来没答过 ⇒ 数和档位都写 --- */
+        s[0] = ' ';
+        s[1] = '-';
+        s[2] = '-';
+        s[3] = '-';
+        s[7] = '-';
+        s[8] = '-';
+        s[9] = '-';
+    } else {
+        /* 12-bit 码 × 1251 / 1024，再四舍五入到 **10 mV**（读数一格 = 19.5 mV，省得末位乱跳）*/
+        uint32_t mv = ((uint32_t)v * 1251u) >> 6;
+
+        mv = ((mv + 5u) / 10u) * 10u;
+        put_num4(s, mv);
+        s[7] = BAND_TXT[b][0];
+        s[8] = BAND_TXT[b][1];
+        s[9] = BAND_TXT[b][2];
+    }
+    s[4] = 'm';
+    s[5] = 'V';
+    s[6] = ' ';
+    s[TXT_N] = '\0';
+
+    for (i = 0; i <= TXT_N; i++) {
+        if (s[i] != last[i]) {
+            break;
+        }
+    }
+    if (i > TXT_N) {
+        return;                          /* 没变 ⇒ 不重画（省得闪）*/
+    }
+    for (i = 0; i <= TXT_N; i++) {
+        last[i] = s[i];
+    }
+    lcd_fill_rect(TXT_X, 3, TXT_N * (FONT5X7_COLS + 1) * TXT_SC, 18, HDR_BG);   /* 先抹掉旧字 */
+    text_draw(TXT_X, TXT_Y, s, BAND[b], TXT_SC);
+}
+
 /* 有新读数进来 ⇒ 换成真数据（`px_rd_ok` 变了就说明来了一帧）*/
-static uint32_t seen_rd;
 static int adopt_readings(void)
 {
     unsigned i;
@@ -350,6 +466,7 @@ int main(void)
             draw_setup_log();
 #else
             draw_changed_cells();            /* ★ 只画变了的那几格 */
+            draw_title_text();               /* ★ 2026-12-22：标题带写 0 格的读数（mV）＋档位名 */
 #endif
             sc = usb_state_color();          /* 状态方块：颜色没变就别重画 */
             if (sc != last_state) {
