@@ -423,54 +423,34 @@ static uint16_t cm_read(void)
     return (cm_peak > cm_base) ? (uint16_t)(cm_peak - cm_base) : 0u;
 }
 
-/* 等 `us` 微秒；期间 RX 线被拉低（= 主控开始发帧）就提前返回 0 */
-static int wait_no_edge(uint32_t us)
+/* 等 `us` 微秒（纯等待）
+ * ★★ 2026-12-22（抓包 19 / 20 实测）：**「采样被 RX 边沿打断」这条路在 chain 模式下一帧都收不到**
+ *   —— 打断之后相位归零 ＋ 首字节解错（连着两版修：门限地板、打断点就地量完，都没用 ✗）
+ *   而**单板模式那套「听 3 ms → 采一次（不可打断）」反而收得到**（抓包 19/20 那 14 帧全是它抓的）
+ *   ⇒ chain 模式改成**同一个思路**，只是把「听」放长到 **30 ms**（见 main 里的 `frame_recv`）
+ *   ⇒ 听 30 ms / 采 7.4 ms ＝ 能听到 ~80% 的帧、采样占空 ~20%（≈24 Hz，对 2 s 峰值保持够用 ✓）*/
+static void wait_us(uint32_t us)
 {
     uint32_t t0 = SYSTICK_CNTL;
 
     while ((uint32_t)(SYSTICK_CNTL - t0) < us) {
-        if (link_rx_is_low() != 0) {
-            /* ★★ 2026-12-22（抓包 19 定案）：**就地把这一个低脉冲量到底**
-             *   以前是「看到低就 return 0」⇒ 主循环 → `frame_recv` → `rx_byte` → `rx_pulse`
-             *   才真正开始量，中间几 µs 把**起始位量短**了 ⇒ 门限歪 ⇒ 首字节 ≠ 0xAA ⇒ 整帧丢 ✗
-             *   而被打断会把 `bg_sample` 的循环相位"归零" ⇒ 之后每帧都落进 `bg_sample` ⇒
-             *   **chain 模式一帧都听不见**（抓包 19：256 帧只听到 14 = 单板模式那 3 ms 窗口的数）
-             *   ⇒ 这里等到上升沿、把宽度存进 `rx_pre_w`，`rx_pulse()` 第一次就直接交出来 ✓ */
-            uint32_t t1 = SYSTICK_CNTL;
-
-            while (link_rx_is_low() != 0) {
-                if ((uint32_t)(SYSTICK_CNTL - t1) > 2000u) {
-                    break;                   /* 超长低（上电/没驱动）⇒ 别死等 */
-                }
-            }
-            rx_pre_w = (uint32_t)(SYSTICK_CNTL - t1);
-            return 0;
-        }
     }
-    return 1;
 }
 
-/* 采一点，**随时可被 RX 边沿打断**（链上模式在帧间隙里用）⇒ 0 = 被打断、1 = 采到并记下了
- * 和 `rc.c` 的 `rc_read12()` 同一个套路（放电 2 ms → 释放 → 等 3 ms → 16 次过采样），
- * 只是每个等待/每次 ADC 等待里都看一眼 RX —— 主控一开始发帧就立刻撒手去收帧 ✓
- * （剩下「看不到」的窗口只有 ~1 µs，帧不会被采样吃掉 ✓） */
+/* 采一点（chain 模式帧间隙里用）—— 和 `rc.c` 的 `rc_read12()` 同一个套路
+ * （放电 2 ms → 释放 → 等 3 ms → 16 次过采样），**不可打断**（见上面 `wait_us` 的说明）
+ * 耗时 ≈ 7.4 ms */
 static int bg_sample(void)
 {
     uint32_t i, sum = 0u;
 
     rc_low();
-    if (wait_no_edge(2000u) == 0) {
-        return 0;
-    }
+    wait_us(2000u);
     rc_release();
-    if (wait_no_edge(3000u) == 0) {
-        return 0;
-    }
+    wait_us(3000u);
     for (i = 0u; i < 16u; i++) {
         ADC1_CTLR2 |= ADC_CTLR2_SWSTART;
-        if (wait_no_edge(120u) == 0) {       /* ≈0.12 ms ≈ `rc.c` 那个 EOC 等待窗（转换只要 ~21 µs ✓）*/
-            return 0;                        /* 来帧了 ⇒ 这一点不要了 ✓ */
-        }
+        wait_us(120u);                       /* ≈0.12 ms ≈ `rc.c` 那个 EOC 等待窗（转换只要 ~21 µs ✓）*/
         sum += (uint32_t)(ADC1_RDATAR & 0x03FFu);
     }
     cm_update((uint16_t)(sum >> 2));
@@ -765,11 +745,10 @@ void main(void)
             /* ★ 2026-12-20 晚：**两种身份** ——
              *   链上（1 s 内收到过帧）⇒ 只听帧
              *   单板（> 1 s 没帧）    ⇒ 自己量一次 ＋ 刷灯，再留 3 ms 听帧（主控一出现就切回链上 ✓）
-             * ★★ 2026-12-21（抓包 12）：**链上模式不再只「等」帧** —— 每次听 4 ms 没帧，
-             *   就在这空档里采一点线圈（`bg_sample()`，被 RX 边沿打断 ⇒ 不会丢帧）
-             *   ⇒ 采样占空 ~65%（原来只在被点名的 READV 采 3 点 ≈ 3%）⇒ 手机那种 45 ms 一包的
-             *     脉冲场也跑不掉；档位变了**当场**刷灯，不用等被点名 ✓ */
-            if (!frame_recv(&cmd, payload, &plen, (chain != 0) ? 4u : 3u)) {
+             * ★★ 2026-12-22（抓包 19/20）：链上模式**改成「听 30 ms → 采一次 7.4 ms」**
+             *   （原来那套「听 4 ms ＋ 可被打断的 7 ms 采样」实测**一帧都收不到** ⇒ 见 `wait_us` 注释）
+             *   ⇒ 听得到的帧 ~80%、采样占空 ~20%（≈24 Hz）✓ */
+            if (!frame_recv(&cmd, payload, &plen, (chain != 0) ? 30u : 3u)) {
                 /* ★ 2026-12-17 晚：IAP 成功之后**先等主控回读**（QUERY → 应答 → REPORT）；
                  *   老主控/没回读 ⇒ 3 s 超时自己跳 app（退回以前的行为 ✓）*/
                 if (iap_ok != 0u && (uint32_t)(SYSTICK_CNTL - ok_at) > 3000000u) {

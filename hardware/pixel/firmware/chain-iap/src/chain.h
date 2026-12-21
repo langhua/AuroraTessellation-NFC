@@ -138,7 +138,6 @@ uint16_t crc16(uint16_t crc, uint8_t d);
 uint16_t crc16_bytes(uint16_t crc, const uint8_t *p, uint32_t n);
 void frame_send(uint8_t cmd, const uint8_t *payload, uint8_t len);
 extern uint32_t rx_pulse_count;      /* 量到过的低脉冲个数（诊断用 ✓ 见 node_boot.c）*/
-extern uint32_t rx_pre_w;            /* ★ 2026-12-22：`bg_sample` 打断时已量完的那个脉冲（`rx_pulse` 直接用）*/
 /* 收到一整帧（CRC 过）⇒ 1；超时/帧坏 ⇒ 0 */
 int  frame_recv(uint8_t *cmd, uint8_t *payload, uint8_t *len, uint32_t idle_ms);
 

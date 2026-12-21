@@ -87,16 +87,6 @@ static uint32_t rx_mask = (1u << PIN_RX);
 /* 量到过的低脉冲个数（收到一帧 = 上百个）—— 只在"诊断 LED"里读 ✓ */
 uint32_t rx_pulse_count = 0u;
 
-/* ★★ 2026-12-22（抓包 19 定案）：`bg_sample()` 被 RX 边沿打断时**就地量完**的那个低脉冲宽度
- *   （0 = 没有）。为什么要有它：从「看到 RX 低」到 `rx_pulse()` 真正开始量，中间隔着
- *   `bg_sample` 返回 → 主循环 → `frame_recv` → `rx_byte` → `rx_pulse` 一大串，**几 µs**；
- *   起始位就被量短了（≈28 → 24）⇒ `t_one = w_start - 16` 跟着掉 ⇒ '0'（≈6）被判成 1
- *   ⇒ 第一个字节 ≠ 0xAA ⇒ **整帧丢** ⇒ 而 `bg_sample` 一被打断就把循环相位"归零"
- *   ⇒ 之后每一帧都落在 `bg_sample` 里、每一帧都丢 ⇒ **chain 模式一帧都听不见** ✗
- *   （抓包 19：256 帧只听到 14 帧，正好等于「单板模式那 3 ms 窗口 / ~9 ms 周期」能听到的数）
- *   ⇒ 打断时由 `node_boot.c` 的 `wait_no_edge()` 把这个脉冲**量到底**存这儿，`rx_pulse` 直接交出去 ✓ */
-uint32_t rx_pre_w = 0u;
-
 void chain_clock_init(void)
 {
     SYSTICK_CTLR = 1u;             /* STRE=1、STCLK=0 ⇒ 计数就跑起来（≈1 MHz，实测）*/
@@ -212,12 +202,6 @@ static int rx_pulse(uint32_t timeout_us, uint32_t *w)
     uint32_t t0 = SYSTICK_CNTL;
     uint32_t t1;
 
-    if (rx_pre_w != 0u) {            /* ★ 打断点已经量完的脉冲（见上）⇒ 直接交出去 ✓ */
-        *w = rx_pre_w;
-        rx_pre_w = 0u;
-        rx_pulse_count++;
-        return 1;
-    }
     while ((GPIOC_INDR & rx_mask) != 0u) {                 /* 等下降沿 */
         if ((uint32_t)(SYSTICK_CNTL - t0) > timeout_us) {
             return 0;
