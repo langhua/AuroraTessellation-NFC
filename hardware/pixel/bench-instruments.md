@@ -3790,7 +3790,8 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - 原来那 9 段手画线（`Wire200000000..008`）删掉；改成一个新零件 **`W_CABLE`**（6 脚 ＋ 3 条内部 bus：
   插头 A 的 i 脚 ↔ 插头 B 的 i 脚）——插头 A 落在 `J3`（(423,81)(432,81)(441,81)）、
   插头 B 落在 `N_J1`（(497,483)(506,483)(515,483)）⇒ 网表里 `J3.0↔N_J1.0`、`J3.1↔N_J1.1`、`J3.2↔N_J1.2` ✓
-- 零件包 `SH1.0-3P-cable.fzpz`（库仓 `fzpz/`，草图层：只有 icon ＋ breadboard）；生成脚本 `add_sh_cable.py`
+- 零件包 `SH1.0-3P-cable.fzpz`（库仓 `fzpz/`）；★ 2026-12-21 晚**转正**：库仓 `svg/SH1.0-3P-cable/gen_part.py`
+  生成（四视图 icon/breadboard/schematic/pcb、进了预览图和元件箱）；项目侧 `add_sh_cable.py` 只剩 `.fzz` 摆放
 - 发布 = 旧 76 个内嵌件 ＋ `finalize_byhand.py` 补的 ＋ 新零件 3 个 = 79 条目；Fritzing `-svg` 导出正常 ✓
 
 ★ **2026-12-21 20:1x —— `bench_decode.py --proto chain --audit`：一包抓包「四判」**（用户定：先扫清最简单/易改的）

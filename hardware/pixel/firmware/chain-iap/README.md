@@ -1172,12 +1172,14 @@ py -3.13 hardware\pixel\bench_decode.py cap.sr --proto chain --audit [--expect 1
 
 **★ 2026-12-21 17:5x：`J3` ↔ 节点 `N_J1` 的三根线改成**一个「线」元件**（`W_CABLE`，新零件 `SH1.0-3P-cable`）**
 
-- 零件（库仓 `fzpz/SH1.0-3P-cable.fzpz`）：6 个脚 = 插头 A 的 1/2/3（`connector0..2`）＋ 插头 B 的 1/2/3（`connector3..5`），
+- 零件（★ 2026-12-21 晚**转正**：库仓 `svg/SH1.0-3P-cable/gen_part.py` → 四视图 icon/breadboard/schematic/pcb
+  ＋ 预览图 ＋ 元件箱；`fzpz/SH1.0-3P-cable.fzpz`）：6 个脚 = 插头 A 的 1/2/3（`connector0..2`）＋ 插头 B 的 1/2/3（`connector3..5`），
   fzp 里用 **`<buses>` 把 A_i ↔ B_i 内部连起来**（= 现实里就是一根线 ✓）→ 图上「插头 A 落在 J3 的三个脚上、
   插头 B 落在 N_J1 的三个脚上」，`<connect>` 一边连 J3、一边连 N_J1 ⇒ 网表里 J3 ↔ N_J1 自动通 ✓
 - 图上的尺寸是**按这张图的摆位画的**：`J3` 在 `col 47..49 / row F`（(423,81)(432,81)(441,81)）、
   `N_J1` 在节点板 `col 35..37 / row J`（(497,483)(506,483)(515,483)）⇒ 实例 `geometry = (403, 61)`。
-  以后再挪件 ⇒ 改 [`add_sh_cable.py`](../../add_sh_cable.py) 里的坐标重画（脚本会删掉旧的手画线、加元件、双向挂 `<connect>`）。
+  以后再挪件 ⇒ 改 [`add_sh_cable.py`](../../add_sh_cable.py) 里 `inst_block()` 的 `geometry` 重跑（它删旧手画线、加元件、双向挂 `<connect>`）；
+  **画面参数**（插头 19×9.5 / 线径 2.2 / 线色）在库仓 `svg/SH1.0-3P-cable/gen_part.py` 的 `PARAMS` ✓
 - ★ 2026-12-21 18:0x（用户）：**插头图形画在 `J3` / `N_J1` 的卡座（白色接口）上**，不是压在排线孔上；
   电连接点（Fritzing 的 connector 锚点，透明小圆）仍在三个脚位（`(423,81)…` / `(497,483)…`）✓
 - ⚠ 这个零件是**草图级**的（只有 `icon` ＋ `breadboard` 视图，没有 `schematic`/`pcb`，也没走零件库那套检查）——
