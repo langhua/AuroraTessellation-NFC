@@ -122,6 +122,8 @@ void link_rx_init(uint32_t pin);   /* 把 `pin`（0…7 = PC0…PC7）设成 RX 
 /* ★ 反向时隙（§4.4 的台架简化版）：TX 脚让出总线 / RX 脚开漏拉低再放开 */
 void link_tx_release(void);        /* 所有 TX 脚 → 输入上拉（总线交给下游）*/
 void link_rx_low(int on);          /* on=1：RX 脚开漏拉低；on=0：放开成输入上拉 */
+/* ★ 2026-12-21（抓包 12）：RX 线现在是不是被拉低（= 主控正在发帧）—— 给「后台量线圈」当打断信号 ✓ */
+int  link_rx_is_low(void);
 void tx_byte(uint8_t b);
 int  rx_byte(uint8_t *out, uint32_t timeout_us);
 uint8_t  crc8(uint8_t crc, uint8_t d);

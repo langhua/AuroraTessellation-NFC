@@ -173,6 +173,13 @@ void link_rx_low(int on)
     }
 }
 
+/* ★ 2026-12-21：RX 线上现在是不是低 —— 「后台量线圈」（`rc_sample_bg()`）拿它当打断信号：
+ *   一看到低就撒手去收帧，所以采样不会把帧吃掉 ✓ */
+int link_rx_is_low(void)
+{
+    return ((GPIOC_INDR & rx_mask) == 0u) ? 1 : 0;
+}
+
 /* 等一个低脉冲、量它的宽度（µs）。超时 ⇒ 0 */
 static int rx_pulse(uint32_t timeout_us, uint32_t *w)
 {

@@ -24,9 +24,10 @@
 #define ENUM_GAP_MS  600u        /* ★ ENUM 之后要等够：节点的 `blink_index()` 最坏 8 闪 × 50 ms = 400 ms
                                   *   （闪的期间它收不了后面的 READV 帧 ⇒ 等不够会白丢一轮）*/
 #define FRAME_GAP_MS  20u
-#define MISS_HOLD     3u         /* ★ 没等到应答时「保持上一次读数」最多几轮（× ~0.6 s），超过就清 0
+#define MISS_HOLD     8u         /* ★ 没等到应答时「保持上一次读数」最多几轮（× ~0.6 s ≈ 5 s），超过就清 0
                                   *   —— 节点每收一帧要占 80 ms 反向窗口，而 READV 间隔只有 57 ms
-                                  *   ⇒ 它最多隔一帧收一帧（`_work/la/iap-master1node-11.sr` 实测）*/
+                                  *   ⇒ 它最多隔一帧收一帧，还会连着丢好几帧
+                                  *   （抓包 11/12 实测：一次应答间隔能到 3 s 以上）*/
 
 /* ── USART1（CH32V003：PD5 = TX、PD6 = RX，默认引脚不用重映射）──────────────── */
 #define USART1_STATR    REG16(0x40013800u + 0x00)

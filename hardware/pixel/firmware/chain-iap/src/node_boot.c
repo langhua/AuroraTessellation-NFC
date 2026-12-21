@@ -367,51 +367,94 @@ static void led_band_show(uint8_t v)
     }
 }
 
-/* ── 链上模式的「量一次」：每次 READV 采 `CM_SAMPLES` 点 ＋ 2 s 峰值保持 ──
- * ★ 为什么不是采 1 点：**手机 NFC 是脉冲场**（每 ~1.15 s 打一包、占空 ≈4%、一包 ≈45 ms，
- *   见 `bench-instruments.md` §E3-实测2）⇒ 单点采到的概率只有 ~4% ⇒ 读数会一闪一闪 ✗
- *   多采几个点（3 × 7.5 ms ≈ 22 ms）＋ 峰值保持 2 s（和单板窗口同样长）⇒ 读数稳得住 ✓
- * ★ 时间账：采样 22.5 ms ＋ 反向窗口 `RV_TOTAL_US` 80 ms ＋ 灯 1 ms = **104 ms < `RV_QUIET_US` 120 ms** ✓
- *   （主控等标记最多 50 ms：标记在 22.5 + `RV_DELAY_US` 2 = ~25 ms 才发 ⇒ 还有 25 ms 余量 ✓）*/
-#define CM_SAMPLES       3u
+/* ── 链上模式的「量一次」：**后台一直采**（`bg_sample()`）＋ 2 s 峰值保持 ──
+ * ★ 为什么不能只在 `READV` 时采：**手机 NFC 是脉冲场**（每 ~1.15 s 打一包、占空 ≈4%、一包 ≈45 ms，
+ *   见 `bench-instruments.md` §E3-实测2）⇒ 只采 3 点（22.5 ms）的话命中率才 ~5%（抓包 12 实测 ✗）
+ *   ⇒ 帧间隙里也采（`bg_sample()`）⇒ 占空 ~65% ⇒ 这种脉冲场也跑不掉 ✓
+ * ★ 时间账：`cm_read()` 1 点 7.5 ms ＋ 反向窗口 `RV_TOTAL_US` 80 ms ＋ 灯 1 ms = **89 ms < `RV_QUIET_US` 120 ms** ✓
+ *   （主控等标记最多 50 ms：标记在 7.5 + `RV_DELAY_US` 2 = ~10 ms 就发 ⇒ 余量 40 ms ✓）*/
 #define CM_PEAK_HOLD_US  2000000u
 
 static uint16_t cm_base, cm_peak;
 static uint32_t cm_peak_at;
 static uint8_t  cm_inited, cm_last_v;
 
-static uint16_t cm_read(void)
+/* ★★ 2026-12-21（抓包 12）：把「采一点」拆出来单独用 —— **链上模式也要一直在量**。
+ *   原来只在被点名（`READV` 命中自己）时采 3 点（22.5 ms），而节点一轮只能收 1 帧
+ *   ⇒ 采样占空 ~3%；手机 NFC 是**脉冲场**（一包 ≈45 ms、每 ~1.15 s 一包、占空 ≈4%）
+ *   ⇒ 抓到那包的概率才 ~5% —— 抓包 12 里手机 NFC 开着，唯一那次 `cm_read()` 采到的还是 0 ✗
+ *   ⇒ 帧间隙里也采（见 `bg_sample()`）⇒ 采样占空 ~65%，检出率和单板模式一样 ✓ */
+static void cm_update(uint16_t s)
 {
-    uint16_t best = 0u;
-    uint32_t now;
-    uint8_t i;
+    uint32_t now = SYSTICK_CNTL;
 
-    for (i = 0u; i < CM_SAMPLES; i++) {
-        uint16_t s = rc_read12();            /* ≈7.5 ms 一次 */
-
-        if (cm_inited == 0u) {
-            cm_inited = 1u;
-            cm_base = s;
-            cm_peak = s;
-            cm_peak_at = SYSTICK_CNTL;
-        }
-        if (s < cm_base) {                   /* 零点：往下跟得快（同 min-bringup）*/
-            cm_base = (uint16_t)(cm_base - (uint16_t)(((cm_base - s) + 3u) >> 2));
-        }
-        if (s > best) {
-            best = s;
-        }
-    }
-
-    now = SYSTICK_CNTL;
-    if (best >= cm_peak || (uint32_t)(now - cm_peak_at) > CM_PEAK_HOLD_US) {
-        if ((uint32_t)(now - cm_peak_at) > CM_PEAK_HOLD_US && best < cm_base) {
-            cm_base = (uint16_t)(cm_base + (uint16_t)((cm_base - best) >> 4));  /* 没场 ⇒ 零点慢慢上跟 */
-        }
-        cm_peak = best;
+    if (cm_inited == 0u) {
+        cm_inited = 1u;
+        cm_base = s;
+        cm_peak = s;
         cm_peak_at = now;
     }
+    if (s < cm_base) {                       /* 零点：往下跟得快（同 min-bringup）*/
+        cm_base = (uint16_t)(cm_base - (uint16_t)(((cm_base - s) + 3u) >> 2));
+    }
+    if (s >= cm_peak) {
+        cm_peak = s;
+        cm_peak_at = now;
+    } else if ((uint32_t)(now - cm_peak_at) > CM_PEAK_HOLD_US) {
+        if (s < cm_base) {
+            cm_base = (uint16_t)(cm_base + (uint16_t)((cm_base - s) >> 4));  /* 没场 ⇒ 零点慢慢上跟 */
+        }
+        cm_peak = s;
+        cm_peak_at = now;
+    }
+}
+
+/* 被点名的这块才量：再补一点（后台本来就在采 ✓）⇒ 返回「峰值 − 零点」（12-bit 码）
+ * ★ 2026-12-21：从 3 点（22.5 ms）减到 1 点 —— 后台采得够密了，这里只要「临门再确认一下」✓ */
+static uint16_t cm_read(void)
+{
+    cm_update(rc_read12());
     return (cm_peak > cm_base) ? (uint16_t)(cm_peak - cm_base) : 0u;
+}
+
+/* 等 `us` 微秒；期间 RX 线被拉低（= 主控开始发帧）就提前返回 0 */
+static int wait_no_edge(uint32_t us)
+{
+    uint32_t t0 = SYSTICK_CNTL;
+
+    while ((uint32_t)(SYSTICK_CNTL - t0) < us) {
+        if (link_rx_is_low() != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* 采一点，**随时可被 RX 边沿打断**（链上模式在帧间隙里用）⇒ 0 = 被打断、1 = 采到并记下了
+ * 和 `rc.c` 的 `rc_read12()` 同一个套路（放电 2 ms → 释放 → 等 3 ms → 16 次过采样），
+ * 只是每个等待/每次 ADC 等待里都看一眼 RX —— 主控一开始发帧就立刻撒手去收帧 ✓
+ * （剩下「看不到」的窗口只有 ~1 µs，帧不会被采样吃掉 ✓） */
+static int bg_sample(void)
+{
+    uint32_t i, sum = 0u;
+
+    rc_low();
+    if (wait_no_edge(2000u) == 0) {
+        return 0;
+    }
+    rc_release();
+    if (wait_no_edge(3000u) == 0) {
+        return 0;
+    }
+    for (i = 0u; i < 16u; i++) {
+        ADC1_CTLR2 |= ADC_CTLR2_SWSTART;
+        if (wait_no_edge(120u) == 0) {       /* ≈0.12 ms ≈ `rc.c` 那个 EOC 等待窗（转换只要 ~21 µs ✓）*/
+            return 0;                        /* 来帧了 ⇒ 这一点不要了 ✓ */
+        }
+        sum += (uint32_t)(ADC1_RDATAR & 0x03FFu);
+    }
+    cm_update((uint16_t)(sum >> 2));
+    return 1;
 }
 
 /* ══════════════ 单板模式（没有主控点名）：照 `min-bringup/main.c` 自己量 ＋ 灯按档变色 ══════════════
@@ -670,9 +713,13 @@ void main(void)
     for (;;) {
         if (have == 0u) {
             /* ★ 2026-12-20 晚：**两种身份** ——
-             *   链上（1 s 内收到过帧）⇒ 只听帧（100 ms 一轮，连续听 ⇒ 一帧都不会丢）
-             *   单板（> 1 s 没帧）    ⇒ 自己量一次 ＋ 刷灯，再留 3 ms 听帧（主控一出现就切回链上 ✓）*/
-            if (!frame_recv(&cmd, payload, &plen, (chain != 0) ? 100u : 3u)) {
+             *   链上（1 s 内收到过帧）⇒ 只听帧
+             *   单板（> 1 s 没帧）    ⇒ 自己量一次 ＋ 刷灯，再留 3 ms 听帧（主控一出现就切回链上 ✓）
+             * ★★ 2026-12-21（抓包 12）：**链上模式不再只「等」帧** —— 每次听 4 ms 没帧，
+             *   就在这空档里采一点线圈（`bg_sample()`，被 RX 边沿打断 ⇒ 不会丢帧）
+             *   ⇒ 采样占空 ~65%（原来只在被点名的 READV 采 3 点 ≈ 3%）⇒ 手机那种 45 ms 一包的
+             *     脉冲场也跑不掉；档位变了**当场**刷灯，不用等被点名 ✓ */
+            if (!frame_recv(&cmd, payload, &plen, (chain != 0) ? 4u : 3u)) {
                 /* ★ 2026-12-17 晚：IAP 成功之后**先等主控回读**（QUERY → 应答 → REPORT）；
                  *   老主控/没回读 ⇒ 3 s 超时自己跳 app（退回以前的行为 ✓）*/
                 if (iap_ok != 0u && (uint32_t)(SYSTICK_CNTL - ok_at) > 3000000u) {
@@ -680,6 +727,7 @@ void main(void)
                     jump_to_app();
                 }
                 if (chain != 0) {
+                    (void)bg_sample();              /* 帧间隙里采一点线圈（被 RX 边沿打断 ✓）*/
                     if ((uint32_t)(SYSTICK_CNTL - last_frame) > 1000000u) {
                         chain = 0;              /* 主控没了 ⇒ 回单板模式 ✓ */
                         sa_reset();
@@ -707,7 +755,8 @@ void main(void)
         /* ★★ 2026-12-20 晚：`READV` 是**周期轮询**（一轮 ~0.6 s 就来一次）——
          *   ✗ 不能走下面那句「收到任一帧就白闪」：灯会一直白（老版本的 `led(255,255,255)` 之后
          *      READV/QUERY 分支都不再把灯改回来 ⇒ 用户看到"先蓝一会儿，然后一直白" ✓ 就是这个）
-         *   ⇒ 单独处理：量（3 点 ＋ 2 s 峰值保持）→ 反向回传 → **灯留着档位色**（无场=暖白）✓ */
+         *   ⇒ 单独处理：量（★ 2026-12-21：后台 `bg_sample()` 一直在采 ＋ 2 s 峰值保持）→
+         *      反向回传 → 灯是档位色（无场=暖白）✓ */
         if (cmd == CH_CMD_READV || cmd == CH_CMD_ENUM) {
             if (cmd == CH_CMD_READV) {
                 if (plen >= 1u) {
@@ -726,7 +775,7 @@ void main(void)
                     }
                     reverse_readv(mine, v, rx_pin);
                     if (mine != 0u) {
-                        led_band_show(cm_last_v);
+                        led_band_show(cm_last_v);    /* 档位色（后台采到的峰值，见 bg_sample）*/
                     }
                 }
             } else if (plen >= 1u && payload[0] != my_index) {
