@@ -215,15 +215,11 @@ void main(void)
          *   U2 那边只拿它画屏（旧的画暗一半、没答过的画深灰）；**CDC 的 64 B 一个字都没动** ✓ */
         for (i = 0u; i < 32u; i++) {
             uint32_t a = 2u * i;
-            uint8_t lo = (ever[a] != 0u) ? miss[a] : 15u;
-            uint8_t hi = (ever[a + 1u] != 0u) ? miss[a + 1u] : 15u;
-
-            if (lo > 9u) {
-                lo = 9u;
-            }
-            if (hi > 9u) {
-                hi = 9u;
-            }
+            uint8_t lo = (ever[a] != 0u) ? ((miss[a] > 9u) ? 9u : miss[a]) : 15u;
+            uint8_t hi = (ever[a + 1u] != 0u) ? ((miss[a + 1u] > 9u) ? 9u : miss[a + 1u]) : 15u;
+            /* ⚠ 2026-12-22 00:4x 踩过：原来把 15 也 clamp 成 9 了（`if (lo > 9) lo = 9`）
+             *   ⇒ U2 永远看不到 15 ⇒ 该画灰的格子走成「压暗一半」⇒ 档位 0（黑）压暗还是黑
+             *   ⇒ **屏上看不出任何变化** ✗  15 是「从来没答过」的专用值，别动它 ✓ */
             ageb[i] = (uint8_t)(lo | (uint8_t)(hi << 4));
         }
         uart_frame(0x41u, ageb, 32u);

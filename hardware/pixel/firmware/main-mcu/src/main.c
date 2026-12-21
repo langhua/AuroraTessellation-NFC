@@ -133,7 +133,10 @@ static uint16_t cell_color(uint8_t band, uint8_t cls)
     uint16_t c = BAND[band];
 
     if (cls == 2u) {
-        return 0x2104u;                  /* 深灰：这个位置一个读数都没回过 */
+        return 0x528Au;                  /* 灰：这个位置一个读数都没回过
+                                          * ★ 2026-12-22：原来写 0x2104（≈33,33,33）—— 太暗，
+                                          *   **照片/肉眼看就是黑**（用户实拍说「和描述不一致」）⇒ 提亮到
+                                          *   0x528A（≈82,82,82）✓ */
     }
     if (cls == 1u) {
         return (uint16_t)((c >> 1) & 0x7BEFu);   /* RGB565 三个分量各自减半 */
