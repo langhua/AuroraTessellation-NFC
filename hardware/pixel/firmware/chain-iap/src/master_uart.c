@@ -24,6 +24,9 @@
 #define ENUM_GAP_MS  600u        /* ★ ENUM 之后要等够：节点的 `blink_index()` 最坏 8 闪 × 50 ms = 400 ms
                                   *   （闪的期间它收不了后面的 READV 帧 ⇒ 等不够会白丢一轮）*/
 #define FRAME_GAP_MS  20u
+#define MISS_HOLD     3u         /* ★ 没等到应答时「保持上一次读数」最多几轮（× ~0.6 s），超过就清 0
+                                  *   —— 节点每收一帧要占 80 ms 反向窗口，而 READV 间隔只有 57 ms
+                                  *   ⇒ 它最多隔一帧收一帧（`_work/la/iap-master1node-11.sr` 实测）*/
 
 /* ── USART1（CH32V003：PD5 = TX、PD6 = RX，默认引脚不用重映射）──────────────── */
 #define USART1_STATR    REG16(0x40013800u + 0x00)
@@ -151,6 +154,7 @@ quiet_short:
 void main(void)
 {
     uint8_t readings[64];
+    uint8_t miss[64];
     uint8_t payload[1];
     uint32_t i, round = 0u, empty = 0u;
 
@@ -161,6 +165,7 @@ void main(void)
 
     for (i = 0u; i < 64u; i++) {
         readings[i] = 0u;
+        miss[i] = MISS_HOLD;
     }
 
     for (;;) {
@@ -175,8 +180,16 @@ void main(void)
         uint32_t got = 0u;
         for (i = 0u; i < SCAN_N; i++) {
             int ok;
+            uint8_t v = read_value((uint8_t)i, &ok);
 
-            readings[i] = read_value((uint8_t)i, &ok);
+            if (ok != 0) {
+                readings[i] = v;
+                miss[i] = 0u;
+            } else if (miss[i] < MISS_HOLD) {
+                miss[i]++;                  /* ★ 没答 ≠ 读数 0：节点忙不过来会漏答 ⇒ 先保持上一次 ✓ */
+            } else {
+                readings[i] = 0u;           /* 连着 MISS_HOLD 轮没人答 ⇒ 这块不在了，清 0 */
+            }
             got += (uint32_t)(ok != 0);
         }
         if (got == 0u) {

@@ -1005,11 +1005,12 @@ U1 那块 CH32V003 现在要干两件事：**链主控**（`PD2` 出链波形）
 
 | | |
 |---|---|
-| 源 / 产物 | [`src/master_uart.c`](src/master_uart.c) ⇒ `build/u1-master.hex`（**2448 B**）|
+| 源 / 产物 | [`src/master_uart.c`](src/master_uart.c) ⇒ `build/u1-master.hex`（**2492 B**）|
 | 链 TX | `link_tx_mask(PIN_TX_SOLO)` = **只驱动 PD2** —— `PD5`/`PD6` 现在是 USART1（`PD5`=TX → U2.PA10、`PD6`=RX ← U2.PA9）|
 | USART1 | **115200 8N1**（★ 2026-12-21 凌晨抓包实测：**CH32V003 复位后 HCLK = 8 MHz**（不是 24 MHz）⇒ `BRR = 8000000/115200 = 69` ⇒ 实际 115 942，+0.64% ✓；原来写 208 ⇒ 实际 38 461 ✗）|
 | 每轮 | `ENUM(0)`（上电第一次 ＋ 每 20 轮 ＋ **连着 2 轮一个节点都没回**就重发）→ 对 `index = 0…7` 各发一次 `READV`｜采样 8 个脉宽 → 拼 **`AA 55 40 40` ＋ 64 B ＋ CRC8** 从 USART1 推给 U2 → 等 100 ms |
 | 节奏 | 一轮 ≈ **0.5 s**（有节点答的 ≈ 120 ms／空位置 ≈ 56 ms，见 §5.6）|
+| ★ 没等到应答 | **保持上一次读数**最多 `MISS_HOLD`(3) 轮（≈ 1.9 s），之后才清 0 —— 节点每收一帧要占 80 ms 反向窗口而 `READV` 间隔只有 57 ms ⇒ 它**最多隔一帧收一帧**（`_work/la/iap-master1node-11.sr` 实测：`READV(0)` 每 0.6–1.2 s 才答一次）⇒ 不保持的话屏和 CDC 会「值 / 0」1 Hz 闪 ✗ |
 | 不做什么 | **不刷机**（节点早就烧好了）；`chain-master.hex` 那份 IAP 版留着不动 ✓ |
 
 **烧 U1**：`WCH-LinkE` 接 `U1.SWIO`（`39D`）＋ 5 V/GND，用 WCH-LinkUtility 烧 `build/u1-master.hex`。
