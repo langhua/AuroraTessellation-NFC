@@ -369,30 +369,30 @@ static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
  *   `v` = `(峰值 − 零点) >> 4`（1 单位 ≈ 19.5 mV）；门限照 `min-bringup/main.c`：
  *   500 / 800 / 1500 / 2500 / 3500 mV ⇒ v = 26 / 41 / 77 / 128 / 179 ✓
  *   ★ 2026-12-20 二改（用户）：灯色**留着**（不再 15 ms 就撤）—— 「节点时灯色也要随场强变」✓
- * ★★ 2026-12-22（用户：「没场时屏上深蓝、灯暖白，这也是不一致」）：
- *   **无场 = 深蓝 (0,64,128)**，和 U2 屏的 `BAND[0]`（`RGB565(0x00,0x40,0x80)` ⇒ 8-bit 正是
- *   (0,64,128)）**逐位一样** ✓ 原来是暖白 (52,40,24) ⇒ 两边颜色对不上 ✗
- *   （其余五档本来就和屏同一个 RGB —— 屏那张表就是照这五个颜色写的 ✓）*/
-#define BAND0_R   0u
-#define BAND0_G  64u
-#define BAND0_B 128u
+ * ★★ 2026-12-22 用户判了一遍色：**「蓝 / 暗蓝 / 深蓝 / 青 在 LED 上分不出来」**
+ *   ⇒ ① 没场**回到暖白 (52,40,24)**（屏上也改暖白，两边同一套语义）；
+ *     ② **青 → 换成 绿/黄**：整条梯度改成 **暖白 → 蓝 → 绿 → 黄 → 橙 → 红**（冷→热，每档都分得开）✓
+ *   屏 `main-mcu/main.c` 的 `BAND[]` 就是照这 6 个颜色写的（同一套门限）✓ */
+#define BAND0_R   52u                    /* 暖白 = 没场（★ 2026-12-22 回到暖白）*/
+#define BAND0_G   40u
+#define BAND0_B   24u
 
 static void led_band_show(uint8_t v)
 {
-    if (v < 26u) {                           /* < 500 mV：没场 ⇒ 深蓝（★ 和屏上同色 ✓）*/
+    if (v < 26u) {                           /* < 500 mV：没场 ⇒ 暖白 */
         led(BAND0_R, BAND0_G, BAND0_B);
         return;
     }
     if (v < 41u) {
-        led(0u, 0u, 255u);                   /* 蓝：弱 */
+        led(0u, 0u, 255u);                   /* 蓝：很弱（500–800 mV）*/
     } else if (v < 77u) {
-        led(0u, 200u, 255u);                 /* 青 */
+        led(0u, 255u, 0u);                   /* 绿（800–1500 mV）★ 原来是青 */
     } else if (v < 128u) {
-        led(0u, 255u, 0u);                   /* 绿 */
+        led(255u, 255u, 0u);                 /* 黄（1500–2500 mV）★ 原来是绿 */
     } else if (v < 179u) {
-        led(255u, 120u, 0u);                 /* 橙 */
+        led(255u, 120u, 0u);                 /* 橙（2500–3500 mV）*/
     } else {
-        led(255u, 0u, 0u);                   /* 红：很强 */
+        led(255u, 0u, 0u);                   /* 红：很强（≥ 3500 mV）*/
     }
 }
 
@@ -628,10 +628,10 @@ static void sa_step(void)
             uint8_t r, g, b, lv = sa_level(mv);
 
             switch (sa_band) {
-            case 0u:  r = 0u;   g = 0u;   b = 255u; break;   /* 蓝：弱 */
-            case 1u:  r = 0u;   g = 200u; b = 255u; break;   /* 青 */
-            case 2u:  r = 0u;   g = 255u; b = 0u;   break;   /* 绿 */
-            case 3u:  r = 255u; g = 120u; b = 0u;   break;   /* 橙 */
+            case 0u:  r = 0u;   g = 0u;   b = 255u; break;   /* 蓝：很弱（500–800 mV）*/
+            case 1u:  r = 0u;   g = 255u; b = 0u;   break;   /* 绿（800–1500）★ 原青 */
+            case 2u:  r = 255u; g = 255u; b = 0u;   break;   /* 黄（1500–2500）★ 原绿 */
+            case 3u:  r = 255u; g = 120u; b = 0u;   break;   /* 橙（2500–3500）*/
             default:  r = 255u; g = 0u;   b = 0u;   break;   /* 红：很强 */
             }
             led(sa_scale(r, lv), sa_scale(g, lv), sa_scale(b, lv));

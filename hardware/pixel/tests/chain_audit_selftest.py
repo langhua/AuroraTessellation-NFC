@@ -112,7 +112,7 @@ ans = bd.decode_reverse_answers(edges_of(answer(0.001, BITS173)))
 chk("对齐好的 173 → 节点 173 ／ 主控 173", len(ans) == 1 and ans[0]["value_node"] == 173
     and ans[0]["value_master"] == 173 and not ans[0]["glued"], str(ans)[:120])
 chk("173 的档位 = 橙（< 179）", bd.band_of_value(173) == "橙", bd.band_of_value(173))
-chk("90 的档位 = 绿（< 128）", bd.band_of_value(90) == "绿", bd.band_of_value(90))
+chk("90 的档位 = 黄（< 128）", bd.band_of_value(90) == "黄", bd.band_of_value(90))
 chk("8 位、间隔 ≈ 2 ms", ans[0]["nbits"] == 8 and all(abs(g - 2000) < 5 for g in ans[0]["gaps"]))
 
 # ★ 旧固件的位对齐 bug（抓包 13）：标记与 bit7 粘住 ⇒ 4.5 ms 的标记 ＋ 只剩 7 位

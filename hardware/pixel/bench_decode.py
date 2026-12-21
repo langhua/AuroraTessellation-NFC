@@ -60,7 +60,7 @@
     ③ 主控解出：按 `master_uart.c read_value()` 的门限（`RV_T_MARK_MIN` 2200 / `RV_T_ONE_MIN` 1000 µs）
        与超时（位 8 ms）重放一遍
     ④ 判定：节点 raw == 主控解出？＋ `--expect N`（屏第 0 格 / `cdc_read.py` 看到的数）对得上？
-       ⇒ exit 0 全对 / 1 有判不过；顺带把读数翻成**档位名**（深蓝/蓝/青/绿/橙/红，和灯、屏同一套门限）
+       ⇒ exit 0 全对 / 1 有判不过；顺带把读数翻成**档位名**（暖白/蓝/绿/黄/橙/红，和灯、屏同一套门限）
   ★ 这些数字的唯一出处是固件（`chain.h` / `master_uart.c` / `node_boot.c`），本脚本只是只读镜像；
     `tests/chain_audit_selftest.py` 逐条对（改一边没改另一边就红 ✗）。
 """
@@ -467,7 +467,7 @@ MISS_HOLD = 8             # master_uart.c MISS_HOLD（没答时保持上一次�
 #   （2026-12-21 提速前：56.6 ／ 121.2 ms）
 AUDIT_GAP_ANSWER_MS = 75.0     # 分界取两者中点（41.6 ↔ 101.3）
 BAND_EDGES = (26, 41, 77, 128, 179)   # node_boot.c led_band_show() ＝ 屏同一套（500/800/1500/2500/3500 mV）
-BAND_NAMES = ("深蓝(无场)", "蓝", "青", "绿", "橙", "红")   # ★ 2026-12-22：0 档灯/屏都改深蓝（原写「暖白」）
+BAND_NAMES = ("暖白(无场)", "蓝", "绿", "黄", "橙", "红")   # ★ 2026-12-22：整条梯度重排成 暖白→蓝→绿→黄→橙→红（原 蓝/青/绿/橙/红）
 
 
 def _cluster3(vals, iters=40):
@@ -784,7 +784,7 @@ def report_chain_audit(edges, rate, expect=None):
     print("④ 判定")
     if not ans:
         ok = False
-        print("   ✗ 节点没答 —— 看灯（`chain-iap/README.md` §11.8：暗蓝 = 听见了但没被点名 ｜ 停在深蓝/不闪 = 没听见）")
+        print("   ✗ 节点没答 —— 看灯（`chain-iap/README.md` §11.8：暗蓝 = 听见了但没被点名 ｜ 停在暖白/不闪 = 没听见）")
         print("     ＋ 抓 `D2` = 节点 `PD2`（转发脚）：有转发 = 节点解出帧了，问题在「该不该答」")
     else:
         diff = [a for a in ans if a["value_node"] != a["value_master"]]
