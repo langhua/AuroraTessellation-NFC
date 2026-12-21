@@ -51,6 +51,7 @@ flowchart TD
 | [hardware/pixel/power-board.md](hardware/pixel/power-board.md) | 像素链配电板（提案） |
 | ~~[docs/phase-1-4x4-validation.md](docs/phase-1-4x4-validation.md)~~ | **历史**：第一阶段的集中式 4×4 方案（不做，留作模拟前端依据） |
 | [Fritzing 自定义部件开发指南](../fritzing-parts-langhua/docs/part-dev-guide.md) | 元件库（`fritzing-parts-langhua`）开发规则 |
+| [元件库开发规则（AGENTS.md）](../fritzing-parts-langhua/AGENTS.md) | 元件库硬性规则全集 —— ★ **§5c**：插孔类零件的连接点必须「同相位 ＋ 互相同格」（多头件两头间距也整格，见 `SH1.0-3P-cable`）|
 
 ### 元件库（fritzing-parts-langhua）里与 P1 相关的部件
 
@@ -61,6 +62,10 @@ flowchart TD
 | `WS2812B`（1010） | 像素板上的 1:1 LED |
 | `TFTSPI1.9in` | 主板 1.9″ 屏（ST7789，SPI） |
 | `SH-1.0-3P-V`、`SH1.0-3P-cable`、`PPTC-0.5A-0603` | 3 芯链座 / 双头线缆 / 每路保护 |
+
+> 做/改这些**插面包板的零件**（插头、插座、转接板、线缆）时，先看库仓 [AGENTS.md §5c](../fritzing-parts-langhua/AGENTS.md)：
+> Fritzing 的「吸附」= 把**某一个 connector** 吸到 2.54 mm（9 单位）格点（不是吸原点）⇒ 锚点必须**全部同相位 ＋ 互相同格**，
+> **多头件的两头间距 Δ 也必须是整格**（否则新拖一个出来只能一头对孔，另一头差 Δ mod 9）。
 
 ## 重要设计说明
 

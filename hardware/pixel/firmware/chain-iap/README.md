@@ -1205,3 +1205,5 @@ py -3.13 hardware\pixel\bench_decode.py cap.sr --proto chain --audit [--expect 1
   A 端全局位置不变 (423,432,441;81)、B 端 (495,504,513;486)（Fritzing 导出核对 d=0.00 ✓）。
   以后手摆两块板只需整格（2.54 mm）挪动就能让线缆两头都落在孔上 ✓
 - 零件已**转正进库仓**（不再是草图级）：`icon` / `breadboard` / `schematic` 三视图 ＋ 库仓闸门 7 过 / 0 跳过 / 0 不合格 ✓
+- ★★ **规则正文**见库仓 [`AGENTS.md` §5c](../../../../fritzing-parts-langhua/AGENTS.md)（「插孔类零件的连接点：同相位 ＋ 互相同格」）
+  ＋ [`docs/part-dev-guide.md` §4.2 / §5 第 16 行](../../../../fritzing-parts-langhua/docs/part-dev-guide.md)
