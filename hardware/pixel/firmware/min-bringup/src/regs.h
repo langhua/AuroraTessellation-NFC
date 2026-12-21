@@ -29,6 +29,15 @@
 #define RCC_CFGR0      REG32(RCC_BASE + 0x04)
 #define RCC_APB2PCENR  REG32(RCC_BASE + 0x18)
 #define RCC_APB1PCENR  REG32(RCC_BASE + 0x1C)   /* 2026-12-18：TIM2 的时钟使能在这儿 ✓ */
+#define RCC_RSTSCKR    REG32(RCC_BASE + 0x24)   /* ★ 2026-12-22：复位原因（RCC_TypeDef 第 10 个字）*/
+
+/* RCC_RSTSCKR 位（ch32v00x.h：RCC_FLAG_*）—— 读出来就知道「上一次怎么复位的」✓ */
+#define RCC_RSTSCKR_RMVF     0x01000000u  /* 写 1 清掉下面这些标志 */
+#define RCC_RSTSCKR_PINRSTF  0x04000000u  /* 外部复位脚（NRST）*/
+#define RCC_RSTSCKR_PORRSTF  0x08000000u  /* 上电 / 掉电（POR/PDR）*/
+#define RCC_RSTSCKR_SFTRSTF  0x10000000u  /* 软件复位 */
+#define RCC_RSTSCKR_IWDGRSTF 0x20000000u  /* ★ 独立看门狗（IWDG）*/
+#define RCC_RSTSCKR_WWDGRSTF 0x40000000u  /* 窗口看门狗（WWDG）*/
 
 /* RCC_APB1PCENR 位（ch32v00x.h：RCC_APB1Periph_TIM2） */
 #define RCC_APB1EN_TIM2    0x00000001u

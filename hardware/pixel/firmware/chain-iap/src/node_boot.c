@@ -631,6 +631,15 @@ void main(void)
     uint32_t rx_pin;
     uint32_t last_frame = 0u;          /* 最后一次收到帧的时刻（判「链上 / 单板」✓）*/
     int chain = 0;                     /* 0 = 单板（自己量＋按档变色）｜1 = 链上（只听主控）*/
+    uint32_t rstf;
+
+    /* ★★ 2026-12-22（抓包 18 ＋ 用户看灯）：**节点每 ~1.5 s 复位一次**（白闪 0.6 s 在重复）
+     *   ⇒ 开机把这回的**复位原因**读出来（`RCC_RSTSCKR`，读完写 `RMVF` 清掉），
+     *     白闪之后用「**闪红灯 N 下**」报给用户（一眼看出是谁干的）：
+     *       1 = NRST 脚 ▏2 = 上电/掉电（POR/PDR）▏3 = 软件 ▏**4 = 看门狗 IWDG** ▏5 = 窗口看门狗
+     *       ▏9 = 一个标志都没置（看不懂）*/
+    rstf = RCC_RSTSCKR;
+    RCC_RSTSCKR |= RCC_RSTSCKR_RMVF;
 
     ws_init();
     /* 先把上一次可能留下的「刚被刷过」标记清掉（复位不丢 RAM ⇒ 不清会误报 ✓）*/
@@ -639,6 +648,27 @@ void main(void)
      *   用户：0.2 s 太短 ⇒ 放长到 0.6 s（还看得清，也不会吃掉后面的 2 s 听帧窗口 ✓）*/
     led(255u, 255u, 255u);
     delay_ms(600u);
+    {
+        uint32_t n = 9u, k;
+
+        if ((rstf & RCC_RSTSCKR_IWDGRSTF) != 0u) {
+            n = 4u;
+        } else if ((rstf & RCC_RSTSCKR_WWDGRSTF) != 0u) {
+            n = 5u;
+        } else if ((rstf & RCC_RSTSCKR_SFTRSTF) != 0u) {
+            n = 3u;
+        } else if ((rstf & RCC_RSTSCKR_PORRSTF) != 0u) {
+            n = 2u;
+        } else if ((rstf & RCC_RSTSCKR_PINRSTF) != 0u) {
+            n = 1u;
+        }
+        for (k = 0u; k < n; k++) {          /* 闪红灯 N 下 = 复位原因（见上面那张表）*/
+            led(255u, 0u, 0u);
+            delay_ms(60u);
+            led(0u, 0u, 0u);
+            delay_ms(60u);
+        }
+    }
     /* ★ 2026-12-17：**先把"时间基准死没死"问清楚** —— SYSTICK 不走的话收/发都不会工作，
      *   而且我会在下面的 2 s 窗口里死等（看着就像"卡暗蓝"）⇒ 直接**常亮黄 (255,255,0)** 停机 ✓ */
     if (!systick_runs()) {
