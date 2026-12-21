@@ -64,19 +64,19 @@ BUS = """  <bus id="w%(i)d">
 SVG = """<?xml version="1.0" encoding="utf-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="%(w).4fmm" height="%(h).4fmm" viewBox="0 0 %(W)d %(H)d">
  <g id="%(layer)s">
-  <path d="M33,26 C33,190 107,250 107,406" fill="none" stroke="#e03030" stroke-width="4" stroke-linecap="round"/>
-  <path d="M39.5,26 C39.5,190 113.5,250 113.5,406" fill="none" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/>
-  <path d="M46,26 C46,190 120,250 120,406" fill="none" stroke="#f0d000" stroke-width="4" stroke-linecap="round"/>
-  <rect x="26" y="4" width="27" height="22" rx="5" fill="#f4f4ef" stroke="#8a8a8a" stroke-width="1.5"/>
-  <rect x="30" y="8" width="19" height="14" rx="3" fill="#e6e2d2" stroke="#b9b3a0" stroke-width="1"/>
-  <circle cx="34" cy="15" r="2.6" fill="#c9a227"/>
-  <circle cx="39.5" cy="15" r="2.6" fill="#c9a227"/>
-  <circle cx="45" cy="15" r="2.6" fill="#c9a227"/>
-  <rect x="100" y="406" width="27" height="22" rx="5" fill="#f4f4ef" stroke="#8a8a8a" stroke-width="1.5"/>
-  <rect x="104" y="410" width="19" height="14" rx="3" fill="#e6e2d2" stroke="#b9b3a0" stroke-width="1"/>
-  <circle cx="108" cy="417" r="2.6" fill="#c9a227"/>
-  <circle cx="113.5" cy="417" r="2.6" fill="#c9a227"/>
-  <circle cx="119" cy="417" r="2.6" fill="#c9a227"/>
+  <path d="M33,18 C33,190 107,250 107,410" fill="none" stroke="#e03030" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M39.5,18 C39.5,190 113.5,250 113.5,410" fill="none" stroke="#1a1a1a" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M46,18 C46,190 120,250 120,410" fill="none" stroke="#f0d000" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="30" y="8.5" width="19" height="9.5" rx="2.2" fill="#f4f4ef" stroke="#8a8a8a" stroke-width="1"/>
+  <rect x="32.5" y="10.8" width="14" height="5" rx="1.4" fill="#e6e2d2" stroke="#b9b3a0" stroke-width="0.6"/>
+  <circle cx="34.5" cy="13.3" r="1.3" fill="#c9a227"/>
+  <circle cx="39.5" cy="13.3" r="1.3" fill="#c9a227"/>
+  <circle cx="44.5" cy="13.3" r="1.3" fill="#c9a227"/>
+  <rect x="103.5" y="410.5" width="19" height="9.5" rx="2.2" fill="#f4f4ef" stroke="#8a8a8a" stroke-width="1"/>
+  <rect x="106" y="412.8" width="14" height="5" rx="1.4" fill="#e6e2d2" stroke="#b9b3a0" stroke-width="0.6"/>
+  <circle cx="108" cy="415.3" r="1.3" fill="#c9a227"/>
+  <circle cx="113" cy="415.3" r="1.3" fill="#c9a227"/>
+  <circle cx="118" cy="415.3" r="1.3" fill="#c9a227"/>
   <circle id="connector0pin" cx="30" cy="40" r="1" fill="none" stroke="none"/>
   <circle id="connector1pin" cx="39" cy="40" r="1" fill="none" stroke="none"/>
   <circle id="connector2pin" cx="48" cy="40" r="1" fill="none" stroke="none"/>
