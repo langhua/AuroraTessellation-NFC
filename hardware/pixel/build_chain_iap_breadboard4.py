@@ -78,7 +78,7 @@ NOTES = [
     "④ 烧录：一次只接一颗的 SWIO —— U2 (%d,B) ｜ U1 (%d,B) ｜ U3 (%d,B) ｜ U4 (%d,B)；运行/复核时 DIO 拔掉"
     % (col_of(pin_hole(U2_COL0, 15)), col_of(pin_hole(U1_COL0, 15)),
        col_of(pin_hole(U3_COL0, 15)), col_of(pin_hole(U4_COL0, 15))),
-    "⑤ 某颗收不到帧：先查它的 PC1 那条通不通 —— RX 钉死 PC1，不再自动换脚/并线（2026-12-21）",
+    "⑤ 某颗收不到帧：把 DATA 并到它的 PC2/PC3 孔（固件自动兜底；闪黄 3 下=PC2、4 下=PC3）",
     "⑥ 供电：LinkE 5V0 (3,J)->(3,Y) ｜ GND (5,J)->(5,Z) ｜ 下轨并上轨 (61,X)->(61,Z)",
     "⑦ 4 块要一起上电（节点一跳进 app 就不再转发）",
 ]
