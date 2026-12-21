@@ -405,6 +405,7 @@ static void led_band_show(uint8_t v)
 static uint16_t cm_base, cm_peak;
 static uint32_t cm_peak_at;
 static uint8_t  cm_inited, cm_last_v;
+static uint8_t  cm_named;               /* ★ 2026-12-22：被点过名没有（第一次被点名后灯不再用暗蓝诊断色）*/
 
 /* ★★ 2026-12-21（抓包 12）：把「采一点」拆出来单独用 —— **链上模式也要一直在量**。
  *   原来只在被点名（`READV` 命中自己）时采 3 点（22.5 ms），而节点一轮只能收 1 帧
@@ -816,11 +817,17 @@ void main(void)
                     if (mine != 0u) {                /* 被点名的那块才量线圈 ✓ */
                         v = (uint8_t)(cm_read() >> 4);
                         cm_last_v = v;
-                    } else {
+                        cm_named = 1u;
+                    } else if (cm_named == 0u) {
                         /* ★ 2026-12-21 诊断色（`_work/la/iap-master1node-10.sr`：主控 47 帧全对、
                          *   但 `PD2` 上一个转发帧都没有 ⇒ 节点到底听没听见？）：
                          *   听到 READV 但 `payload[0] != my_index` ⇒ **暗蓝** (0,0,120) 留着；
-                         *   一直暖白 = 一个帧都没听到（⇒ 查开机黄闪/RX 脚/接线）✓ */
+                         *   一直暖白 = 一个帧都没听到（⇒ 查开机黄闪/RX 脚/接线）✓
+                         * ★★ 2026-12-22（用户：**「节点的灯语和热力图不一致」**）：
+                         *   这句**只在还没被点过名时**用（开机到第一次被点名，诊断用）。
+                         *   原来每听到一个「不是我的」READV 就把灯刷成暗蓝 —— 一轮 8 个 READV 里
+                         *   7 个不是我的（节点 ~59% 听到）⇒ 灯**绝大部分时间是暗蓝**，档位色只在
+                         *   被点名后闪一下 ⇒ 看着和热力图对不上 ✗ ⇒ 现在灯稳定停在档位色 ✓ */
                         led(0u, 0u, 120u);
                     }
                     reverse_readv(mine, v, rx_pin);
