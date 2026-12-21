@@ -717,6 +717,12 @@ void main(void)
                     if (mine != 0u) {                /* 被点名的那块才量线圈 ✓ */
                         v = (uint8_t)(cm_read() >> 4);
                         cm_last_v = v;
+                    } else {
+                        /* ★ 2026-12-21 诊断色（`_work/la/iap-master1node-10.sr`：主控 47 帧全对、
+                         *   但 `PD2` 上一个转发帧都没有 ⇒ 节点到底听没听见？）：
+                         *   听到 READV 但 `payload[0] != my_index` ⇒ **暗蓝** (0,0,120) 留着；
+                         *   一直暖白 = 一个帧都没听到（⇒ 查开机黄闪/RX 脚/接线）✓ */
+                        led(0u, 0u, 120u);
                     }
                     reverse_readv(mine, v, rx_pin);
                     if (mine != 0u) {
