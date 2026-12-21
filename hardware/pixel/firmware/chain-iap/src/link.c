@@ -61,6 +61,17 @@ static uint32_t rx_mask = (1u << PIN_RX);
  */
 #define T_START_MIN    20u         /* 找起始位（绝对门限）：线上 '1' ≤ 18 µs、起始位 ≥ 24 µs ✓ */
 
+/* ★★ 2026-12-21（抓包 16 抓到）：`t_one` / `t_start` 的**下限**
+ *   链上模式下节点在帧间隙里跑 `bg_sample()`，一看到 RX 变低就撒手去 `frame_recv()` —— 但
+ *   「看到低 → 走到 `rx_pulse()`」要在 8 MHz 下花 **几 µs** ⇒ 起始位被**截短**（38 → 30 上下）
+ *   ⇒ `t_one = w_start - 16` 跟着掉到 14 ⇒ '0'（≈16 µs）被判成 1 ⇒ 第一个字节 ≠ 0xAA ⇒ **整帧丢** ✗
+ *   后果（`iap-master1node-16.sr` 实测）：节点 275 帧里只「听到」22 帧（8%），而且只在
+ *   `READV(0)` / `READV(3)` 两个位置轮流 ⇒ 回答率卡在 ~1/3，提速白做 ✗
+ *   ⇒ 给两个门限加**地板**：起始位被截到 ≥20 µs 都还能把这一个字节解对 ✓
+ *   （'0'≈16 ／ '1'≈28 ／ 起始位≈38 µs；地板 20 / 30 都在相邻两档之间，余量 ≥3 µs ✓）*/
+#define RX_T_ONE_FLOOR   20u
+#define RX_T_START_FLOOR 30u
+
 /* 字节内两个脉冲之间最长的高电平（≤20 µs）＋ 大量余量 ⇒ 收一半超时就放弃这一帧 */
 #define RX_INNER_US  200u
 /* 低电平超过这么久 ⇒ 认为传输被掐断（防止死等）*/
@@ -227,6 +238,12 @@ int rx_byte(uint8_t *out, uint32_t timeout_us)
     w_start = w;
     t_one = w_start - 16u;
     t_start = w_start - 5u;
+    if (t_one < RX_T_ONE_FLOOR) {                        /* ★ 起始位被截短（bg_sample 打断）⇒ */
+        t_one = RX_T_ONE_FLOOR;                          /*   门限别跟着掉下去（见上面的注释）*/
+    }
+    if (t_start < RX_T_START_FLOOR) {
+        t_start = RX_T_START_FLOOR;
+    }
 
     uint32_t v = 0u;
     uint32_t n = 8u;
@@ -238,8 +255,14 @@ int rx_byte(uint8_t *out, uint32_t timeout_us)
             n = 8u;                                         /* 又见起始位 ⇒ 从这一位重新收 */
             v = 0u;
             w_start = w;
-            t_one = w_start - 16u;
-            t_start = w_start - 5u;
+            t_one = (w_start > 16u) ? (w_start - 16u) : 0u;
+            t_start = (w_start > 5u) ? (w_start - 5u) : 0u;
+            if (t_one < RX_T_ONE_FLOOR) {
+                t_one = RX_T_ONE_FLOOR;
+            }
+            if (t_start < RX_T_START_FLOOR) {
+                t_start = RX_T_START_FLOOR;
+            }
             continue;
         }
         v = (v << 1) | ((w >= t_one) ? 1u : 0u);
