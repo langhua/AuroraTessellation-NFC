@@ -3784,3 +3784,11 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - 这次读数是 0 ⇒ 抓的时候**没场**（手机 NFC 没贴着？）。
 - 图：`pixel-main1node-breadboard.fzz` 主板那侧加了 **`LINK2`**（WCH-LinkE，烧 U1：`DIO`→`39B`、`GND`→`56Z`）
   和 **`LA1`**（nanoDLA，抓 `U1.PD5`：`CH0`→`43C`、`GND`→`63Z`）——脚本 `add_master_flash_la.py`。
+
+★ **2026-12-21 17:5x —— `J3` ↔ 节点 `N_J1` 的三根线换成「线」元件（`SH1.0-3P-cable`）**（用户手改稿 `pixel-main1node-breadboard_byHand.fzz` 已发布）
+
+- 原来那 9 段手画线（`Wire200000000..008`）删掉；改成一个新零件 **`W_CABLE`**（6 脚 ＋ 3 条内部 bus：
+  插头 A 的 i 脚 ↔ 插头 B 的 i 脚）——插头 A 落在 `J3`（(423,81)(432,81)(441,81)）、
+  插头 B 落在 `N_J1`（(497,483)(506,483)(515,483)）⇒ 网表里 `J3.0↔N_J1.0`、`J3.1↔N_J1.1`、`J3.2↔N_J1.2` ✓
+- 零件包 `SH1.0-3P-cable.fzpz`（库仓 `fzpz/`，草图层：只有 icon ＋ breadboard）；生成脚本 `add_sh_cable.py`
+- 发布 = 旧 76 个内嵌件 ＋ `finalize_byhand.py` 补的 ＋ 新零件 3 个 = 79 条目；Fritzing `-svg` 导出正常 ✓
