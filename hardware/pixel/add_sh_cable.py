@@ -4,13 +4,14 @@ r"""把主板 `J3` ↔ 节点 `N_J1` 的三根手画线换成一个「线」元�
 用法: `py -X utf8 add_sh_cable.py <in.fzz> <out.fzz>`
 
 ★ **零件本体在元件库仓**（2026-12-21 搬过去 ✓）：`fritzing-parts-langhua/svg/SH1.0-3P-cable/gen_part.py`
-  —— 四视图（icon / breadboard / schematic / pcb）＋ 画面参数 `PARAMS` 都在那份里；
-  它写 5 个源文件并重打 `fzpz/SH1.0-3P-cable.fzpz`。**本脚本只改 `.fzz` 的摆放**（不生成零件）✓
+  —— 三视图（icon / breadboard / schematic，★ 没有 pcb）＋ 画面参数 `PARAMS` 都在那份里；
+  它写 4 个源文件并重打 `fzpz/SH1.0-3P-cable.fzpz`。**本脚本只改 `.fzz` 的摆放**（不生成零件）✓
 - 6 个脚 = 插头 A 的 1/2/3（`connector0..2`）＋ 插头 B 的 1/2/3（`connector3..5`），
   fzp 里 3 条 `<bus>` 把 A_i ↔ B_i 连起来（= 现实里就是一根线 ✓）
 - 图上：电连接点（connector 锚点，看不见）= J3 的三个脚（(423,81)(432,81)(441,81)）、
-  N_J1 的三个脚（(497,483)(506,483)(515,483)）⇒ 实例 geometry = (393, 41)
-  （SVG 里 A 锚点在 (30,40)(39,40)(48,40)、B 锚点在 (104,442)(113,442)(122,442)）
+  N_J1 的三个脚（(497,483)(506,483)(515,483)）⇒ 实例 geometry = (396, 45)
+  （SVG 里 A 锚点在 (27,36)(36,36)(45,36)、B 锚点在 (101,438)(110,438)(119,438)；
+   A 那排 ≡0 mod 9 ⇒ 从元件箱新拖一个出来也能吸到面包板孔上 ✓）
 - ★ 插头图形画在 `J3` / `N_J1` 的卡座上（socket），不是压在排线孔上
 - 把旧的三根手画线（`Wire200000000..008` 共 9 段）删掉、`<connect>` 清干净
 """
@@ -40,7 +41,7 @@ def inst_block(mi):
             '  <title>W_CABLE</title>\n'
             '  <views>\n'
             '   <breadboardView layer="breadboard">\n'
-            '    <geometry z="3.6" x="393" y="41"/>\n'
+            '    <geometry z="3.6" x="396" y="45"/>\n'
             '    <connectors>\n%s\n    </connectors>\n'
             '   </breadboardView>\n'
             '  </views>\n'
@@ -49,7 +50,6 @@ def inst_block(mi):
 
 def main(argv):
     src, out = argv[0], argv[1]
-    write_fzpz(os.path.join(LIB_FZPZ, PART_ID + ".fzpz"), PARAMS)
     z = zipfile.ZipFile(src)
     fzname = [n for n in z.namelist() if n.endswith(".fz")][0]
     t = z.read(fzname).decode("utf-8")
