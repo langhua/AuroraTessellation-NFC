@@ -1,5 +1,9 @@
 # 传感器子板·面包板接线说明（SYB-118，无 MCU）
 
+> ⚠ **已不做（2026-12-21 用户定）**：阵列走 **P1「智能像素」拼接**（[hardware/pixel/README.md](../pixel/README.md)）。
+> 本文是**第一阶段的集中式方案**（TS3A44159 差分开关 ＋ CD74HC4067 MUX ＋ ESP32-S3）的历史记录；
+> 保留作**模拟前端量级验证**的依据（`single-channel` 板回板只量「线圈 → 全波整流 → RC」的绝对量级）。
+
 > 对应 `single-channel.fzz` 的**面包板视图**。面包板上是**子板元件**（线圈/整流/RC/TS3A/MUX）+ **J1 接口（8 路信号）**；**没有 MCU**。
 > ESP32 在独立**控制板**（开发板或待建板，带 USB 供电/调试），经 **J1 引线**接到子板。子板原理图接线见 [`single-channel-schematic-wiring.md`](single-channel-schematic-wiring.md)。
 

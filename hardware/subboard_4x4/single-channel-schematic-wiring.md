@@ -1,5 +1,9 @@
 # 传感器子板·原理图接线说明（1×8 接口，无 MCU）
 
+> ⚠ **已不做（2026-12-21 用户定）**：阵列走 **P1「智能像素」拼接**（[hardware/pixel/README.md](../pixel/README.md)）。
+> 本文是**第一阶段的集中式方案**（TS3A44159 差分开关 ＋ CD74HC4067 MUX ＋ ESP32-S3）的历史记录；
+> 保留作**模拟前端量级验证**的依据（`single-channel` 板回板只量「线圈 → 全波整流 → RC」的绝对量级）。
+
 > 对应 `single-channel.fzz` 的**原理图/PCB 视图**。子板上**没有 MCU**：8 路接口信号用 **8 个网络标签**（Fritzing 核心 `Net Label`，标注 `ESP32-S3-DevKitC-1 IO1/IO2/3V3/IO4/IO5/IO6/IO7/GND`）标出对应 ESP32 开发板/控制板引脚，接独立的 **ESP32 控制板**（含 WROOM-1 + USB Type-C + CH340 + 3.3V LDO + EN/BOOT，待建）。
 > 面包板原型接线见 [`single-channel-breadboard-wiring.md`](single-channel-breadboard-wiring.md)。
 
