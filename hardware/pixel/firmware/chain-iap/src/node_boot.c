@@ -1,7 +1,7 @@
 /*
  * node_boot.c —— 节点 bootloader（台架 2 颗里的「被烧的那块」）
  *
- * 链接在 0x0000，占 2 KB（`ld/ch32v003_node.ld`）；应用区从 `APP_BASE` = 0x800 起。
+ * 链接在 0x0000，占 **8 KB**（`ld/ch32v003_node.ld`）；应用区从 `APP_BASE` = 0x2000 起（`chain.h`）。
  *
  * 上电行为：
  *   ① 先听 2 s —— 期间收到**任何合法帧** ⇒ 留在 bootloader（= 「重烧」时刻 ✓）

@@ -107,10 +107,13 @@
 #define CH_FRESH_MAGIC 0x49504132u
 
 /* ── 应用区 ── */
-/* bootloader 占 0x0000..0x17FF（**6 KB**：4 KB 时加了 rc.c 的 ADC 采样溢出 576 B ⇒ 放到 6 KB）
+/* bootloader 占 0x0000..0x1FFF（**8 KB**；沿革：2 KB→4 KB→6 KB→**8 KB**（2026-12-21）——
+ * 6 KB 那版 `chain-node.hex` 只剩 52 B，加一点功能就溢出 ⇒ 提前让出 2 KB 留余量 ✓）
  * ★ APP_BASE 必须 **1 KB 对齐**（`mtvec` 的要求）✓ —— 与 ld/ch32v003_app.ld 的 ORIGIN 一致
- * ★ 最末一页 0x3FC0 留给 bootloader 的元数据页（META_ADDR，见 node_boot.c）*/
-#define APP_BASE      0x00001800u
+ * ★ 最末一页 0x3FC0 留给 bootloader 的元数据页（META_ADDR，见 node_boot.c）
+ * ⚠ **动了 APP_BASE ⇒ 节点 bootloader 与 app 两个都要重烧**（镜像搬家，老 app 位置就找不到了）
+ *   见 README §5.3 */
+#define APP_BASE      0x00002000u
 
 /* ── 时间基准（SYSTICK_CNTL 实测 ≈1 MHz ⇒ 1 tick ≈ 1 µs）── */
 void chain_clock_init(void);

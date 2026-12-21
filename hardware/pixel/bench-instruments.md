@@ -3865,4 +3865,12 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - 存储余量（用户问「能不能扩」）：紧的是 **CH32V003（节点 `U1`）**，不是 nanoCH32V203（`U2`，64 KB，text 5220 B）。
   `chain-node.hex` 的 6 KB 上限来自 `APP_BASE = 0x1800`（16 KB flash 里 bootloader 6 KB ／ app 10 KB ／
   末页 `0x3FC0` 元数据页）。要扩就把 `APP_BASE` 挪到 **0x2000**（bootloader 8 KB ／ app 8 KB）——
-  动 `chain.h` 的 `APP_BASE` ＋ 两个 ld 文件，且 **bootloader 与 app 都要重烧**。现在 6080 B 还放得下 ⇒ 先没动
+  动 `chain.h` 的 `APP_BASE` ＋ 两个 ld 文件，且 **bootloader 与 app 都要重烧**。
+
+★ **2026-12-21 23:1x —— 存储扩容：`APP_BASE` 0x1800 → 0x2000（bootloader 6 KB → 8 KB）**
+
+- 用户「好的，听你的」⇒ 按上面那条做了：`chain.h` `APP_BASE = 0x2000`、`ld/ch32v003_node.ld` `LENGTH 8K`、
+  `ld/ch32v003_app.ld` `0x2000 / 8K`（`chain-app.hex` 首行地址已是 `:10200000…` ✓）
+- 重编译：`chain-node.hex` text **6060 B**（8 KB 里余量 ~2.1 KB）｜`chain-app` 668 B ｜ `chain-master` 2804 ｜ `u1-master` 2512
+- ⚠ **节点 bootloader 与 app 都要重烧**（SWIO 烧 `chain-node.hex`；app 走 IAP 或直接烧 `chain-app.hex`）
+- 文档 §5.3 存储表 ＋ §7 产物数字 ＋ `chain.h`/`node_boot.c`/`app.c` 注释一起改；`tests/chain_audit_selftest.py` 全过 ✓

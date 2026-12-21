@@ -20,7 +20,7 @@
 | 角色 | 固件（`build/`） | 链接地址 | 干什么 |
 |---|---|---|---|
 | **节点**（被烧的那块） | **`chain-node.hex`** | `0x0000`（限 4 KB） | bootloader：收帧 → 转发 → 写 Flash → 跳 app |
-| **应用**（被写进去的新固件） | `chain-app.hex` / `.bin` | `0x1000` | 只做一件事：点灯 —— **洋红常亮 = 刚被刷过**，**亮绿常亮 = 直接跑的老 app**（§5.4）|
+| **应用**（被写进去的新固件） | `chain-app.hex` / `.bin` | `0x2000` | 只做一件事：点灯 —— **洋红常亮 = 刚被刷过**，**亮绿常亮 = 直接跑的老 app**（§5.4）|
 | **主控**（发镜像的那块） | **`chain-master.hex`** | `0x0000` | 循环发 `BEGIN → DATA×N → END`（内嵌 app 镜像） |
 
 ★ **只有两个 hex 要烧**（`chain-node.hex` → 节点、`chain-master.hex` → 主控）。
@@ -581,16 +581,16 @@ ws2812 模式**，不用 `--proto chain`）能直接读出每一帧 RGB：
 
 | 区 | 地址 | 大小 | 内容 |
 |---|---|---|---|
-| bootloader | `0x0000`–`0x17FF` | **6 KB** | `chain-node.hex`（实测文本段 **5924 B**）|
-| 应用区 | `0x1800`–`0x3FBF` | ≈10 KB | app（本次 668 B → 补到 **704 B = 11 页**）|
+| bootloader | `0x0000`–`0x1FFF` | **8 KB** | `chain-node.hex`（实测文本段 **6060 B** ⇒ 还剩 ~2.1 KB 余量）|
+| 应用区 | `0x2000`–`0x3FBF` | ≈8 KB | app（本次 668 B → 补到 **704 B = 11 页**）|
 | 元数据页 | `0x3FC0`–`0x3FFF` | 64 B | `magic` + `len` + `crc16`（bootloader 用）|
 
-★ 应用区起点必须 **1 KB 对齐**（`mtvec` 的要求 ✓）—— 现在是 `0x1800` ✓；
-★ 三次扩容：2 KB（溢出 356 B）→ 4 KB（加 rc.c 的 ADC 采样又溢出 576 B，2026-12-20）→ **6 KB** ✓
+★ 应用区起点必须 **1 KB 对齐**（`mtvec` 的要求 ✓）—— 现在是 `0x2000` ✓；
+★ 四次扩容：2 KB（溢出 356 B）→ 4 KB（加 rc.c 的 ADC 采样又溢出 576 B，2026-12-20）→ 6 KB →
+**8 KB**（2026-12-21：6 KB 时只剩 52 B，提前留余量）✓
 （见 `ld/ch32v003_node.ld` / `ld/ch32v003_app.ld` / `chain.h` 的 `APP_BASE`）。
-⚠ **改了 `APP_BASE` ⇒ 节点得用 WCH-LinkE 重烧 `chain-node.hex`**
-（旧的 app 还在 0x1000，新 bootloader 去 0x1800 找 → 元数据对不上 ⇒ 它就**留在 bootloader**，
-正好是读数版主控要的状态 ✓）。
+⚠ **改了 `APP_BASE` ⇒ 节点 bootloader 和 app 两个都要重烧**（镜像搬家：旧 app 还在 0x1800，
+新 bootloader 去 0x2000 找 → 元数据对不上 ⇒ 它就**留在 bootloader**，正好是读数版主控要的状态 ✓）。
 
 ### 5.6 ★★ 读数回传 `READV`（2026-12-20 加 ✓）—— 第一次把「一个字节的读数」带回主控
 
@@ -688,15 +688,16 @@ cd hardware\pixel\firmware\chain-iap
 build.bat                     :: 找 MounRiver 自带 gcc + make，产出 build\*.hex
 ```
 
-产物：`build/chain-node.hex`（**5924 B** 文本段，bootloader 区 6 KB）、
-`build/chain-master.hex`（2768 B，IAP 刷机版，内嵌 704 B 镜像）、
-**`build/u1-master.hex`（2448 B，★ 2026-12-20 加：U1 读数版，见 §11.6）**、
+产物：`build/chain-node.hex`（**6060 B** 文本段，bootloader 区 **8 KB** —— 2026-12-21 从 6 KB 扩上来）、
+`build/chain-master.hex`（**2804 B**，IAP 刷机版，内嵌 704 B 镜像）、
+**`build/u1-master.hex`（**2512 B**，★ 2026-12-20 加：U1 读数版，见 §11.6）**、
 `build/chain-app.bin`（668 B → 补到 704 B）、`build/app_img.h`（生成物）。
 （★ 2026-12-17 晚：app 加了「刚被刷过 ⇒ 洋红」后从 628 → **668 B** ⇒ 镜像 640 → **704 B = 11 页** ✓；
 再往后 node 因「TX 7 脚并行」「扫描 300 ms×10 轮」「闪灯延时缩短」→ 3236 B；
 加「位置枚举 + 回读」→ 3728 B；★ 2026-12-20 加 `rc.c`（线圈 ADC）＋ `READV` ⇒ 4752 B；
 再往后「灯显示读数 ＋ 单板/链上两份身份（`sa_*` / `cm_*`）」⇒ **5924 B** ⇒
-bootloader 区 4 KB → **6 KB**（`APP_BASE` 0x1000 → 0x1800）｜master 2780 B｜u1-master 2448 B）
+bootloader 区 4 KB → **6 KB**（`APP_BASE` 0x1000 → 0x1800）｜master 2780 B｜u1-master 2448 B；
+★ 2026-12-21：`READV`/`bg_sample` 那几版后 6080 B ⇒ 提前再扩 **6 KB → 8 KB**（`APP_BASE` → **0x2000**）✓）
 
 ### 7.1 ★ 链长上限与预算（2026-12-17 晚 加 ✓）
 
@@ -1098,6 +1099,7 @@ U2 屏第 0 格开始随场强变、`cdc_read.py` 只有第 1 个数有值、节
   ⇒ `t_one = w-16 ≈ 8`、`t_start = w-5 ≈ 19` 仍在 4.5/16.5/26 三档之间 ✓
 - 强度时间账：`cm_read()` 1 点 7.5 ms ＋ 反向窗口 `RV_TOTAL_US` 80 ms ＋ 灯 1 ms = 89 ms < `RV_QUIET_US` 120 ms ✓
 - 体积：`chain-node.hex` 文本段 **6080 B**（＋12 data = 6092，6 KB 只剩 **52 B** ⇒ 再加代码得先空出地方）
+  —— ★ 2026-12-21 已把 bootloader 区扩到 **8 KB**（`APP_BASE` 0x1800 → 0x2000，§5.3）⇒ 现在 6060 B，余量 ~2.1 KB
 
 ### 11.10 ★★ 反向应答的**位对齐**坑（抓包 13，2026-12-21 晚修 ✓）
 
@@ -1154,7 +1156,12 @@ py -3.13 hardware\pixel\bench_decode.py cap.sr --proto chain --audit [--expect 1
   6 KB 上限来自 `APP_BASE = 0x1800`（16 KB flash：bootloader 6 KB ／ app 10 KB ／ 末页 `0x3FC0` 元数据页）。
   要扩就把 `APP_BASE` 挪到 **0x2000**（bootloader 8 KB ／ app 8 KB）：改 `chain.h` 的 `APP_BASE`
   ＋ `ld/ch32v003_node.ld`（6K→8K）＋ `ld/ch32v003_app.ld`（0x1800/10K → 0x2000/8K），
-  并且 **bootloader 和 app 都要重烧**（镜像搬家）。现在 6080 B 还放得下 ⇒ 先没动，以后要加功能再挪。
+  并且 **bootloader 和 app 都要重烧**（镜像搬家）。
+- ✅ **23:1x 已照上面扩了**（用户「好的，听你的」）：`chain.h` `APP_BASE` → **0x2000**、
+  `ld/ch32v003_node.ld` 6K → **8K**、`ld/ch32v003_app.ld` 0x1800/10K → **0x2000/8K**
+  ⇒ 重编译：`chain-node.hex` text **6060 B**（余量 ~2.1 KB）、`chain-app` 仍 668 B（链接地址已 0x2000 起）、
+  `chain-master` 2804 ／ `u1-master` 2512
+  ⚠ **节点 bootloader 与 app 都得重烧**（WCH-LinkE 烧 `chain-node.hex`；app 走 IAP 或直接烧 `chain-app.hex`）
 
 ### 11.11 ★★ **标准烧录流程**（主板 + 116 节点；三颗芯片三个入口，互不通用）
 
