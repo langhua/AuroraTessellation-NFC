@@ -158,6 +158,8 @@ void main(void)
 {
     uint8_t readings[64];
     uint8_t miss[64];
+    uint8_t ever[64];                   /* ★ 2026-12-22：这块「开机以来答过没有」—— 给年龄帧用 */
+    uint8_t ageb[32];                   /* 64 格 × 4 bit 的年龄（压进 32 B）*/
     uint8_t payload[1];
     uint32_t i, round = 0u, empty = 0u;
 
@@ -169,6 +171,7 @@ void main(void)
     for (i = 0u; i < 64u; i++) {
         readings[i] = 0u;
         miss[i] = MISS_HOLD;
+        ever[i] = 0u;
     }
 
     for (;;) {
@@ -188,6 +191,7 @@ void main(void)
             if (ok != 0) {
                 readings[i] = v;
                 miss[i] = 0u;
+                ever[i] = 1u;
             } else if (miss[i] < MISS_HOLD) {
                 miss[i]++;                  /* ★ 没答 ≠ 读数 0：节点忙不过来会漏答 ⇒ 先保持上一次 ✓ */
             } else {
@@ -205,6 +209,24 @@ void main(void)
         }
 
         uart_frame(0x40u, readings, 64u);                /* 给 U2：CMD 0x40 = 64 字节读数 */
+
+        /* ★ 2026-12-22：**读数年龄帧**（`0x41`，32 B = 64 格 × 4 bit，低 4 位 = 偶数格、高 4 位 = 奇数格）：
+         *     0 = 本轮刚答 ｜ 1…8 = 没答、还在保持上一次（`miss[i]`）｜ 15 = 开机到现在一次都没答过
+         *   U2 那边只拿它画屏（旧的画暗一半、没答过的画深灰）；**CDC 的 64 B 一个字都没动** ✓ */
+        for (i = 0u; i < 32u; i++) {
+            uint32_t a = 2u * i;
+            uint8_t lo = (ever[a] != 0u) ? miss[a] : 15u;
+            uint8_t hi = (ever[a + 1u] != 0u) ? miss[a + 1u] : 15u;
+
+            if (lo > 9u) {
+                lo = 9u;
+            }
+            if (hi > 9u) {
+                hi = 9u;
+            }
+            ageb[i] = (uint8_t)(lo | (uint8_t)(hi << 4));
+        }
+        uart_frame(0x41u, ageb, 32u);
         delay_ms(SCAN_GAP_MS);
     }
 }

@@ -8,6 +8,8 @@
 #include "pixlink.h"
 
 volatile uint8_t  px_readings[PX_CELLS];
+volatile uint8_t  px_age[PX_CELLS];
+volatile uint32_t px_age_ok;
 volatile uint32_t px_rd_ok;
 volatile uint32_t px_rx_bad;
 volatile uint8_t  px_last_cmd;
@@ -41,6 +43,13 @@ static void dispatch(void)
             px_readings[i] = buf[i];
         }
         px_rd_ok++;
+    } else if (cmd == PX_CMD_AGE && len == PX_AGE_BYTES) {
+        for (i = 0u; i < PX_CELLS; i++) {
+            uint8_t v = buf[i >> 1];
+
+            px_age[i] = (uint8_t)(((i & 1u) != 0u) ? (v >> 4) : (v & 0x0Fu));
+        }
+        px_age_ok++;
     } else {
         px_rx_bad++;
     }

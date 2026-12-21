@@ -107,6 +107,12 @@ static void screen_init(void)
 /* 当前这 64 个数（屏 + USB 上报共用）—— 收到读数帧就是真数据，否则是假模板 */
 static uint8_t readings[64];
 
+/* ★ 2026-12-22：**读数年龄**（U1 每轮再发一帧 `0x41`）
+ *   0 = 本轮刚答 ｜ 1…8 = 没答、还在保持上一次 ｜ 15 = 开机到现在一次都没答过
+ *   ⇒ 屏上分三档画：新鲜的按档位色｜旧的**压暗一半**｜从没答过的画**深灰**（CDC 的 64 B 不动 ✓）*/
+static uint8_t ages[64];
+static uint8_t age_ok;                   /* 收到过 0x41 没有（没收到就还按老样子画）*/
+
 static void build_fake(void)
 {
     /* 每档取一个代表值（`v`，0…255）—— ★ 2026-12-20 晚：`band_of_val()` 改成分档门限之后
@@ -121,18 +127,43 @@ static void build_fake(void)
     }
 }
 
+/* 格子颜色：cls 0 = 新鲜（档位色）｜1 = 旧（压暗一半）｜2 = 从没答过（深灰）*/
+static uint16_t cell_color(uint8_t band, uint8_t cls)
+{
+    uint16_t c = BAND[band];
+
+    if (cls == 2u) {
+        return 0x2104u;                  /* 深灰：这个位置一个读数都没回过 */
+    }
+    if (cls == 1u) {
+        return (uint16_t)((c >> 1) & 0x7BEFu);   /* RGB565 三个分量各自减半 */
+    }
+    return c;
+}
+
 static void draw_changed_cells(void)
 {
     int r, c;
 
     for (r = 0; r < 8; r++) {
         for (c = 0; c < 8; c++) {
-            uint8_t b = band_of_val(readings[r * 8 + c]);
+            unsigned k = (unsigned)(r * 8 + c);
+            uint8_t b = band_of_val(readings[k]);
+            uint8_t cls = 0u;
+            uint8_t st;
 
-            if (b != shown[r][c]) {
+            if (age_ok != 0u) {
+                if (ages[k] == 15u) {
+                    cls = 2u;
+                } else if (ages[k] != 0u) {
+                    cls = 1u;
+                }
+            }
+            st = (uint8_t)(b | (uint8_t)(cls << 4));
+            if (st != shown[r][c]) {
                 lcd_fill_rect(GRID_X + c * CELL_W, GRID_Y + r * CELL_H,
-                              CELL_W - GAP, CELL_H - GAP, BAND[b]);
-                shown[r][c] = b;
+                              CELL_W - GAP, CELL_H - GAP, cell_color(b, cls));
+                shown[r][c] = st;
             }
         }
     }
@@ -151,6 +182,23 @@ static int adopt_readings(void)
     for (i = 0u; i < 64u; i++) {
         readings[i] = px_readings[i];
     }
+    return 1;
+}
+
+/* ★ 2026-12-22：年龄帧（`0x41`）来了就抄进 `ages[]`（跟读数帧分开计数 —— 两帧前后脚到）*/
+static uint32_t seen_age;
+static int adopt_ages(void)
+{
+    unsigned i;
+
+    if (px_age_ok == seen_age) {
+        return 0;
+    }
+    seen_age = px_age_ok;
+    for (i = 0u; i < 64u; i++) {
+        ages[i] = px_age[i];
+    }
+    age_ok = 1u;
     return 1;
 }
 
@@ -288,6 +336,7 @@ int main(void)
         if (++tick >= 25u) {                 /* 25 × 20 ms = 0.5 s */
             tick = 0;
             (void)adopt_readings();          /* 有新读数就换成真数据（屏 + USB 一起换）*/
+            (void)adopt_ages();              /* ★ 2026-12-22：年龄帧来了就抄进来（画屏用）*/
             (void)usb_cdc_send(readings, sizeof readings);   /* 没枚举好/上一包没读完 ⇒ 跳过 */
 
 #if USB_DIAG_SCREEN
