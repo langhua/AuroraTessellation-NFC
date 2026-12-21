@@ -124,3 +124,21 @@
 2. **范围**：先只迁 `min-bringup`（台架测场强），`chain-iap`（链固件）之后再说？还是一起迁？
 3. **LED**：这次先不动（只看 MCU 起来后能不能亮）？还是同时把 LED 换成 3.3 V 规格的（WS2812B-V6/V7 / 2020-V6）？
 4. **台架**：W1 库件 / W2 固件 / W3 图 —— 按这个顺序开始？
+
+## 7. ch32fun 能不能用（2026-12-22 看过 ✓）
+
+看的是 <https://github.com/cnlohr/ch32fun>（MIT）。本地 shallow clone 在 **`F:\git\ch32fun`**（不在本仓库里）。
+
+| 它能给咱们的 | 对应到咱们 |
+|---|---|
+| `ch32fun/ch32x00xhw.h`（文件头写 "supports the CH32V00X and CH32M00X family"）+ `examples_x00x/` | **CH32V006 的寄存器/启动/链接脚本现成的** ⇒ W2 移植不用再手抄一遍 `regs.h` |
+| `ch32v003hw.h` / `ch32v20xhw.h` / `examples_usb/USBFS/` | 对照用（U2 的 USB-CDC 是我们自己写的）|
+| `minichlink`（`minichlink.exe` 已编好，带 `libusb-1.0.dll`）| 命令行烧录 ＋ **printf over SWIO** ＋ gdb；★ 见下面「没走这条路」|
+
+**决定（2026-12-22，用户）：不用 minichlink。**
+- Windows 上它要 **WinUSB**：`libusb_open() = -5`（WCH-LinkE 的 MI_00 现在是 WCH 自己的 `WCH-LinkRV` 驱动）
+  ⇒ 得装 `misc\drivers_for_WCH-LinkE\R0-1v3\WCH-Link_(Interface_0).inf`（管理员）或 Zadig，
+  **装完 WCH-LinkUtility / WCHISPTool 就认不到 LinkE**（要卸载驱动再拔插才回得来）—— 不折腾，继续用 WCH-LinkUtility。
+- ⇒ **ch32fun 对咱们的价值只剩「V006 移植时借它的头文件/链接脚本/例子」** ✓
+- 副产品：`chain-iap` 的 Makefile 现在也顺手出 `.bin`（`chain-node.bin` / `u1-master.bin` / `chain-master.bin`）——
+  WCH-LinkUtility 和 minichlink 都能吃 ✓

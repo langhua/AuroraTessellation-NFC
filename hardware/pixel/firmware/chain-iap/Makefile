@@ -49,6 +49,7 @@ $(BUILD)/chain-node.hex: src/startup.S src/node_boot.c src/link.c src/flashw.c s
 	$(MKDIR)
 	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_node.ld -Wl,-Map=$(BUILD)/chain-node.map -o $(BUILD)/chain-node.elf src/startup.S src/node_boot.c src/link.c src/flashw.c $(WS) $(MB)/rc.c -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/chain-node.elf $(BUILD)/chain-node.hex
+	"$(OBJCOPY)" -O binary $(BUILD)/chain-node.elf $(BUILD)/chain-node.bin
 	@"$(SIZE)" $(BUILD)/chain-node.elf
 
 # ── ② 应用（0x1800）—— 不直接烧，供 master 内嵌 ──
@@ -68,6 +69,7 @@ $(BUILD)/chain-master.hex: src/startup.S src/master.c src/link.c src/chain.h $(B
 	$(MKDIR)
 	"$(CC)" $(CFLAGS) -I$(BUILD) $(LDFLAGS) -T ld/ch32v003_node.ld -Wl,-Map=$(BUILD)/chain-master.map -o $(BUILD)/chain-master.elf src/startup.S src/master.c src/link.c -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/chain-master.elf $(BUILD)/chain-master.hex
+	"$(OBJCOPY)" -O binary $(BUILD)/chain-master.elf $(BUILD)/chain-master.bin
 	@"$(SIZE)" $(BUILD)/chain-master.elf
 
 # ── ④ U1 主板固件（链主控 ＋ USART1 给 U2 供读数）──
@@ -76,6 +78,7 @@ $(BUILD)/u1-master.hex: src/startup.S src/master_uart.c src/link.c src/chain.h l
 	$(MKDIR)
 	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_node.ld -Wl,-Map=$(BUILD)/u1-master.map -o $(BUILD)/u1-master.elf src/startup.S src/master_uart.c src/link.c -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/u1-master.elf $(BUILD)/u1-master.hex
+	"$(OBJCOPY)" -O binary $(BUILD)/u1-master.elf $(BUILD)/u1-master.bin
 	@"$(SIZE)" $(BUILD)/u1-master.elf
 
 clean:
