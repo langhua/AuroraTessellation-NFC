@@ -293,6 +293,19 @@ static void reverse_slot(uint8_t n, uint32_t rx_pin, uint8_t mine)
  *   最低位超时算 0（节点报 173 → 主控只解出 90 ✗）。读数一直是 0 时看不出来 ✓
  *   ⇒ 段号改成「奇数 = 空档（seg=1 就是标记后那 2 ms）、偶数 2…16 = bit7…bit0」
  */
+static int bg_sample(void);              /* 定义在下面（反向窗口尾巴里也要用）*/
+
+/* ★★ 2026-12-22（用户实测：手机不动、屏上 0 格「将近 20 s 才红一次」）：
+ *   **反向窗口的尾巴里就地采一次线圈**。
+ *   账：节点听 30 ms → 采 7.4 ms，可一轮里 8 个 `READV` 它 ~59% 听得到，**每听到一个就要占
+ *   60 ms 反向窗口**（`RV_TOTAL_US`）⇒ 抓包 21 里 191 帧 × 60 ms ≈ 12 s / 13.5 s ⇒ **90% 的时间
+ *   耗在窗口里**，采样占空只剩 ~1.3%（≈2.6 Hz）⇒ 手机那种 **20 ms 一串**（`bench-instruments.md`
+ *   §C2）的脉冲场 **3% 的机会撞上** ⇒ 17 s 见一次红 ✗
+ *   而窗口里：**没被点名的整段 60 ms 都空转**（只做接力）、被点名的做完自己 8 位（≈33 ms）也空转
+ *   ⇒ 这些空转时间全拿采一点（7.4 ms 一次）⇒ 采样占空 ~1.3% → **~50%** ✓
+ *   安全条件：**这个窗口里没见过下游拉低**（`saw_low == 0`）⇒ 没有要接力的事，盲 7.4 ms 也无害。
+ *   排队（下游被点名的）节点从 ~2 ms 就开始拉低 ⇒ `saw_low=1` ⇒ 不采 ✓（还是纯接力）
+ */
 static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
 {
     uint32_t t0, dt;
@@ -300,6 +313,7 @@ static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
     int seg = 0;                          /* 0 = 还没发 ｜ 1 = 标记后空档 ｜ 2,4…16 = bit7…bit0 ｜ 奇数 = 空档 */
     int sched = 0;                        /* 剧本要求现在是不是低 */
     int applied = 0;                      /* 引脚现在实际是不是低 */
+    int saw_low = 0;                      /* ★ 这个窗口里见过下游拉低没有（= 下游在发）*/
     int want;
 
     link_tx_release();
@@ -333,10 +347,17 @@ static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
         want = sched;
         if ((GPIOD_INDR & (1u << PIN_TX)) == 0u) {       /* 下游被拉低 ⇒ 接力 */
             want = 1;
+            saw_low = 1;
         }
         if (want != applied) {
             applied = want;
             link_rx_low(want);
+        }
+
+        /* ★ 空转时间用来采线圈（见函数头注释）：自己的排程完了 ＋ 没有下游要接力 */
+        if (sched == 0 && saw_low == 0 && dt >= ((named != 0u) ? 36000u : 20000u)) {
+            (void)bg_sample();                           /* ≈7.4 ms，不可打断 */
+            continue;
         }
     }
     link_rx_low(0);
