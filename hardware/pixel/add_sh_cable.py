@@ -5,16 +5,19 @@ r"""建 **SH1.0-3P 双头端子线**元件（fzpz）＋ 把主板 `J3` ↔ 节�
 
 - 元件 `SH1.0-3P-cable`：6 个脚 = 插头 A 的 1/2/3（connector0..2）＋ 插头 B 的 1/2/3（connector3..5），
   fzp 里用 `<buses>` 把 A_i 和 B_i 内部连起来（= 现实里就是一根线 ✓）
-- 图上：插头 A 三个脚落在 J3 的三个脚上（(423,81)(432,81)(441,81)）、
-  插头 B 落在 N_J1（(497,483)(506,483)(515,483)）⇒ 实例 geometry = (403, 61)
-  （SVG 里 A 脚在 (20,20)(29,20)(38,20)、B 脚在 (94,422)(103,422)(112,422)）
+- 图上：电连接点（connector 锚点，看不见）= J3 的三个脚（(423,81)(432,81)(441,81)）、
+  N_J1 的三个脚（(497,483)(506,483)(515,483)）⇒ 实例 geometry = (393, 41)
+  （SVG 里 A 锚点在 (30,40)(39,40)(48,40)、B 锚点在 (104,442)(113,442)(122,442)）
+- ★ 2026-12-21 18:0x（用户）：**插头要插在插座上**（J3 / N_J1 那颗 `SH-1.0-3P-V` 的白色卡座），
+  不是压在排线孔上 ⇒ 插头图形挪到插座那儿：A 在 svg (26..53, 4..26)、B 在 (100..127, 406..428)，
+  锚点留在脚位上（透明小圆）
 - 把旧的三根手画线（`Wire200000000..008` 共 9 段）删掉、`<connect>` 清干净
 """
 import io, os, re, sys, zipfile
 
 PART_ID = "SH1.0-3P-cable"
 LIB_FZPZ = r"F:\git\fritzing-parts-langhua\fzpz"
-W, H = 130, 470                 # sketch 单位（1 单位 = 1/90 in = 0.282222 mm）
+W, H = 150, 470                 # sketch 单位（1 单位 = 1/90 in = 0.282222 mm）
 MMU = 25.4 / 90.0
 OLD_WIRES = ["20000000%d" % i for i in range(9)]
 J3_MI, NJ1_MI = "90024005", "190012715"
@@ -61,19 +64,25 @@ BUS = """  <bus id="w%(i)d">
 SVG = """<?xml version="1.0" encoding="utf-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="%(w).4fmm" height="%(h).4fmm" viewBox="0 0 %(W)d %(H)d">
  <g id="%(layer)s">
-  <path d="M24,30 C24,190 99,250 99,412" fill="none" stroke="#e03030" stroke-width="4" stroke-linecap="round"/>
-  <path d="M29,30 C29,190 104,250 104,412" fill="none" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/>
-  <path d="M34,30 C34,190 109,250 109,412" fill="none" stroke="#f0d000" stroke-width="4" stroke-linecap="round"/>
-  <rect x="10" y="10" width="40" height="20" rx="4" fill="#f4f4ef" stroke="#8a8a8a" stroke-width="1.5"/>
-  <rect x="16" y="16" width="28" height="8" rx="2" fill="#e6e2d2" stroke="#b9b3a0" stroke-width="1"/>
-  <rect x="84" y="412" width="40" height="20" rx="4" fill="#f4f4ef" stroke="#8a8a8a" stroke-width="1.5"/>
-  <rect x="90" y="418" width="28" height="8" rx="2" fill="#e6e2d2" stroke="#b9b3a0" stroke-width="1"/>
-  <circle id="connector0pin" cx="20" cy="20" r="3" fill="#c9a227"/>
-  <circle id="connector1pin" cx="29" cy="20" r="3" fill="#c9a227"/>
-  <circle id="connector2pin" cx="38" cy="20" r="3" fill="#c9a227"/>
-  <circle id="connector3pin" cx="94" cy="422" r="3" fill="#c9a227"/>
-  <circle id="connector4pin" cx="103" cy="422" r="3" fill="#c9a227"/>
-  <circle id="connector5pin" cx="112" cy="422" r="3" fill="#c9a227"/>
+  <path d="M33,26 C33,190 107,250 107,406" fill="none" stroke="#e03030" stroke-width="4" stroke-linecap="round"/>
+  <path d="M39.5,26 C39.5,190 113.5,250 113.5,406" fill="none" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M46,26 C46,190 120,250 120,406" fill="none" stroke="#f0d000" stroke-width="4" stroke-linecap="round"/>
+  <rect x="26" y="4" width="27" height="22" rx="5" fill="#f4f4ef" stroke="#8a8a8a" stroke-width="1.5"/>
+  <rect x="30" y="8" width="19" height="14" rx="3" fill="#e6e2d2" stroke="#b9b3a0" stroke-width="1"/>
+  <circle cx="34" cy="15" r="2.6" fill="#c9a227"/>
+  <circle cx="39.5" cy="15" r="2.6" fill="#c9a227"/>
+  <circle cx="45" cy="15" r="2.6" fill="#c9a227"/>
+  <rect x="100" y="406" width="27" height="22" rx="5" fill="#f4f4ef" stroke="#8a8a8a" stroke-width="1.5"/>
+  <rect x="104" y="410" width="19" height="14" rx="3" fill="#e6e2d2" stroke="#b9b3a0" stroke-width="1"/>
+  <circle cx="108" cy="417" r="2.6" fill="#c9a227"/>
+  <circle cx="113.5" cy="417" r="2.6" fill="#c9a227"/>
+  <circle cx="119" cy="417" r="2.6" fill="#c9a227"/>
+  <circle id="connector0pin" cx="30" cy="40" r="1" fill="none" stroke="none"/>
+  <circle id="connector1pin" cx="39" cy="40" r="1" fill="none" stroke="none"/>
+  <circle id="connector2pin" cx="48" cy="40" r="1" fill="none" stroke="none"/>
+  <circle id="connector3pin" cx="104" cy="442" r="1" fill="none" stroke="none"/>
+  <circle id="connector4pin" cx="113" cy="442" r="1" fill="none" stroke="none"/>
+  <circle id="connector5pin" cx="122" cy="442" r="1" fill="none" stroke="none"/>
  </g>
 </svg>
 """
@@ -122,7 +131,7 @@ def inst_block(mi):
             '  <title>W_CABLE</title>\n'
             '  <views>\n'
             '   <breadboardView layer="breadboard">\n'
-            '    <geometry z="3.6" x="403" y="61"/>\n'
+            '    <geometry z="3.6" x="393" y="41"/>\n'
             '    <connectors>\n%s\n    </connectors>\n'
             '   </breadboardView>\n'
             '  </views>\n'
