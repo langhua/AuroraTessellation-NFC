@@ -178,17 +178,17 @@ static void draw_changed_cells(void)
     }
 }
 
-/* ── 标题带上的读数文字（★ 2026-12-22 加）：`2340mV GRN` ────────────────────
+/* ── 标题带上的读数文字（★ 2026-12-22 加）：`2340mV` ────────────────────────
  *   写的是**0 格**（台架上那一颗节点）：`v` = 8-bit 读数，`(peak−base)>>4`
  *   ⇒ 物理值 mV = 12-bit 码 × 1251 / 1024 = (v<<4) × 1251 / 1024 = **v × 1251 / 64** ✓
  *   文字颜色 = 这一格**档位色**（和热力图 / 节点灯同一个颜色 ✓）
+ *   ★ 2026-12-22 二改（用户：**「去掉后面的英文吧？字的颜色已经表达了颜色」**）⇒ 不再写 `GRN/RED`，
+ *     省下的位子把字放大到 **3 倍**（15×21，6 个字 = 108 px）✓
  *   只在**收到过真读数**之后才写（假模板那阵标题带空着，不然会写假数）；字没变就不重画（不闪）*/
-#define TXT_SC   2                       /* 字放大 2 倍 ⇒ 10×14，10 个字 = 120 px */
+#define TXT_SC   3                       /* 字放大 3 倍 ⇒ 15×21，6 个字 = 108 px */
 #define TXT_X   18                       /* 左边那颗 1 Hz 白点在 (5,7) 10×10 ⇒ 从 18 起 */
-#define TXT_Y    5
-#define TXT_N    10                      /* 字数（`2340mV GRN` / ` ---mV ---`）*/
-
-static const char *const BAND_TXT[6] = { "WHT", "BLU", "GRN", "YEL", "ORG", "RED" };
+#define TXT_Y    2
+#define TXT_N    6                       /* 字数（`4980mV` / ` ---mV`）*/
 
 static void text_draw(int x, int y, const char *s, uint16_t color, int sc)
 {
@@ -255,27 +255,20 @@ static void draw_title_text(void)
     }
     v = readings[0];
     b = band_of_val(v);
-    if (age_ok != 0u && ages[0] == 15u) { /* 这格从来没答过 ⇒ 数和档位都写 --- */
+    if (age_ok != 0u && ages[0] == 15u) { /* 这格从来没答过 ⇒ 写 ` ---mV` */
         s[0] = ' ';
         s[1] = '-';
         s[2] = '-';
         s[3] = '-';
-        s[7] = '-';
-        s[8] = '-';
-        s[9] = '-';
     } else {
         /* 12-bit 码 × 1251 / 1024，再四舍五入到 **10 mV**（读数一格 = 19.5 mV，省得末位乱跳）*/
         uint32_t mv = ((uint32_t)v * 1251u) >> 6;
 
         mv = ((mv + 5u) / 10u) * 10u;
         put_num4(s, mv);
-        s[7] = BAND_TXT[b][0];
-        s[8] = BAND_TXT[b][1];
-        s[9] = BAND_TXT[b][2];
     }
     s[4] = 'm';
     s[5] = 'V';
-    s[6] = ' ';
     s[TXT_N] = '\0';
 
     for (i = 0; i <= TXT_N; i++) {
@@ -289,7 +282,8 @@ static void draw_title_text(void)
     for (i = 0; i <= TXT_N; i++) {
         last[i] = s[i];
     }
-    lcd_fill_rect(TXT_X, 3, TXT_N * (FONT5X7_COLS + 1) * TXT_SC, 18, HDR_BG);   /* 先抹掉旧字 */
+    lcd_fill_rect(TXT_X, TXT_Y, TXT_N * (FONT5X7_COLS + 1) * TXT_SC,
+                  FONT5X7_ROWS * TXT_SC, HDR_BG);                            /* 先抹掉旧字 */
     text_draw(TXT_X, TXT_Y, s, BAND[b], TXT_SC);
 }
 
