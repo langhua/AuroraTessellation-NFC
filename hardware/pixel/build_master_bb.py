@@ -18,7 +18,7 @@ r"""**「主控 + 配电」**面包板图（`U2` nanoCH32V203 → `U1` CH32V003 
 
 ★ 为什么 `U2` 只有一排能插：它两排排针相距 **26.25 mm ≈ 10.33 格**（不是 2.54 的整数倍）
   ⇒ 单块 830（孔条 7.62 mm）插不进 ✗；两块 SYB‑120 并排也插不进（要整数格才行 ✗，对比
-  `ESP32-S3-DevKitC-1` = 22.86 mm = 9 格 ✓ 才能那样横跨）✓
+  排针 22.86 mm = 9 格的开发板 ✓ 才能那样横跨）✓
 
 用法: `py -3.13 -X utf8 build_master_bb.py`
       ⇒ `render_bb.py pixel-master-breadboard.fzz pixel-master-breadboard_preview.png`
