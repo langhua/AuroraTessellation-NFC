@@ -288,12 +288,16 @@ static void reverse_slot(uint8_t n, uint32_t rx_pin, uint8_t mine)
  *   只有**被点名的**那块（`named != 0`）照剧本驱动；别的块（以及被点名块在"不驱动"的空档）
  *   照旧做「下游低 ⇒ 我把上游也拉低」的接力 ✓（只传不造）
  *   ⇒ 主控那边只看**单个脉冲多宽**就能解码 —— 两块芯片的 SYSTICK 有误差也不怕 ✓（见 chain.h RV_*）
+ * ★★ 2026-12-21 晚（抓包 13 抓到）：**标记后面原来没插空档** ⇒ 标记(3 ms) 和 bit7 的低电平
+ *   **粘成一个脉冲**（3.5 / 4.5 ms）⇒ 主控把它当「标记」吃掉，后面 7 位全往前错一格、
+ *   最低位超时算 0（节点报 173 → 主控只解出 90 ✗）。读数一直是 0 时看不出来 ✓
+ *   ⇒ 段号改成「奇数 = 空档（seg=1 就是标记后那 2 ms）、偶数 2…16 = bit7…bit0」
  */
 static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
 {
     uint32_t t0, dt;
     uint32_t next = RV_DELAY_US;          /* 剧本里下一个跳变点（相对 t0）*/
-    int seg = 0;                          /* 0 = 还没发 ｜ 1 = 标记 ｜ 2..17 = 数据位 / 空档 */
+    int seg = 0;                          /* 0 = 还没发 ｜ 1 = 标记后空档 ｜ 2,4…16 = bit7…bit0 ｜ 奇数 = 空档 */
     int sched = 0;                        /* 剧本要求现在是不是低 */
     int applied = 0;                      /* 引脚现在实际是不是低 */
     int want;
@@ -310,15 +314,15 @@ static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
                 sched = 1;
                 next = dt + RV_MARK_US;
                 seg = 1;
-            } else if (seg <= 16) {                      /* 1,3,5…15 = 数据位 ｜ 2,4…16 = 空档 */
-                if ((seg & 1) != 0) {
-                    uint32_t bitsh = (uint32_t)(8 - (seg + 1) / 2);   /* seg=1→bit7 … seg=15→bit0 */
+            } else if (seg <= 17) {
+                if ((seg & 1) != 0) {                    /* 奇数 = 空档（★ 含标记后那 2 ms）*/
+                    sched = 0;
+                    next = dt + RV_GAP_US;
+                } else {                                 /* 偶数 2…16 = bit7 … bit0 */
+                    uint32_t bitsh = (uint32_t)(8 - seg / 2);
 
                     sched = 1;
                     next = dt + (((value >> bitsh) & 1u) ? RV_LOW1_US : RV_LOW0_US);
-                } else {
-                    sched = 0;
-                    next = dt + RV_GAP_US;
                 }
                 seg++;
             } else {
