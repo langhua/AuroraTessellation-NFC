@@ -4,6 +4,7 @@
     py -X utf8 tools\\cdc_read.py                  # 自动找（VID 0x1a86 / PID 0x8021）
     py -X utf8 tools\\cdc_read.py COM7             # 指定串口
     py -X utf8 tools\\cdc_read.py --n 5            # 只收 5 帧就退（默认一直收）
+    py -X utf8 tools\\cdc_read.py --cell 0 --n 40  # ★ 只看 0 格：一行一帧 ＋ 末尾统计（40 帧 ≈ 20 s）
     py -X utf8 tools\\cdc_read.py --ports          # 只列串口
 
 ★ 依赖 `pyserial`（`py -m pip install pyserial`；本机 3.5 已在 ✓）。
@@ -36,8 +37,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("port", nargs="?", help="串口名（缺省：按 VID/PID 自动找）")
     ap.add_argument("--n", type=int, default=0, help="收这么多帧就退（0 = 一直收）")
+    ap.add_argument("--cell", type=int, default=-1,
+                    help="只看第 N 格（0…63）：一行一帧 ＋ 末尾统计（默认 -1 = 打整张 8×8）")
     ap.add_argument("--ports", action="store_true", help="只列串口")
     a = ap.parse_args()
+    if a.cell >= FRAME:
+        sys.exit("✗ --cell 只能在 0…%d" % (FRAME - 1))
 
     if a.ports:
         for p in list_ports.comports():
@@ -50,21 +55,35 @@ def main():
                  "（`--ports` 看看都有谁）" % (VID, PID))
     print("打开 %s（%d 字节/帧，Ctrl-C 退）" % (port, FRAME))
 
-    with serial.Serial(port, 115200, timeout=1.0) as s:
-        buf = b""
-        t0 = time.time()
-        got = 0
-        while True:
-            buf += s.read(FRAME - len(buf))
-            if len(buf) < FRAME:
-                continue
-            f, buf = buf[:FRAME], buf[FRAME:]
-            got += 1
-            print("--- #%d  t=%.2f s" % (got, time.time() - t0))
-            for r in range(8):
-                print("   " + " ".join("%3d" % b for b in f[r * 8:(r + 1) * 8]))
-            if a.n and got >= a.n:
-                break
+    trace = []
+    try:
+        with serial.Serial(port, 115200, timeout=1.0) as s:
+            buf = b""
+            t0 = time.time()
+            got = 0
+            while True:
+                buf += s.read(FRAME - len(buf))
+                if len(buf) < FRAME:
+                    continue
+                f, buf = buf[:FRAME], buf[FRAME:]
+                got += 1
+                if a.cell >= 0:
+                    v = f[a.cell]
+                    trace.append(v)
+                    print("t=%6.2f  %3d" % (time.time() - t0, v))
+                else:
+                    print("--- #%d  t=%.2f s" % (got, time.time() - t0))
+                    for r in range(8):
+                        print("   " + " ".join("%3d" % b for b in f[r * 8:(r + 1) * 8]))
+                if a.n and got >= a.n:
+                    break
+    except KeyboardInterrupt:
+        pass
+    if trace:
+        n = len(trace)
+        print("\n%d 帧（%.1f s）：min=%d  max=%d  均值=%.0f  | 0 值 %d 帧 · 非 0 %d 帧" % (
+            n, n * 0.5, min(trace), max(trace), sum(trace) / float(n),
+            sum(1 for v in trace if v == 0), sum(1 for v in trace if v != 0)))
     return 0
 
 
