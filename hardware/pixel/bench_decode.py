@@ -55,7 +55,7 @@
 
 ★★ **一包抓包的「四判」**（2026-12-21 加 ✓，`--audit`）—— 不用再手工拆脉冲：
   py -3.13 bench_decode.py cap.sr --proto chain --audit [--expect 173]
-    ① 主控帧：数量 / 坏帧 / **READV 间隔**（≈56.6 ms = 没人答 ｜ ≈121 ms = 节点答了）
+    ① 主控帧：数量 / 坏帧 / **READV 间隔**（≈41.6 ms = 没人答 ｜ ≈101 ms = 节点答了）
     ② 节点 raw：按节点剧本（标记 3 ms ＋ 空档 2 ms ＋ 8 位）拆反向应答；**认旧固件「标记+bit7 粘住」**
     ③ 主控解出：按 `master_uart.c read_value()` 的门限（`RV_T_MARK_MIN` 2200 / `RV_T_ONE_MIN` 1000 µs）
        与超时（位 8 ms）重放一遍
@@ -447,7 +447,7 @@ CH_MAX_PAYLOAD = 65     # 页号 1 + 64 字节
 
 # ── 链上「读数回传」（`READV` 反向应答）的判读口径 —— `--audit` 用它 ──────────────
 #   ★ 唯一出处 = `firmware/chain-iap/src/chain.h`（RV_*）＋ `master_uart.c`
-#     （MISS_HOLD / `read_value()` 的 50 ms、8 ms 超时）＋ `node_boot.c` 的 `led_band_show()`
+#     （MISS_HOLD / `read_value()` 的 35 ms、8 ms 超时）＋ `node_boot.c` 的 `led_band_show()`
 #     （档位门限）—— 这里只是同一份数字的**只读镜像** ⇒
 #     `tests/chain_audit_selftest.py` 会逐条对（改一边没改另一边就红 ✗）。
 RV_MARK_US = 3000.0       # chain.h RV_MARK_US     起始标记：低多久
@@ -455,16 +455,17 @@ RV_LOW0_US = 500.0        # chain.h RV_LOW0_US     数据位 0：低多久
 RV_LOW1_US = 1500.0       # chain.h RV_LOW1_US     数据位 1：低多久
 RV_GAP_US = 2000.0        # chain.h RV_GAP_US      脉冲之间至少这么长的高电平
 RV_DELAY_US = 2000.0      # chain.h RV_DELAY_US    被点名的：收到后先等这么久再发标记
-RV_TOTAL_US = 80000.0     # chain.h RV_TOTAL_US    整个反向窗口
-RV_QUIET_US = 120000.0    # chain.h RV_QUIET_US    = RV_TOTAL_US + 40000（问完一块要等多久）
+RV_TOTAL_US = 60000.0     # chain.h RV_TOTAL_US    整个反向窗口（2026-12-21：80 → 60 ms）
+RV_QUIET_US = 100000.0    # chain.h RV_QUIET_US    = RV_TOTAL_US + 40000（问完一块要等多久）
 RV_T_MARK_MIN = 2200.0    # chain.h RV_T_MARK_MIN  主控：> 这么宽 ⇒ 是起始标记
 RV_T_ONE_MIN = 1000.0     # chain.h RV_T_ONE_MIN   主控：> 这么宽 ⇒ 1
 RV_MARK_MAX_US = RV_MARK_US + RV_LOW1_US + 2000.0   # 比「标记＋bit7 粘住」（4500）还宽 ⇒ 不是应答（长时间低）
-READV_MARK_WAIT_US = 50000.0   # master_uart.c read_value(): get_pulse(50000u, …) 等标记
+READV_MARK_WAIT_US = 35000.0   # master_uart.c read_value(): get_pulse(35000u, …) 等标记（2026-12-21：50 → 35 ms）
 READV_BIT_WAIT_US = 8000.0     #                              get_pulse(8000u, …) 等每一位
 MISS_HOLD = 8             # master_uart.c MISS_HOLD（没答时保持上一次读数最多几轮）
-# 主控一轮 READV 的间隔（抓包实测）：没人答 ≈ 56.6 ms（50 ms 超时 ＋ 5 ms）｜答了 ≈ 121 ms（RV_QUIET_US）
-AUDIT_GAP_ANSWER_MS = 90.0     # 分界取两者中点（56.6 ↔ 121.2）
+# 主控一轮 READV 的间隔（抓包实测）：没人答 ≈ 41.6 ms（35 ms 超时 ＋ 5 ms）｜答了 ≈ 101 ms（RV_QUIET_US）
+#   （2026-12-21 提速前：56.6 ／ 121.2 ms）
+AUDIT_GAP_ANSWER_MS = 75.0     # 分界取两者中点（41.6 ↔ 101.3）
 BAND_EDGES = (26, 41, 77, 128, 179)   # node_boot.c led_band_show() ＝ 屏同一套（500/800/1500/2500/3500 mV）
 BAND_NAMES = ("暖白(无场)", "蓝", "青", "绿", "橙", "红")
 
@@ -627,7 +628,8 @@ def band_of_value(v: int) -> str:
 def readv_gaps(frames):
     """从帧列表里取 `READV` ⇒ `(短 ms, 长 ms)`，**只算同一轮内相邻**的那对（`idx` 递增）。
 
-    短 ≈56.6 ms = **没人答**（50 ms 等标记超时 ＋ 5 ms）｜长 ≈121 ms = **节点答了**（`RV_QUIET_US` 120 ms ＋ 1）
+    短 ≈41.6 ms = **没人答**（35 ms 等标记超时 ＋ 5 ms）｜长 ≈101 ms = **节点答了**（`RV_QUIET_US` 100 ms ＋ 1）
+    （2026-12-21 提速前是 56.6 ／ 121 ms）
     ★ 轮与轮之间（`READV(7) → READV(0)`）夹着 `delay_ms(SCAN_GAP_MS 100)` ＋ 64 字节 UART（≈162 ms）、
       或 `ENUM` ＋ 600 ms（≈762 ms）⇒ **那不是「有答」** ✗ ⇒ 只看 `idx` 递增的那对 ✓
     """

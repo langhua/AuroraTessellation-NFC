@@ -3874,3 +3874,15 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - 重编译：`chain-node.hex` text **6060 B**（8 KB 里余量 ~2.1 KB）｜`chain-app` 668 B ｜ `chain-master` 2804 ｜ `u1-master` 2512
 - ⚠ **节点 bootloader 与 app 都要重烧**（SWIO 烧 `chain-node.hex`；app 走 IAP 或直接烧 `chain-app.hex`）
 - 文档 §5.3 存储表 ＋ §7 产物数字 ＋ `chain.h`/`node_boot.c`/`app.c` 注释一起改；`tests/chain_audit_selftest.py` 全过 ✓
+
+★ **2026-12-21 23:3x —— 提速：`RV_TOTAL_US` 80 → 60 ms、主控等标记 50 → 35 ms**（⏳ 还没台架复测）
+
+- 为什么只能到 60：反向窗口的下限是「**上游第 1 块不能比被点名的那块先关窗**」
+  ⇒ `42.5 + 1.65·(k−1)` ms ⇒ **k=8 时 54.4 ms**（推导写在 `chain.h`）⇒ 取 60（余 5.6 ms）。
+  ✗ 40 ms 会让上游先关窗 → `link_tx_init()` 夺回总线 ⇒ 答案被截断 ✗
+- `master_uart.c read_value()`：`get_pulse(50000u)` → **35000u**（抓包 15 实测标记在 READV 后 ~12.4 ms 到；
+  8 节点链最坏 ~24 ms ⇒ 余 ~11 ms ✓）；`RV_QUIET_US = RV_TOTAL_US + 40000` ⇒ 120 → **100 ms**
+- 预期（算出来的）：READV 间隔 没人答 56.6 → **~41.6 ms** ／ 答了 121 → **~101 ms**；单节点一轮 623 → **~500 ms**
+- `bench_decode.py` 镜像常量同步：`RV_TOTAL_US 60000`／`RV_QUIET_US 100000`／`READV_MARK_WAIT_US 35000`／
+  `AUDIT_GAP_ANSWER_MS 90 → 75`（`tests/chain_audit_selftest.py` 全过 ✓；抓包 15 老数据仍四判全过 ✓）
+- ⏳ **下次台架**：重烧 `chain-node.hex`（`APP_BASE` 也变了）→ 抓一包 → `--proto chain --audit`，看 ① 的间隔真变成 ~42/101 ms

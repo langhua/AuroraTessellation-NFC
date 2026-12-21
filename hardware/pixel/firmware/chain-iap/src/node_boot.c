@@ -375,8 +375,10 @@ static void led_band_show(uint8_t v)
  * ★ 为什么不能只在 `READV` 时采：**手机 NFC 是脉冲场**（每 ~1.15 s 打一包、占空 ≈4%、一包 ≈45 ms，
  *   见 `bench-instruments.md` §E3-实测2）⇒ 只采 3 点（22.5 ms）的话命中率才 ~5%（抓包 12 实测 ✗）
  *   ⇒ 帧间隙里也采（`bg_sample()`）⇒ 占空 ~65% ⇒ 这种脉冲场也跑不掉 ✓
- * ★ 时间账：`cm_read()` 1 点 7.5 ms ＋ 反向窗口 `RV_TOTAL_US` 80 ms ＋ 灯 1 ms = **89 ms < `RV_QUIET_US` 120 ms** ✓
- *   （主控等标记最多 50 ms：标记在 7.5 + `RV_DELAY_US` 2 = ~10 ms 就发 ⇒ 余量 40 ms ✓）*/
+ * ★ 时间账：`cm_read()` 1 点 7.5 ms ＋ 反向窗口 `RV_TOTAL_US` 60 ms ＋ 灯 1 ms = **68.5 ms < `RV_QUIET_US` 100 ms** ✓
+ *   （主控等标记最多 35 ms：标记在 7.5 + `RV_DELAY_US` 2 = ~10 ms（实测 ~12.4）就发 ⇒ 余量 ~22 ms ✓）
+ *   ★ 2026-12-21 提速：`RV_TOTAL_US` 80→60、等标记 50→35 ⇒ READV 间隔 56.6→~41.6 ms（没人答）／
+ *     121→~101 ms（答了）；单节点一轮 ≈623 → **~500 ms** ✓*/
 #define CM_PEAK_HOLD_US  2000000u
 
 static uint16_t cm_base, cm_peak;

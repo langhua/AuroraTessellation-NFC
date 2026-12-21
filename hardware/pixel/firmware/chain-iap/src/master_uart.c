@@ -24,8 +24,8 @@
 #define ENUM_GAP_MS  600u        /* ★ ENUM 之后要等够：节点的 `blink_index()` 最坏 8 闪 × 50 ms = 400 ms
                                   *   （闪的期间它收不了后面的 READV 帧 ⇒ 等不够会白丢一轮）*/
 #define FRAME_GAP_MS  20u
-#define MISS_HOLD     8u         /* ★ 没等到应答时「保持上一次读数」最多几轮（× ~0.6 s ≈ 5 s），超过就清 0
-                                  *   —— 节点每收一帧要占 80 ms 反向窗口，而 READV 间隔只有 57 ms
+#define MISS_HOLD     8u         /* ★ 没等到应答时「保持上一次读数」最多几轮（× ~0.5 s ≈ 4 s），超过就清 0
+                                  *   —— 节点每收一帧要占 60 ms 反向窗口，而 READV 间隔只有 ~42 ms
                                   *   ⇒ 它最多隔一帧收一帧，还会连着丢好几帧
                                   *   （抓包 11/12 实测：一次应答间隔能到 3 s 以上）*/
 
@@ -124,7 +124,9 @@ static uint8_t read_value(uint8_t idx, int *ok)
     t_start = SYSTICK_CNTL;
     delay_us(200u);                                       /* 换配置那一下的毛刺别当脉冲 ✓ */
 
-    if (!get_pulse(50000u, &w) || w < RV_T_MARK_MIN) {    /* 没等到起始标记 ⇒ 这个位置没节点 */
+    if (!get_pulse(35000u, &w) || w < RV_T_MARK_MIN) {    /* 没等到起始标记 ⇒ 这个位置没节点 */
+        /* ★ 2026-12-21（提速）：等标记 50 → **35 ms**。实测标记在 READV 之后 ~12.4 ms 就到
+         *   （抓包 15），8 节点链最坏 ~12.4 ＋ 1.7×(k−1) ≈ 24 ms ⇒ 35 ms 还留 ~11 ms ✓ */
         goto quiet_short;
     }
     *ok = 1;
@@ -144,7 +146,7 @@ static uint8_t read_value(uint8_t idx, int *ok)
     return v;
 
 quiet_short:
-    /* 没人答 ⇒ 不用等整个静音窗口（8 个位置里 7 个是空的，每个都省 65 ms ⇒ 一轮 1.06 s → 0.6 s ✓）*/
+    /* 没人答 ⇒ 不用等整个静音窗口（8 个位置里 7 个是空的，每个只花 35+5 ≈ 42 ms ⇒ 一轮 ≈0.5 s ✓）*/
     delay_ms(5u);
     link_tx_init();
     return v;
