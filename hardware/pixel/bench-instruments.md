@@ -3853,3 +3853,14 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
     ⇒ 现在**档位分不出远近**（想分档：退远一点 ／ 调前级增益/量程）
   · **应答率 4/100 READV**（抓包 12 = 1/45、13 = 2/59、14 = 1/48 ⇒ 同一量级，不是本次回归）；
     想要读数更密，要查「节点什么时候才轮到答」（每答一次占 80 ms 反向窗口，而主控 56.6 ms 一帧）
+
+★ **2026-12-21 22:4x —— 清单 ④：RX **钉死 `PC1`**（`chain-node.hex` 删掉自动换脚）＋ 台架上拆 23 列并线**
+
+- 固件（`firmware/chain-iap`）：删 `PIN_RX_CANDS` / `RX_CAND` / `PICK_*` / `pick_rx_pin()` / `blink_alt()` /
+  2 s 后那轮 6 脚扫描 ⇒ RX 只认 **`PC1`**（`pin 8`，`col 23` 下半段）；灯语少「闪黄 N 下」
+  ⇒ `chain-node.hex` text **6080 → 5556 B**（6 KB 空出 576 B）
+- 图：`build_chain_iap_breadboard1.py`（relay 脚注 ⑥）＋ `build_chain_iap_breadboard4.py`（脚注 ⑤）
+  改成「先查 `PC1` 那条」并重出那 2 张 fzz ＋ preview
+- ⚠ **台架上要做的**：把 23 列那几根并线（`PC0/PC2/PC3`）**拆掉**（只留 `DATA_B` → `PC1`）＋ **重烧 `chain-node.hex`**
+  → 再抓一包：`py -3.13 hardware\pixel\bench_decode.py <cap.sr> --proto chain --audit --expect <屏第 0 格>`
+  ⇒ 看 ① 主控帧的 READV 间隔还有没有空洞（抓包 12 那 0.5–0.8 s 空白是不是就来自并线）、② 应答率有没有变

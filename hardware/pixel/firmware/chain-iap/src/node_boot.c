@@ -128,75 +128,17 @@ static int systick_runs(void)
     return (a != b) ? 1 : 0;
 }
 
-/* ★★ 2026-12-17：**RX 引脚自动选**（用户：「虚焊我解决不了，从软件想办法」✓ 11:10 又赞成扩到 6 只脚）
- *   同时盯着 **PC0…PC5 六只候选脚**，**谁的下降沿多就用谁**当 RX。
- *   用途：某块转接板的 `PC1`（pin 8）针接触不上时，用户只要把 `DATA_B` 那根跳线**多并几根**
- *   到别的 PC 脚即可（孔位见 `chain.h` / README §2.2）—— ⚠ 不用动焊点 ✓
- *   报告：选中的脚不是 PC1 ⇒ 白闪后再闪黄，**闪黄次数 = 脚号 + 1**（PC0→1、PC2→3、PC3→4、PC4→5、PC5→6）*/
-/*  PC1 排最前：并了线（几只脚读到一样的边沿数）时取前者 ⇒ 默认还是 PC1 ✓ */
-static const uint8_t RX_CAND[PIN_RX_CANDS] = { PIN_RX, 0u, 2u, 3u, 4u, 5u };
-
-/* ★★ 2026-12-17 20:2x（`-10.sr` 抓到的）：接力链上**上游转发开始得晚** —— 节点3 开机那 0.6 s
- *   扫描时段（3.755…4.355 s）总线上**一条边沿都没有**（节点1 还没开始转发；第一帧 4.468 s 才出现）
- *   ⇒ 那次扫描只能按默认选 PC1；等真信号来了，2 s 窗口已经钉在 PC1 上 ⇒ **备用脚并了也选不上** ✗
- *   ⇒ 扫描改成 **300 ms 一轮、最多 10 轮**：哪一轮某只脚量到足够的边沿就定它 ✓
- *   （`PICK_MIN_EDGES 8` = 至少 8 个下降沿 ⇒ 挡掉浮空脚偶发的噪声边沿）*/
-#define PICK_ROUND_US  300000u
-#define PICK_ROUNDS    10u
-#define PICK_MIN_EDGES 8u
-
-static uint32_t pick_rx_pin(void)
-{
-    uint32_t cnt[PIN_RX_CANDS], prev[PIN_RX_CANDS], i, t0, best = 0u, round;
-
-    for (round = 0u; round < PICK_ROUNDS; round++) {
-        for (i = 0u; i < PIN_RX_CANDS; i++) {
-            link_rx_init(RX_CAND[i]);        /* 六只都先设成浮空输入（好一起盯）*/
-            prev[i] = (GPIOC_INDR >> RX_CAND[i]) & 1u;
-            cnt[i] = 0u;
-        }
-        t0 = SYSTICK_CNTL;
-        while ((uint32_t)(SYSTICK_CNTL - t0) < PICK_ROUND_US) {
-            for (i = 0u; i < PIN_RX_CANDS; i++) {
-                uint32_t lv = (GPIOC_INDR >> RX_CAND[i]) & 1u;
-                if (prev[i] != 0u && lv == 0u) {
-                    cnt[i]++;
-                }
-                prev[i] = lv;
-            }
-        }
-        best = 0u;
-        for (i = 1u; i < PIN_RX_CANDS; i++) {
-            if (cnt[i] > cnt[best]) {
-                best = i;
-            }
-        }
-        if (cnt[best] >= PICK_MIN_EDGES) {
-            break;                           /* 这一轮量到信号了 ⇒ 就这只脚 ✓ */
-        }
-    }
-    if (cnt[best] < PICK_MIN_EDGES) {
-        return PIN_RX;                       /* 10 轮都没信号 ⇒ 默认 PC1 ✓ */
-    }
-    return RX_CAND[best];
-}
-
-/* 用了备用脚 ⇒ 闪黄 = 脚号 + 1 下（PC0→1、PC2→3 …；PC1 = 0 下 ✓）*/
-static void blink_alt(uint32_t pin)
-{
-    uint32_t n = pin + 1u;
-
-    if (pin == PIN_RX) {
-        return;
-    }
-    while (n-- != 0u) {
-        led(255u, 255u, 0u);
-        delay_ms(40u);
-        led(0u, 0u, 0u);
-        delay_ms(90u);
-    }
-}
-
+/* ★★ 2026-12-21（用户定，清单 ④）：「**RX 钉 PC1 ＋ 拆 23 列并线**」——
+ *   把 12-17 加的「RX 自动换脚」**整段删掉**：
+ *   · 删掉的：`RX_CAND[]` / `PICK_ROUND_US|PICK_ROUNDS|PICK_MIN_EDGES` / `pick_rx_pin()`
+ *     （开机最多 10 轮 × 300 ms 的六脚扫描）/ `blink_alt()`（换脚就闪黄）/ 2 s 窗口后那轮
+ *     「其余 5 只脚各听 400 ms」的兜底扫描
+ *   · 为什么删：① 最多 **3 s** 的开机扫描；② 浮空脚偶发噪声可能被选中；
+ *     ③ 有它就有「把 DATA_B 并线到别的 PC 脚」的诱惑 ⇒ 台架 23 列那几根并线（`PC0/PC2/PC3`）
+ *     反倒成了可疑的接触点（抓包 12 出现 0.5–0.8 s 空白）
+ *   · 现在：RX **只认 `PC1`**（`pin 8`，`col 23` 下半段 `pin23F/H/I/J`）—— 一根线、**不并线** ✓
+ *     ⚠ 接触真不行就治接触（换针/换板），不再靠固件兜底；要找回旧行为看 git 历史 ✓
+ *   · 灯语也少一条：**不再有「闪黄 N 下 = 换了备用脚」**（README §11.8 已改）*/
 /* 听 `usec` 微秒；收到一帧就置 `*have = 1` 并返回 ✓ */
 static void listen_for(uint32_t usec, uint8_t *cmd, uint8_t *payload, uint8_t *plen,
                        uint8_t *have)
@@ -647,9 +589,8 @@ void main(void)
     link_tx_mask(PIN_TX_SOLO);         /* ★ 只驱动 PD2 —— PD5/PD6 是线圈采样脚（rc.c）✓ */
     link_tx_init();
     rc_init();                         /* ★ 线圈采样（PD5 开漏放电 / PD6 = A6）—— READV 时用 */
-    rx_pin = pick_rx_pin();            /* PC0…PC5 谁有活动用谁 ✓（默认 PC1）*/
+    rx_pin = PIN_RX;                   /* ★ 2026-12-21：**钉死 PC1**（不再自动换脚 ✓，见本文件上面那段）*/
     link_rx_init(rx_pin);
-    blink_alt(rx_pin);                 /* 用了备用脚 ⇒ 闪黄（次数 = 脚号 + 1）*/
 
     led(0u, 0u, 32u);                  /* 暗蓝 = bootloader 在等 */
 
@@ -658,37 +599,8 @@ void main(void)
      * 1 tick ≈ 1 µs ⇒ 2 s = 2 000 000 tick ✓）*/
     listen_for(2000000u, &cmd, payload, &plen, &have);
 
-    /* ★★ 2026-12-17 晚：**2 s 里一个脉冲都没量到 ⇒ 把其余候选脚各听 400 ms，挑"边沿最多"的那只**
-     *   为什么：接力链上**下游节点上电时上游还没开始转发**（它也在白闪/扫描）⇒ 开机那 0.6 s
-     *   的扫描看不到流量、只能默认 PC1；若这颗 PC1 不通就白等 ✗
-     *   ★ 判据用"谁边沿多"而不是"谁有边沿"：没接线的脚是浮空，可能偶发噪声边沿 ✗ */
-    if (have == 0u && rx_pulse_count == 0u) {
-        uint32_t k, best_cnt = 0u, best_pin = rx_pin;
-
-        for (k = 0u; k < PIN_RX_CANDS && have == 0u; k++) {
-            if (RX_CAND[k] == rx_pin) {
-                continue;                       /* 刚才听过的跳过 */
-            }
-            link_rx_init(RX_CAND[k]);
-            rx_pulse_count = 0u;
-            listen_for(400000u, &cmd, payload, &plen, &have);
-            if (have != 0u) {
-                best_pin = RX_CAND[k];          /* 直接收到帧 ⇒ 就是它 ✓ */
-                break;
-            }
-            if (rx_pulse_count > best_cnt) {
-                best_cnt = rx_pulse_count;
-                best_pin = RX_CAND[k];
-            }
-        }
-        if (have != 0u || best_cnt != 0u) {
-            rx_pin = best_pin;
-            link_rx_init(rx_pin);
-            blink_alt(rx_pin);
-        } else {
-            link_rx_init(rx_pin);               /* 六只都没信号 ⇒ 回到原来那只（暗蓝）*/
-        }
-    }
+    /* ★ 2026-12-21：原来这里还有「2 s 没信号 ⇒ 其余 5 只候选脚各听 400 ms」的兜底扫描 ——
+     *   RX 钉死 PC1 之后整段删掉（见本文件上面那段说明）✓ */
     if (have == 0u) {
         uint16_t vlen;
         if (app_valid(&vlen)) {

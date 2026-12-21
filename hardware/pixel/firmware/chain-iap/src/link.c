@@ -28,8 +28,8 @@ void link_tx_mask(uint32_t mask)
     tx_mask = mask;
 }
 
-/* ★ 2026-12-17：RX 脚不再写死 —— `link_rx_init(pin)` 设 `rx_mask`，节点开机时自己挑
- *   （PC1 / PC2 / PC4 三只里谁有信号用谁 ✓ 见 node_boot.c 的 `pick_rx_pin()`）*/
+/* ★ 2026-12-17：RX 脚不再写死 —— `link_rx_init(pin)` 设 `rx_mask` / `rx_pin_sel`（浮空输入）。
+ *   ★ 2026-12-21：RX 自动换脚已删 ⇒ 全固件只剩 `link_rx_init(PIN_RX)`（固定 PC1，见 node_boot.c 顶部）*/
 static uint32_t rx_mask = (1u << PIN_RX);
 
 /* 符号宽度（µs = SYSTICK ticks）
