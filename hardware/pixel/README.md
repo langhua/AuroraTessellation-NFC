@@ -5604,7 +5604,8 @@ SPI 栏都是 **1** ✓，引脚就是 **`PC5/PC6/PC7` = SCK/MOSI/MISO**（pin 1
 - **SWIO 不能多块共线** ✗（单目标、点对点；协议那 7 位是**寄存器地址**不是芯片地址；WCH 自己的
   量产机也明写"只能一对一"）⇒ 一次只烧一块（夹 `TP1`＋`5V`＋`GND` 即可，**不用引 `NRST`**：SWIO 上长低电平就是复位）
 - **"接起来一次刷整串" 成立 ✓，但走的是**链上 IAP**（§9.3 广播式）—— 前置条件：每块板**先有过一次**
-  带 bootloader 的固件（SWIO 夹一次，或贴片前治具离线烧）✓；**缺的一环 = 主控**（ESP32‑S3 主控板，§8 待办）
+  带 bootloader 的固件（SWIO 夹一次，或贴片前治具离线烧）✓；**缺的一环 = 主控**（★ 当时写的 ESP32‑S3 已废 ——
+  2026-12-17 用户定：主控 = `U2` nanoCH32V203 ＋ `U1` CH32V003 线驱动，见 `firmware/chain-iap/README.md` §10.1）
 - 手册已核的 IAP 约束：**页 64 B**、写例程**可 Flash 常驻**（推荐关中断＋轮询 `BSY`＋HSI 开着）、
   `WRPR0/1` 可**按 1 KB 扇区硬件锁 bootloader**、向量表可用 **`mtvec`** 搬到非零地址（1 KB 对齐）；
   **出厂 ISP 用不上** ✗（它走 UART `PD5`/`PD6` @115200，而这两脚一个给了开漏放电、一个给了 ADC）
@@ -5768,9 +5769,14 @@ SPI 栏都是 **1** ✓，引脚就是 **`PC5/PC6/PC7` = SCK/MOSI/MISO**（pin 1
 - [ ] **像素板 v0 打样**（25 × 25 mm 第一版）+ **不贴件对照板** → 实测灵敏度 / 分布后再定间距。
 - [ ] **single-channel 板回板（3~4 天）** → 实测整流包络量级 → 决定是否用内置 OPA 放大。
 - [ ] 像素板 `fzz` + Gerber（等 coupon 数据）。
-- [ ] 主控板（ESP32-S3 控制板，待建）+ 链协议固件。
-  ★ 2026-12-15：**这是"接起来就能烧"那条链上 IAP 的唯一缺口**（节点永远被动，没有主控发不出第一个帧）——
-  见 [`bus-protocol.md`](bus-protocol.md) §9.8 ✓
+- [x] **主控板 ＋ 链协议固件** —— ★ **不是 ESP32‑S3**（原写「ESP32-S3 控制板，待建」✗）：
+  2026-12-17 用户定「**主控 = nanoCH32V203（`U2`）＋ CH32V003 线驱动（`U1`）**」——不要蓝牙；
+  CH32V203 有 USB/DMA 但只 3.3 V ⇒ 5 V 链帧由 CH32V003 从 `PD2` 出
+  （理由/接法：[`firmware/chain-iap/README.md`](firmware/chain-iap/README.md) §10.1）
+  - 图：[`pixel-main-breadboard.fzz`](pixel-main-breadboard.fzz)（主板：`U2` ＋ `U1` ＋ 屏）／[`pixel-main1node-breadboard.fzz`](pixel-main1node-breadboard.fzz)（＋1 个节点）
+  - 固件：`firmware/main-mcu/`（`U2`：屏 ＋ USB-CDC）＋ `firmware/chain-iap/build/u1-master.hex`（`U1`：链主控，`PD2` 出帧 ＋ `USART1` 问读数）
+  - 2026-12-15 那条「链上 IAP 的唯一缺口」**已填** ✓（4 块接力 2026-12-17 21:1x 通过，`chain-iap` §8）；
+    **还差的** = `U2` 收 `U1` 的真读数上屏 / SPI1 用 DMA / 字库（[`firmware/main-mcu/README.md`](firmware/main-mcu/README.md) §7）
 - [ ] **链上 IAP 的台架最小验证（2 颗 CH32V003）** —— 固件已写好（`firmware/chain-iap/` ✓：
   主控 `chain-master.hex` ＋ 节点 bootloader `chain-node.hex` ＋ 被写的 app `chain-app.hex`），
   **等台上实测**。判据 = 节点那颗 5050：**暗蓝 → 蓝 → 绿闪 ×10 → 橙 → 亮绿** ✓；
@@ -5778,7 +5784,7 @@ SPI 栏都是 **1** ✓，引脚就是 **`PC5/PC6/PC7` = SCK/MOSI/MISO**（pin 1
   [`firmware/chain-iap/README.md`](firmware/chain-iap/README.md)；**面包板图 = Fritzing 草图**
   [`pixel-chain-iap-breadboard1.fzz`](pixel-chain-iap-breadboard1.fzz)（预览 [`pixel-chain-iap-breadboard1_preview.png`](pixel-chain-iap-breadboard1_preview.png) ✓，
   生成器 `build_chain_iap_breadboard1.py`、判据 `pixel_iap_nets.py`；图里带 `WCH-LinkE` ✓，
-  孔位表在 README §2.1，烧录 §3，ESP32‑S3 接法 §3.1）
+  孔位表在 README §2.1，烧录 §3，主控接法 §3.1（原写 ESP32‑S3；2026-12-17 起 = `U2` CH32V203））
 - [ ] **像素板 v0.1.2（"能烧录"版）—— 4 项改动 ＋ 三视图重做 ✗**（2026-10-15 起 ✓）
   - ① **`PD1` → 测试过孔** ✓（0 mm² ✓；φ8 内实测 **65 个合法点** ✓，最近的离 `PD1` **0.70 mm** ✓）
   - ② **`D4` 过压钳位**（SOD-323 ＝ 1N5819；阳极→`RC` ✓、阴极→`5V` ✓）
