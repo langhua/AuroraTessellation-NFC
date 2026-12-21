@@ -365,18 +365,22 @@ static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
     link_tx_init();
 }
 
-/* ★ 2026-12-20 晚：**节点灯显示读数**（链上模式）—— 和单板模式同一套灯语：无场=暖白，有场=档位色
+/* ★ 2026-12-20 晚：**节点灯显示读数**（链上模式）—— 和单板模式同一套灯语
  *   `v` = `(峰值 − 零点) >> 4`（1 单位 ≈ 19.5 mV）；门限照 `min-bringup/main.c`：
  *   500 / 800 / 1500 / 2500 / 3500 mV ⇒ v = 26 / 41 / 77 / 128 / 179 ✓
- *   ★ 2026-12-20 二改（用户）：灯色**留着**（不再 15 ms 就撤）—— 「节点时灯色也要随场强变」✓ */
-#define SA_ALIVE_R   52u                 /* 暖白 = 没场（两种模式同一套灯语 ✓）*/
-#define SA_ALIVE_G   40u
-#define SA_ALIVE_B   24u
+ *   ★ 2026-12-20 二改（用户）：灯色**留着**（不再 15 ms 就撤）—— 「节点时灯色也要随场强变」✓
+ * ★★ 2026-12-22（用户：「没场时屏上深蓝、灯暖白，这也是不一致」）：
+ *   **无场 = 深蓝 (0,64,128)**，和 U2 屏的 `BAND[0]`（`RGB565(0x00,0x40,0x80)` ⇒ 8-bit 正是
+ *   (0,64,128)）**逐位一样** ✓ 原来是暖白 (52,40,24) ⇒ 两边颜色对不上 ✗
+ *   （其余五档本来就和屏同一个 RGB —— 屏那张表就是照这五个颜色写的 ✓）*/
+#define BAND0_R   0u
+#define BAND0_G  64u
+#define BAND0_B 128u
 
 static void led_band_show(uint8_t v)
 {
-    if (v < 26u) {                           /* < 500 mV：没场 ⇒ 暖白（和单板模式一样 ✓）*/
-        led(SA_ALIVE_R, SA_ALIVE_G, SA_ALIVE_B);
+    if (v < 26u) {                           /* < 500 mV：没场 ⇒ 深蓝（★ 和屏上同色 ✓）*/
+        led(BAND0_R, BAND0_G, BAND0_B);
         return;
     }
     if (v < 41u) {
@@ -619,7 +623,7 @@ static void sa_step(void)
     if (++sa_tick >= SA_DISPLAY) {
         sa_tick = 0u;
         if (sa_hot == 0u) {
-            led(SA_ALIVE_R, SA_ALIVE_G, SA_ALIVE_B);   /* 暖白 = 没场（和 min-bringup 一样）*/
+            led(BAND0_R, BAND0_G, BAND0_B);   /* 深蓝 = 没场（★ 2026-12-22：和屏上同色，原来暖白 ✗）*/
         } else {
             uint8_t r, g, b, lv = sa_level(mv);
 
