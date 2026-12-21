@@ -28,9 +28,8 @@ void link_tx_mask(uint32_t mask)
     tx_mask = mask;
 }
 
-/* ★ 2026-12-17：RX 脚不再写死 —— `link_rx_init(pin)` 设 `rx_mask` / `rx_pin_sel`（浮空输入）。
- *   ★ 2026-12-21：候选只剩 `PC1`/`PC2`/`PC3` 三只（`chain.h` 的 `PIN_RX_CANDS`）：
- *   平时 `link_rx_init(PIN_RX)`；只有「2 s 里一个脉冲都没有」时才依次试 PC2 / PC3（见 `node_boot.c`）*/
+/* ★ 2026-12-17：RX 脚不再写死 —— `link_rx_init(pin)` 设 `rx_mask`，节点开机时自己挑
+ *   （PC1 / PC2 / PC4 三只里谁有信号用谁 ✓ 见 node_boot.c 的 `pick_rx_pin()`）*/
 static uint32_t rx_mask = (1u << PIN_RX);
 
 /* 符号宽度（µs = SYSTICK ticks）
