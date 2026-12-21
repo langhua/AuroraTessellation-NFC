@@ -53,7 +53,8 @@ extern uint32_t g_sysclk_hz;
 
 /* 上 PLL：HSE 8 MHz × 18 = **144 MHz**（照 WCH `system_ch32v20x.c` 的 SetSysClockTo144），
  * 顺带把 **USBCLK 设成 PLL/3 = 48 MHz**（USBFS 必须 48 MHz，这一条不做 USB 就不工作 ✗）。
- * 返回 1 = 成功；0 = HSE 没起振（那就留在 8 MHz 的 HSI 上，屏还能亮、USB 不可用）。 */
+ * 返回 1 = 成功；0 = HSE 没起振 / PLL 没锁 / 切不过去（那就留在 8 MHz 的 HSI 上 ⇒ 屏还能亮、
+ * USB 不可用）—— ★ 2026-12-21 起 `main.c` 见到 0 就**整屏报错**（`clk_fail_screen()`），不再悄悄跑下去 ✓ */
 static inline int clk_init_144(void)
 {
     uint32_t guard = 0x10000u;
@@ -71,10 +72,21 @@ static inline int clk_init_144(void)
     RCC_CFGR0 |= RCC_CFGR0_PLL_SRC_HSE | RCC_CFGR0_PLL_MULL18;
 
     RCC_CTLR |= RCC_CTLR_PLLON;
-    while (!(RCC_CTLR & RCC_CTLR_PLLRDY)) {
+    /* ★ 2026-12-21：这两条原来都是**无界死等** —— PLL 不锁 / 切不过去就卡在这儿，屏上什么都不说 ✗
+     *   （用户定：`clk_init_144()` 失败要有提示 ⇒ 现在超时就返回 0，由 `main.c` 的故障屏报信 ✓）*/
+    guard = 0x10000u;
+    while (!(RCC_CTLR & RCC_CTLR_PLLRDY) && --guard) {
+    }
+    if (!(RCC_CTLR & RCC_CTLR_PLLRDY)) {
+        RCC_CTLR &= ~RCC_CTLR_PLLON;
+        return 0;
     }
     RCC_CFGR0 = (RCC_CFGR0 & ~3u) | RCC_CFGR0_SW_PLL;
-    while ((RCC_CFGR0 & 0xCu) != RCC_CFGR0_SWS_PLL) {
+    guard = 0x10000u;
+    while ((RCC_CFGR0 & 0xCu) != RCC_CFGR0_SWS_PLL && --guard) {
+    }
+    if ((RCC_CFGR0 & 0xCu) != RCC_CFGR0_SWS_PLL) {
+        return 0;
     }
 
     RCC_CFGR0 = (RCC_CFGR0 & ~RCC_CFGR0_USBPRE_MASK) | RCC_CFGR0_USBPRE_DIV3;

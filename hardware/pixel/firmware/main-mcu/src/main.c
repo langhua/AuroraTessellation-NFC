@@ -14,6 +14,9 @@
  *
  * USB 判据：电脑上多出一个 COM 口，每 ~0.5 s 来 **64 字节**（8×8，值 0…255，行优先）。
  *   ★ 2026-12-20 实拍确认：COM14 + 帧内容 255/204/153/102/51 ✓（枚举已通）。
+ *
+ * ★★ 2026-12-21：**`clk_init_144()` 失败 ⇒ 故障屏**（`clk_fail_screen()`：整屏红底 ＋ 会闪的粗白 X）——
+ *   以前是悄悄退回 8 MHz、屏上照画热力图（看着像正常）✗ ⇒ 现在一眼就能看出"时钟没起来" ✓
  */
 #include "regs.h"
 #include "st7789.h"
@@ -152,16 +155,13 @@ static int adopt_readings(void)
 }
 
 /* ★ USB 状态方块（标题带右边那一颗，颜色就看这一段）—— 屏是唯一"不用电脑也能看"的诊断口 ✓
- *   红 = HSE/PLL 没起来（USB 不可能工作）
  *   黄 = PLL 好了，但一次总线复位都没收到 ⇒ 主机根本没看见设备（上拉/USB 线/供电）
  *   青 = 收到总线复位了，但一直没 SET_CONFIGURATION ⇒ 枚举卡在 EP0
  *   绿 = 枚举成功 ⇒ 电脑上应当有 COM 口
- */
-static uint16_t usb_state_color(int clk_ok)
+ *   ★ 2026-12-21：原来还有「红 = HSE/PLL 没起来」一支 —— 现在 `clk_init_144()` 返回 0 会
+ *   直接进 `clk_fail_screen()`（整屏报错），走不到这里 ⇒ 那一支删了 ✓ */
+static uint16_t usb_state_color(void)
 {
-    if (!clk_ok) {
-        return RGB565(0xFF, 0x00, 0x00);
-    }
     if (usb_reset_cnt == 0u) {
         return RGB565(0xFF, 0xFF, 0x00);
     }
@@ -169,6 +169,40 @@ static uint16_t usb_state_color(int clk_ok)
         return RGB565(0x00, 0xFF, 0xFF);
     }
     return RGB565(0x00, 0xFF, 0x00);
+}
+
+/* ★★ 2026-12-21 22:3x —— 用户定（清单 ⑤）：**`clk_init_144()` 失败要有明确提示，不许悄悄退回 8 MHz**
+ *
+ *   以前：返回 0 ⇒ 系统留在 HSI 8 MHz（SPI 慢 ~9 倍、USB 没有 48 MHz 时钟 ⇒ 一定不通），
+ *   可屏照常亮、还画着那张（假模板）热力图 ⇒ **看着像"一切正常"** ✗ —— 只有标题带一颗 16×16 红方块在提示。
+ *   现在：失败 ⇒ **整屏红底 ＋ 中间一个粗白 X，X 每 0.5 s 反色闪**（= 固件活着但时钟起不来），
+ *   并且**不画热力图、不开 USB/USART**（8 MHz 下 USB 不可能通，开了只会更迷惑）。
+ *
+ *   看到这张屏，按顺序查：① 晶振（HSE 8 MHz）焊没焊好 / 被 WCHISPTool 的选项字动过；
+ *   ② 那两颗负载电容；③ 万用表：`OSCIN/OSCOUT` 起振时约 1.0 V 偏置；
+ *   ④ 也可能是「HSE 起振了但 PLL 没锁 / 切不过去」——`clk_init_144()` 里那两处等待现在都有超时 ✓
+ *   ⚠ 8 MHz 下刷屏慢（整屏 ~0.3 s），这里的闪烁比正常心跳慢是**正常的**。
+ */
+static void clk_fail_screen(void)
+{
+    const uint16_t RED = RGB565(0xC0, 0x00, 0x00);
+    const int S = 110;                       /* X 的外框边长 */
+    const int T = 14;                        /* 线宽（每小段方块）*/
+    int x0 = (LCD_W - S) / 2;
+    int y0 = (LCD_H - S) / 2;
+    int i, k = 0;
+
+    lcd_fill(RED);
+    for (;;) {
+        uint16_t c = (k & 1) ? RED : 0xFFFFu;    /* 白 X ↔ 红 X 交替 = 闪 */
+
+        for (i = 0; i <= S - T; i += 2) {
+            lcd_fill_rect(x0 + i, y0 + i, T, T, c);
+            lcd_fill_rect(x0 + S - T - i, y0 + i, T, T, c);
+        }
+        k++;
+        delay_ms(500u);
+    }
 }
 
 /* ★ SETUP 日志屏（2026-12-20 换成这个 —— 一张照片 = 最近 8 条 SETUP 全看得见）：
@@ -229,6 +263,9 @@ int main(void)
 
     clk_ok = clk_init_144();                 /* HSE 8 MHz × 18 = 144 MHz，USBCLK = /3 = 48 MHz */
     lcd_init();
+    if (!clk_ok) {
+        clk_fail_screen();                   /* ★ 不返回：整屏报错（不画热力图、不开 USB/USART）*/
+    }
     usb_cdc_init();
     usart1_init();
 
@@ -258,7 +295,7 @@ int main(void)
 #else
             draw_changed_cells();            /* ★ 只画变了的那几格 */
 #endif
-            sc = usb_state_color(clk_ok);    /* 状态方块：颜色没变就别重画 */
+            sc = usb_state_color();          /* 状态方块：颜色没变就别重画 */
             if (sc != last_state) {
                 lcd_fill_rect(140, 3, 16, 16, sc);
                 last_state = sc;
