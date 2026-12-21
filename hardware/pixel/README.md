@@ -177,6 +177,7 @@ py -X utf8 tests\run_all.py --with-lib      # 顺带把库仓那套（tools/test
 | 测试 ✓ | 在哪 ✓ | 钉住什么 ✓ |
 |---|---|---|
 | `tests/tie_cands_selftest.py` ✓ | **本仓** ✓ | `gen_schematic_wires.tie_cands()` ✓（同网搭接候选 ✓：正例 ✓／`b` 不在同网上 ⇒ 0 条 ✓／异网不算 ✓／退化段不参与 ✓／**反向那一支** ✓／`plen` ✓）|
+| `tests/chain_audit_selftest.py` ✓（2026-12-21 加）| **本仓** ✓ | `bench_decode.py --proto chain --audit` 的**四判** ✓：`RV_*`/`MISS_HOLD`/50·8 ms 超时/档位门限 **逐条等于固件** ✓ ＋ 对齐好的 173 ✓ ／**旧固件「标记+bit7 粘住」173→90** ✓ ／`READV` 间隔只认同轮相邻 ✓ ／合成一包端到端 `✓ 四判全过` ✓ |
 | `tools/tests/sch_geom_gap_selftest.py` ✓ | 库仓 ✓ | `sch_geom` 的**线距判据** ✓（合并导体 ✓／接头放行 ✓／横穿不计 ✓／**共线同侧重叠不放行** ✓）|
 | `tools/tests/sch_body_selftest.py` ✓ | 库仓 ✓ | `sch_body` 的**本体外形**判据 ✓（区域/描边/`A` 弧/旋转/「整段豁免」必须失效 ✓）|
 | `tools/tests/pcb_curve_selftest.py` ✓ | 库仓 ✓ | PCB **弧几何**判据 ✓（弦看不见、弧看得见 ✓）|

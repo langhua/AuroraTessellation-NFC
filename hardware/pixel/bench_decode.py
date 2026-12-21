@@ -52,6 +52,17 @@
   py -3.13 bench_decode.py cap.sr --proto chain          # 夹节点 PC1 或 PD2 ✓（2 MS/s 就够）
   解出：`AA 55 CMD LEN 载荷 CRC8`，逐帧打印 BEGIN(len) / DATA(page + 头几个字节) / END(crc16)，
   并把**脉宽分布**报出来（'0' 类 2 µs ｜ '1' 类 5 µs ｜ 起始位 12 µs ⇒ 边沿有没有被拖坏一眼看出 ✓）
+
+★★ **一包抓包的「四判」**（2026-12-21 加 ✓，`--audit`）—— 不用再手工拆脉冲：
+  py -3.13 bench_decode.py cap.sr --proto chain --audit [--expect 173]
+    ① 主控帧：数量 / 坏帧 / **READV 间隔**（≈56.6 ms = 没人答 ｜ ≈121 ms = 节点答了）
+    ② 节点 raw：按节点剧本（标记 3 ms ＋ 空档 2 ms ＋ 8 位）拆反向应答；**认旧固件「标记+bit7 粘住」**
+    ③ 主控解出：按 `master_uart.c read_value()` 的门限（`RV_T_MARK_MIN` 2200 / `RV_T_ONE_MIN` 1000 µs）
+       与超时（位 8 ms）重放一遍
+    ④ 判定：节点 raw == 主控解出？＋ `--expect N`（屏第 0 格 / `cdc_read.py` 看到的数）对得上？
+       ⇒ exit 0 全对 / 1 有判不过；顺带把读数翻成**档位名**（暖白/蓝/青/绿/橙/红，和灯、屏同一套门限）
+  ★ 这些数字的唯一出处是固件（`chain.h` / `master_uart.c` / `node_boot.c`），本脚本只是只读镜像；
+    `tests/chain_audit_selftest.py` 逐条对（改一边没改另一边就红 ✗）。
 """
 from __future__ import annotations
 
@@ -426,8 +437,36 @@ def decode_ws2812_edges(edges, thresh_us: float = 0.6, reset_us: float = 280.0):
 #   门限**不写死**，拿抓到的脉宽自己分三簇取中点（见 `chain_thresholds` ✓）
 CH_T_START = 21.0       # µs 兜底门限（抓到的脉冲太少、分不出三簇时用）
 CH_T_ONE = 10.0
-CH_CMD_NAME = {0x10: "BEGIN", 0x11: "DATA", 0x12: "END"}
+CH_T_START_MAX = 300.0  # µs —— 比起始位（名义 24 ／线上 ~26）宽这么多就**不是数据脉冲**
+                        #   （抓包 13/14 里就有：上电前 / 没驱动时线一直低 ⇒ 有的低脉冲长到 0.2 s ✗）
+                        #   ⇒ 不进聚类、也不当符号（不然三簇门限会被它拉飞，一帧都解不出 ✗）
+CH_PULSE_GAP_TOL = 2.5  # 反向应答里「脉冲间隔」允许串到 RV_GAP_US 的几倍（2 ms → ≤5 ms）
+CH_CMD_NAME = {0x10: "BEGIN", 0x11: "DATA", 0x12: "END",
+               0x01: "ENUM", 0x03: "QUERY", 0x04: "REPORT", 0x05: "READV"}
 CH_MAX_PAYLOAD = 65     # 页号 1 + 64 字节
+
+# ── 链上「读数回传」（`READV` 反向应答）的判读口径 —— `--audit` 用它 ──────────────
+#   ★ 唯一出处 = `firmware/chain-iap/src/chain.h`（RV_*）＋ `master_uart.c`
+#     （MISS_HOLD / `read_value()` 的 50 ms、8 ms 超时）＋ `node_boot.c` 的 `led_band_show()`
+#     （档位门限）—— 这里只是同一份数字的**只读镜像** ⇒
+#     `tests/chain_audit_selftest.py` 会逐条对（改一边没改另一边就红 ✗）。
+RV_MARK_US = 3000.0       # chain.h RV_MARK_US     起始标记：低多久
+RV_LOW0_US = 500.0        # chain.h RV_LOW0_US     数据位 0：低多久
+RV_LOW1_US = 1500.0       # chain.h RV_LOW1_US     数据位 1：低多久
+RV_GAP_US = 2000.0        # chain.h RV_GAP_US      脉冲之间至少这么长的高电平
+RV_DELAY_US = 2000.0      # chain.h RV_DELAY_US    被点名的：收到后先等这么久再发标记
+RV_TOTAL_US = 80000.0     # chain.h RV_TOTAL_US    整个反向窗口
+RV_QUIET_US = 120000.0    # chain.h RV_QUIET_US    = RV_TOTAL_US + 40000（问完一块要等多久）
+RV_T_MARK_MIN = 2200.0    # chain.h RV_T_MARK_MIN  主控：> 这么宽 ⇒ 是起始标记
+RV_T_ONE_MIN = 1000.0     # chain.h RV_T_ONE_MIN   主控：> 这么宽 ⇒ 1
+RV_MARK_MAX_US = RV_MARK_US + RV_LOW1_US + 2000.0   # 比「标记＋bit7 粘住」（4500）还宽 ⇒ 不是应答（长时间低）
+READV_MARK_WAIT_US = 50000.0   # master_uart.c read_value(): get_pulse(50000u, …) 等标记
+READV_BIT_WAIT_US = 8000.0     #                              get_pulse(8000u, …) 等每一位
+MISS_HOLD = 8             # master_uart.c MISS_HOLD（没答时保持上一次读数最多几轮）
+# 主控一轮 READV 的间隔（抓包实测）：没人答 ≈ 56.6 ms（50 ms 超时 ＋ 5 ms）｜答了 ≈ 121 ms（RV_QUIET_US）
+AUDIT_GAP_ANSWER_MS = 90.0     # 分界取两者中点（56.6 ↔ 121.2）
+BAND_EDGES = (26, 41, 77, 128, 179)   # node_boot.c led_band_show() ＝ 屏同一套（500/800/1500/2500/3500 mV）
+BAND_NAMES = ("暖白(无场)", "蓝", "青", "绿", "橙", "红")
 
 
 def _cluster3(vals, iters=40):
@@ -449,10 +488,15 @@ def _cluster3(vals, iters=40):
 
 
 def chain_thresholds(widths):
-    """⇒ `(中心三簇, t_one, t_start)`—— 门限取在相邻两簇的中点 ✓"""
-    if len(widths) < 30:
+    """⇒ `(中心三簇, t_one, t_start)`—— 门限取在相邻两簇的中点 ✓
+
+    ★ 超长低脉冲（> `CH_T_START_MAX`，= 上电前 / 没驱动时线一直低）**不进聚类** ✗
+      —— 抓包 13/14 里就有 0.2 s / 1.4 s 的：混进来会把三簇中心拉飞（t_one 到几十万 µs）⇒ 一帧都解不出
+    """
+    ws = [w for w in widths if w <= CH_T_START_MAX]
+    if len(ws) < 30:
         return None, CH_T_ONE, CH_T_START
-    c = _cluster3(widths)
+    c = _cluster3(ws)
     return c, (c[0] + c[1]) / 2.0, (c[1] + c[2]) / 2.0
 
 
@@ -477,13 +521,16 @@ def decode_chain_edges(edges, t_one=None, t_start=None):
     t_start = a2 if t_start is None else t_start
     syms = []
     for t0, _t1, w in chain_pulses(edges):
+        if w > CH_T_START_MAX:                      # 超长低（上电前/没驱动）⇒ 不是符号，跳过 ✓
+            syms.append((t0, "gap"))
+            continue
         syms.append((t0, None if w >= t_start else (1 if w >= t_one else 0)))
     out = []
     i = 0
     while i < len(syms):
         if syms[i][1] is None:                      # 找到起始位 ⇒ 后面 8 个符号是数据位
             bits = syms[i + 1:i + 9]
-            if len(bits) == 8 and all(b is not None for _, b in bits):
+            if len(bits) == 8 and all(isinstance(b, int) for _t, b in bits):
                 v = 0
                 for _t, b in bits:
                     v = (v << 1) | b
@@ -530,14 +577,18 @@ def report_chain(edges, rate):
     """把一串跳变沿按链上 IAP 协议解出来并打印（`--proto chain` 的落脚点 ✓）"""
     bs, widths, (t_one, t_start) = decode_chain_edges(edges)
     frames, bad = chain_frames(bs)
-    z = [w for w in widths if w < t_one]
-    o = [w for w in widths if t_one <= w < t_start]
-    s = [w for w in widths if w >= t_start]
-    print(f"低脉冲 {len(widths)} 个：'0'类 {len(z)} ｜ '1'类 {len(o)} ｜ 起始位类 {len(s)}"
+    ends = [w for w in widths if w > CH_T_START_MAX]        # 超长低（上电前/没驱动）⇒ 不算数据 ✓
+    ws_ = [w for w in widths if w <= CH_T_START_MAX]
+    z = [w for w in ws_ if w < t_one]
+    o = [w for w in ws_ if t_one <= w < t_start]
+    s = [w for w in ws_ if w >= t_start]
+    print(f"低脉冲 {len(widths)} 个：(数据 {len(ws_)} ｜ 超长低 {len(ends)}（> {CH_T_START_MAX:g} µs，"
+          "上电前/没驱动，不参与解码）)"
+          f" ⇒ '0'类 {len(z)} ｜ '1'类 {len(o)} ｜ 起始位类 {len(s)}"
           "（门限 t_one=%.2f / t_start=%.2f µs —— 按抓到的脉宽自己分三簇取中点 ✓）"
           % (t_one, t_start))
-    if widths:
-        ws = sorted(widths)
+    if ws_:
+        ws = sorted(ws_)
         print("  脉宽 µs：min %.1f ｜ 中位 %.1f ｜ max %.1f" % (ws[0], ws[len(ws) // 2], ws[-1]))
         if z:
             print("  '0' 类：%.1f … %.1f µs（现行名义 2）" % (min(z), max(z)))
@@ -563,6 +614,200 @@ def report_chain(edges, rate):
             info = " ".join("%02X" % b for b in pl[:8])
         print("  %9.3f ms  %-5s (%d B)  %s%s" % (t * 1e3, nm, len(pl), info, gap))
     return frames, bad
+
+
+def band_of_value(v: int) -> str:
+    """读数 → 档位名（= 节点灯 / 屏 / CDC 同一套门限；`node_boot.c led_band_show()`）"""
+    for i, e in enumerate(BAND_EDGES):
+        if v < e:
+            return BAND_NAMES[i]
+    return BAND_NAMES[-1]
+
+
+def readv_gaps(frames):
+    """从帧列表里取 `READV` ⇒ `(短 ms, 长 ms)`，**只算同一轮内相邻**的那对（`idx` 递增）。
+
+    短 ≈56.6 ms = **没人答**（50 ms 等标记超时 ＋ 5 ms）｜长 ≈121 ms = **节点答了**（`RV_QUIET_US` 120 ms ＋ 1）
+    ★ 轮与轮之间（`READV(7) → READV(0)`）夹着 `delay_ms(SCAN_GAP_MS 100)` ＋ 64 字节 UART（≈162 ms）、
+      或 `ENUM` ＋ 600 ms（≈762 ms）⇒ **那不是「有答」** ✗ ⇒ 只看 `idx` 递增的那对 ✓
+    """
+    short, long_ = [], []
+    prev = None
+    for t, cmd, pl in frames:
+        if cmd != 0x05 or not pl:
+            continue
+        idx = pl[0]
+        if prev is not None and idx == prev[1] + 1:
+            g = round((t - prev[0]) * 1e3, 1)
+            (long_ if g >= AUDIT_GAP_ANSWER_MS else short).append(g)
+        prev = (t, idx)
+    return short, long_
+
+
+def _master_read_value(pulses, i_mark):
+    """照 `master_uart.c read_value()` 解：标记之后逐位 `> RV_T_ONE_MIN` ⇒ 1，
+    下一个脉冲隔了 > `READV_BIT_WAIT_US`（8 ms，= 固件的 `get_pulse(8000u)` 超时）就 break（剩 0）"""
+    v = 0
+    got = 0
+    prev_rise = pulses[i_mark][1]
+    j = i_mark + 1
+    for bit in range(7, -1, -1):
+        if j >= len(pulses):
+            break
+        if (pulses[j][0] - prev_rise) * 1e6 > READV_BIT_WAIT_US:
+            break
+        if pulses[j][2] > RV_T_ONE_MIN:
+            v |= 1 << bit
+        prev_rise = pulses[j][1]
+        got += 1
+        j += 1
+    return v, got
+
+
+def decode_reverse_answers(edges):
+    """找**反向应答**（节点答 `READV`）= `标记(长低) ＋ 8 个数据脉冲` ⇒ list of dict
+
+    ★ 也认**旧固件的位对齐 bug**（`firmware/chain-iap/README.md` §11.10）：标记与 bit7 粘成一个
+      脉冲（bit7=0 ⇒ 3.5 ms、bit7=1 ⇒ 4.5 ms），后面只剩 7 位 ⇒ 这时 `glued=True`、
+      `value_node` = **节点本来要报**的值（bit7 由标记多出来的那截推）、
+      `value_master` = **主控会解出**的值（整串前移一格、最低位超时算 0）✓（抓包 13：173 → 90）
+    ★ 两条「别乱吃」的规矩（§：抓包 13 上第一版就撞过）：
+      · 标记只认 `RV_T_MARK_MIN … RV_MARK_MAX_US`（2.2…6.5 ms）—— 再宽的**超长低**是上电前/没驱动，
+        不是应答 ✗；· 数据脉冲之间隔 > `RV_GAP_US × CH_PULSE_GAP_TOL`（5 ms）⇒ 这次应答已经结束
+        （不然会把下一个主控帧的起始位 26 µs 当成「第 8 位」✗）
+    """
+    pulses = chain_pulses(edges)
+    out = []
+    i = 0
+    while i < len(pulses):
+        t0, _t1, w = pulses[i]
+        if not (RV_T_MARK_MIN <= w <= RV_MARK_MAX_US):    # 不是长低 / 太长 ⇒ 跳过
+            i += 1
+            continue
+        data = []
+        j = i + 1
+        prev_rise = pulses[i][1]
+        while j < len(pulses) and len(data) < 8 and pulses[j][2] < RV_T_MARK_MIN:
+            if (pulses[j][0] - prev_rise) * 1e6 > RV_GAP_US * CH_PULSE_GAP_TOL:
+                break                                  # 隔太久 ⇒ 应答到头了
+            data.append(pulses[j])
+            prev_rise = pulses[j][1]
+            j += 1
+        glued = len(data) < 8
+        bits = []
+        if glued:                                 # 旧固件：标记里含 bit7
+            bits.append(1 if (w - RV_MARK_US) > RV_T_ONE_MIN else 0)
+        for _a, _b, bw in data[:8 - len(bits)]:
+            bits.append(1 if bw > RV_T_ONE_MIN else 0)
+        while len(bits) < 8:
+            bits.append(0)
+        v_node = 0
+        for b in bits:
+            v_node = (v_node << 1) | b
+        v_master, got = _master_read_value(pulses, i)
+        out.append(dict(t=t0, mark_us=w, glued=glued, nbits=len(data),
+                        widths=[d[2] for d in data],
+                        gaps=[round((data[k + 1][0] - data[k][1]) * 1e6, 1) for k in range(len(data) - 1)],
+                        value_node=v_node, value_master=v_master, master_bits=got))
+        i = j
+    return out
+
+
+def report_chain_audit(edges, rate, expect=None):
+    """一包抓包的**四判**（`--proto chain --audit`）⇒ exit 0 全对 / 1 有判不过
+
+    ① 主控帧（数量 / 坏帧 / `READV` 间隔 ⇒ 有没有人答）
+    ② 节点 raw（按节点剧本 `reverse_readv` 拆，认旧固件「标记+bit7 粘住」）
+    ③ 主控解出（按 `master_uart.c read_value()` 的门限与超时）
+    ④ 同值 ＋ `--expect`（屏第 0 格 / `cdc_read.py` 看到的那个数）
+    """
+    bs, _widths, _th = decode_chain_edges(edges)
+    frames, bad = chain_frames(bs)
+    ok = True
+
+    print("① 主控帧（下行 `AA 55 CMD LEN … CRC8`）")
+    by = {}
+    for _t, cmd, _pl in frames:
+        by[cmd] = by.get(cmd, 0) + 1
+    if frames:
+        seg = " ｜ ".join("%s %d" % (CH_CMD_NAME.get(c, "0x%02X" % c), n)
+                          for c, n in sorted(by.items(), key=lambda kv: (-kv[1], kv[0])))
+        print("   帧 %d 个（坏帧 %d，CRC8）：%s" % (len(frames), bad, seg))
+    else:
+        print("   一帧都没有 —— 夹的是不是 DATA 那条？主控在发的话一定有帧")
+        ok = False
+    readvs = [t for t, cmd, _pl in frames if cmd == 0x05]
+    short, long_ = readv_gaps(frames)
+    if short or long_:
+        print("   READV 间隔（只看同一轮内相邻的）：短 %d 个（%.1f…%.1f ms = 没人答）"
+              "｜长 %d 个（%.1f…%.1f ms = 节点答了）"
+              % (len(short), min(short or [0.0]), max(short or [0.0]),
+                 len(long_), min(long_ or [0.0]), max(long_ or [0.0])))
+    if readvs:
+        print("   ⇒ %d 个 READV 里「有答」%d 次（间隔 ≥ %.0f ms）" % (len(readvs), len(long_), AUDIT_GAP_ANSWER_MS))
+    elif frames:
+        print("   ⚠ 没有 READV 帧（这一包是刷机 BEGIN/DATA/END？）")
+
+    ans = decode_reverse_answers(edges)
+    print("② 反向应答（节点侧：标记 %g ms ＋ 空档 %g ms ＋ 8 位，`node_boot.c reverse_readv`）"
+          % (RV_MARK_US / 1e3, RV_GAP_US / 1e3))
+    if not ans:
+        print("   0 次 —— 线上没有 ≥ %g µs 的低脉冲 ⇒ 节点一次都没答（或夹的是 PD2 / 没接上）" % RV_T_MARK_MIN)
+    wide = [w for _a, _b, w in chain_pulses(edges) if w > RV_MARK_MAX_US]
+    if wide:
+        print("   （另有 %d 个 > %.1f ms 的超长低脉冲：上电前 / 没驱动 ⇒ 不当应答 ✓）"
+              % (len(wide), RV_MARK_MAX_US / 1e3))
+    for a in ans:
+        print("   %9.2f ms  标记 %.1f µs ＋ %d 位 [%s]  间隔 %s µs"
+              % (a["t"] * 1e3, a["mark_us"], a["nbits"],
+                 "/".join("%.0f" % x for x in a["widths"]) or "-",
+                 "/".join("%.0f" % g for g in a["gaps"]) or "-"))
+        note = ""
+        if a["glued"]:
+            note = ("  ★ 标记与 bit7 粘住（旧固件位对齐 bug：%.0f µs = %g + %s）"
+                    % (a["mark_us"], RV_MARK_US, "1500" if (a["value_node"] >> 7) & 1 else "500"))
+        print("             ⇒ 节点值 %d (0b%s) → 档 %s%s"
+              % (a["value_node"], format(a["value_node"], "08b"), band_of_value(a["value_node"]), note))
+
+    print("③ 主控侧解出（标记 > %g µs ／ 位 > %g µs ／ 位超时 %g ms，`master_uart.c read_value`）"
+          % (RV_T_MARK_MIN, RV_T_ONE_MIN, READV_BIT_WAIT_US / 1e3))
+    if not ans:
+        print("   —（没有应答可解）")
+    for a in ans:
+        tail = ("  （只解到 %d 位，其余超时算 0）" % a["master_bits"]) if a["master_bits"] < 8 else ""
+        print("   %9.2f ms  ⇒ 值 %d (0b%s) → 档 %s%s"
+              % (a["t"] * 1e3, a["value_master"], format(a["value_master"], "08b"),
+                 band_of_value(a["value_master"]), tail))
+
+    print("④ 判定")
+    if not ans:
+        ok = False
+        print("   ✗ 节点没答 —— 看灯（`chain-iap/README.md` §11.8：暗蓝 = 听见了但没被点名 ｜ 一直暖白 = 没听见）")
+        print("     ＋ 抓 `D2` = 节点 `PD2`（转发脚）：有转发 = 节点解出帧了，问题在「该不该答」")
+    else:
+        diff = [a for a in ans if a["value_node"] != a["value_master"]]
+        if diff:
+            ok = False
+            for a in diff:
+                if a["glued"]:
+                    print("   ✗ 节点 %d → 主控 %d：**标记与 bit7 粘住**的位对齐 bug（`chain-iap/README.md` §11.10）"
+                          % (a["value_node"], a["value_master"]))
+                else:
+                    print("   ✗ 节点 %d → 主控 %d：门限/脉宽不对（对 ② 的位宽 vs 名义 %g/%g µs）"
+                          % (a["value_node"], a["value_master"], RV_LOW0_US, RV_LOW1_US))
+        else:
+            print("   ✓ 节点 raw == 主控解出（%d/%d 次）" % (len(ans), len(ans)))
+        if expect is not None:
+            vs = sorted({a["value_node"] for a in ans})
+            hit = expect in vs
+            ok = ok and hit
+            print("   %s 期望（屏第 0 格 / `cdc_read.py`）= %d ↔ 节点值 %s（档 %s）"
+                  % ("✓" if hit else "✗", expect, "/".join(str(v) for v in vs),
+                     "/".join(band_of_value(v) for v in vs)))
+        else:
+            print("   （没给 `--expect N` ⇒ 屏第 0 格 / `cdc_read.py` 那个数没对进来；加 `--expect` 一起判 ✓）")
+    print("⇒ " + ("✓ 四判全过" if ok else "✗ 有判不过（看上面对应那行）"))
+    return 0 if ok else 1
 
 
 def decode(frames, swap_rg: bool):
@@ -747,7 +992,15 @@ def main(argv=None):
     ap.add_argument("--proto", choices=("ws2812", "chain"), default="ws2812",
                     help="解哪个协议：ws2812（默认，灯色遥测）｜chain（链上 IAP 的单线宽度编码 "
                          "`firmware/chain-iap` ✓）")
+    ap.add_argument("--audit", action="store_true",
+                    help="（配 --proto chain）一包抓包**四判**：①主控帧/READV 间隔（有没有人答）"
+                         "②节点 raw ③主控解出 ④同值 ＋ 档位（`--expect` 可把屏/CDC 的数对进来）")
+    ap.add_argument("--expect", type=int, metavar="N",
+                    help="（配 --audit）屏第 0 格 / `cdc_read.py` 看到的那个数 ⇒ 一起判 ✓")
     args = ap.parse_args(argv)
+    if (args.audit or args.expect is not None) and args.proto != "chain":
+        print("`--audit` / `--expect` 只配 `--proto chain` 用（链上 `READV` 的四判）", file=sys.stderr)
+        return 2
 
     kind = "raw" if args.raw else _sniff_kind(args.src)
     if args.proto == "chain":
@@ -761,6 +1014,9 @@ def main(argv=None):
             edges = load_raw_edges(args.src)
             print(f"原始采样      : {len(edges)} 个跳变沿")
         frames, _bad = report_chain(edges, rate)
+        if args.audit:
+            print()
+            return report_chain_audit(edges, rate, expect=args.expect)
         if not frames:
             print("没有解出任何帧。检查：\n"
                   "  · 夹的是不是 DATA 那条（节点 `PC1` = `(19,J)` 那条；主控在发的话一定有帧）\n"
