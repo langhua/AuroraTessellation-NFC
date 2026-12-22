@@ -155,12 +155,16 @@ NETS["SWIO"].append(("R7", "1"))
 NETS["SWIO_L"] = [("R7", "2"), ("LINK1", "DIO"), ("D8", "1")]
 NETS["GND"].append(("D8", "2"))
 
-# ── ⑤ 逻辑分析仪 `LA0`（nanoDLA，2026-12-08 ✓）只量 `PC6` 与共地 —— 见 `bench-instruments.md` §D2 ──
-#   · `connector0` = **CH0** ⇒ 挂 `LED_DIN`（`pin49F`，经 `pin49J ↔ pin20B` 接进 `bus20A-E` ✓）
+# ── ⑤ 逻辑分析仪 `LA0`（nanoDLA，2026-12-08 ✓）—— 见 `bench-instruments.md` §D2 ──
+#   · `connector0` = **CH0** ⇒ 2026-12-21 起改抓**链 DATA**（`pin52H ↔ pin37H` = `J1.3` 那条 bus）
+#     ＝ 本文件里的 `DATA_IN_C`（`R2`/`R3` 中点＋链线）✓
+#     ★ 原来（12-08 那一档）挂的是 `LED_DIN`（`pin49F → pin20B`）✗ ⇒ 那 5 段线已删 ✓
+#   · `connector1` = **CH2** ⇒ 抓**节点 `PD2`**（`DATA_OUT`，`pin53H → pin26A`）✓
 #   · `connector4` = **GND** ⇒ 挂 `GND`（`pin53F`，经 `pin53G ↔ pin53Z` 接 Z 轨 ✓）
 #   · 其余 8 只脚（CH1..CH7 + 下排 GND）**悬空是设计如此** ✓（下排插不进面包板 ✓）
 #   ★ 它只出现在台架图里 ⇒ 加进本文件的 `EXPECT` 不会影响 `pixel_nets.py`（板子网表 ✓）。
-EXPECT["LED_DIN"] = EXPECT["LED_DIN"] | {"LA0.connector0"}
+EXPECT["DATA_IN_C"] = EXPECT.get("DATA_IN_C", set()) | {"LA0.connector0"}
+EXPECT["DATA_OUT"] = EXPECT["DATA_OUT"] | {"LA0.connector1"}
 EXPECT["GND"] = EXPECT["GND"] | {"LA0.connector4"}
 
 # ── ⑥ 并联谐振电容 `C4`（2026-12-09 ✓ Phase B 实测后落地 / 2026-12-10 定值 190 pF ＋ 转 180° ✓）──
