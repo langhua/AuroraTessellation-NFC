@@ -142,3 +142,17 @@
 - ⇒ **ch32fun 对咱们的价值只剩「V006 移植时借它的头文件/链接脚本/例子」** ✓
 - 副产品：`chain-iap` 的 Makefile 现在也顺手出 `.bin`（`chain-node.bin` / `u1-master.bin` / `chain-master.bin`）——
   WCH-LinkUtility 和 minichlink 都能吃 ✓
+## 8. W2 进展（2026-12-22：先做了**节点固件**，没做 min-bringup）
+
+用户：「006 到了，3 个节点用 006」⇒ 直接给 **`chain-node`** 做了 V006 版（`min-bringup` 的 V006 版还没做）。
+
+| 项 | 结果 |
+|---|---|
+| 寄存器 | **几乎全同 CH32V003**（核过 ch32fun `ch32x00xhw.h`）：GPIO/RCC/ADC/FLASH 基址与偏移、RCC 使能位、ADC SAMPTR2 的 SMP6 位、引脚 PD6=A6 等 ⇒ 新 `chain-iap/src006/regs_v006.h` 照 `min-bringup/src/regs.h` 抄，只改注释与 `TICKS_PER_MS` 待标 |
+| 编译选项 | **不变**（`-march=rv32ec -mabi=ilp32e`）—— ch32fun 给 CH32V006 也是这么编的（`ch32fun.mk`）|
+| 链接脚本 | 新 `chain-iap/ld/ch32v006_node.ld`：62 K Flash / 8 K RAM（`ch32fun.ld` 的 `TARGET_MCU_LD==7` 同）|
+| IAP | **不做**（V006 Flash 页 = **256 B**，DS `tprog_page 页（256 字节）`）⇒ `flashw.c` 的 `CHIP_V006` 是空壳 |
+| 产物 | `build/chain-node-006.hex`（文本段 6028 B / .bin 6040 B）|
+| 待标 | **`TICKS_PER_MS`**（链上位宽全靠它）——烧完用 LA 看 '0' 4 µs / '1' 16 µs / 起始 26 µs，不对就改 `regs_v006.h` 那一行 |
+
+★ 顺带把「多节点台架判据」写进 `chain-iap/README.md` §11.12（2 颗最少、3 颗多验中间节点）。

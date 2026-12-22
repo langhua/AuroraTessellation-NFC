@@ -1525,3 +1525,54 @@ py -3.13 hardware\pixel\bench_decode.py cap.sr --proto chain --audit [--expect 1
 - 零件已**转正进库仓**（不再是草图级）：`icon` / `breadboard` / `schematic` 三视图 ＋ 库仓闸门 7 过 / 0 跳过 / 0 不合格 ✓
 - ★★ **规则正文**见库仓 [`AGENTS.md` §5c](../../../../fritzing-parts-langhua/AGENTS.md)（「插孔类零件的连接点：同相位 ＋ 互相同格」）
   ＋ [`docs/part-dev-guide.md` §4.2 / §5 第 16 行](../../../../fritzing-parts-langhua/docs/part-dev-guide.md)
+
+### 11.12 ★★ 多节点台架判据（2 颗 = 最少、3 颗 = 有「中间节点」）｜2026-12-22 写
+
+**为什么 2 颗是起步**：`saw_low` 那道门（`reverse_readv()` 里 2026-12-22 加的「这窗口里见过下游拉低 ⇒
+一次都不采样」）**只有当下游真有节点在发**才走得到 ⇒ 一颗节点永远验不到它 ✗
+
+| 数量 | 能验什么 |
+|---|---|
+| **2 颗**（1 主控 + 2 节点）| ①**接力**：`READV(1)` 要经索引 0 转发；②**两个索引各自在自己时隙答**（屏上 0 格、1 格都亮）；③**`saw_low` 门**：`READV(1)` 时索引 0 没被点名 ⇒ 必须接力索引 1 的脉冲（不能在做采样）；④ENUM 传到第二颗（`ENUM(0)→0`、`ENUM(1)→1`）|
+| **3 颗** | 多验**中间节点**（两头兼顾：收上游 + 转发下游 + 别人时隙里接力）；错峰累积（每跳 ~1.65 ms ⇒ 8 颗 42.5+1.65×7 = 54.4 ms < 60 ms 窗口）|
+
+**每加一颗要做的**
+1. 先**单独**烧固件：`build/chain-node.hex`（CH32V003）或 `build/chain-node-006.hex`（CH32V006F8U7，§11.13）
+2. 接线：`VDD/GND` → 5 V/GND 轨；`PC1`（DATA_IN）← **上一颗的 `PD2` 经 100 Ω**，那条线 **10 kΩ 上拉 5 V**
+3. 有**线圈 + D1 桥 + R1/C1** 才有读数；没线圈也能验协议，只是那格恒「没场（暖白）」
+
+**烧完预期（判据）**
+- 屏上 **0 格、1 格**（3 颗时再加 2 格）**都亮**；每格颜色各自随场强走（6 档）
+- 「年龄」各自独立：没答的压暗一半、连 8 轮没答清 0（`ages[]`）
+- 逻辑分析仪（D0 = 链 DATA、D2 = 第一颗的 `PD2`）：`READV(0)`、`READV(1)` **都**有应答，
+  `bench_decode.py --proto chain --audit` 四判全过
+- 帧间隔不变：有答 101.3 ms ／ 空位 41.6 ms
+- ⚠ 屏幕标题带现在只写 **0 格**的 mV（多节点后可改「最亮那格 / 最大值」）
+
+### 11.13 ★★ CH32V006 节点固件 `build/chain-node-006.hex`（2026-12-22 加）
+
+3 颗新节点 = `CH32V006F8U7`（62 K Flash / 8 K RAM，QFN20 与 `CH32V003F4U6` 逐脚 pin-compatible）。
+
+**同一份源码**（`node_boot.c` / `link.c` / `flashw.c` / `../min-bringup/src/ws2812_gpio.c` / `rc.c`），只换三处：
+
+| 换什么 | 在哪 |
+|---|---|
+| 寄存器定义 | `-DCHIP_V006` ⇒ `../min-bringup/src/regs.h` 转去 `src006/regs_v006.h`（`-Isrc006`）|
+| 链接脚本 | `ld/ch32v006_node.ld`（62 K Flash、8 K RAM；`mtvec = _start|3` 仍 1 KB 对齐 ✓）|
+| IAP | **不做**（V006 的 Flash 页 256 B）⇒ `flashw.c` 的 `CHIP_V006` 分支是空壳 |
+
+**寄存器几乎和 CH32V003 一样**（逐条核过，记在 `src006/regs_v006.h` 文件头）：GPIO / RCC / ADC / FLASH
+的基址与偏移全同、RCC 使能位同、ADC `SAMPTR2` 的 SMP6 位同（bit18）、引脚 **PD6 = A6** / PD5 / PC6 /
+PC1 / PD2 / PD1 同。内核换 V2C（RV32EmC），但 ch32fun 给 V006 编的也是 `-march=rv32ec -mabi=ilp32e`
+⇒ **编译选项一个字没改**。
+
+**产物**：`build/chain-node-006.hex`（文本段 **6028 B** ／ `.bin` 6040 B）＋ `.map`。
+
+**烧**：WCH-LinkUtility → 目标选 **CH32V006**、接口 SWIO（`PD1`）；工具列表里没有这颗 ⇒ 先在工具里
+升级 WCH-LinkE 固件。
+
+**⚠ 上机第一件事：标 `TICKS_PER_MS`**（现在是照 V003 的 1000）
+链上所有时间都是把 `SYSTICK_CNTL` 的 tick 当 µs 用（`link.c` 的位宽 / `reverse_readv()` 的 60 ms 窗口）。
+CH32V006 的 SysTick 计数口径**还没实测** ⇒ 烧完先用逻辑分析仪看链上位宽：
+应 **'0' 4 µs ／ '1' 16 µs ／ 起始 26 µs**（`bench_decode.py --proto chain` 开头就打印这三簇），
+不对就改 `src006/regs_v006.h` 的 `TICKS_PER_MS` 重编重烧（一行）。

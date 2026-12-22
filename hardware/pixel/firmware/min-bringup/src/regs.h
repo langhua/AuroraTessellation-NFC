@@ -10,6 +10,14 @@
 #ifndef PIXEL_REGS_H
 #define PIXEL_REGS_H
 
+/* ★★ 2026-12-22：换芯片（CH32V003 → **CH32V006F8U7**）—— `-DCHIP_V006` 时整份换成
+ *   `chain-iap/src006/regs_v006.h`（用 `-Isrc006` 找到它）。那份是照这份抄的，差别只 4 处
+ *   （Flash 页 256 B 不做 IAP / TICKS_PER_MS 待标 / 中断表更长 / 内核 V2C）—— 详见它的文件头 ✓
+ *   ⇒ 这一份 CH32V003 的内容**一个字没动**，只是包进 `#else` ✓ */
+#ifdef CHIP_V006
+#include "regs_v006.h"
+#else
+
 #include <stdint.h>
 
 #define REG32(a) (*(volatile uint32_t *)(a))
@@ -241,5 +249,7 @@ static inline void delay_ms(uint32_t ms)
 #define SPI_STATR_RXNE      0x0001u
 #define SPI_STATR_TXE       0x0002u
 #define SPI_STATR_BSY       0x0080u
+
+#endif /* CHIP_V006 */
 
 #endif /* PIXEL_REGS_H */

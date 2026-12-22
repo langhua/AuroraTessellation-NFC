@@ -41,7 +41,7 @@ LDFLAGS := $(ARCH) -nostartfiles -nostdlib -Wl,--gc-sections
 MB := ../min-bringup/src
 WS := $(MB)/ws2812_gpio.c
 
-all: $(BUILD)/chain-node.hex $(BUILD)/chain-app.hex $(BUILD)/chain-master.hex $(BUILD)/u1-master.hex
+all: $(BUILD)/chain-node.hex $(BUILD)/chain-app.hex $(BUILD)/chain-master.hex $(BUILD)/u1-master.hex $(BUILD)/chain-node-006.hex
 
 # ── ① 节点 bootloader（0x0000，4 KB）──
 # ★ 2026-12-20：加了 rc.c（读数的 ADC 采样：PD5 放电 / PD6 = A6）
@@ -83,5 +83,18 @@ $(BUILD)/u1-master.hex: src/startup.S src/master_uart.c src/link.c src/chain.h l
 
 clean:
 	$(RMDIR)
+
+# ── ⑤ 节点固件 · **CH32V006F8U7**（★ 2026-12-22 加）──
+#   和 ① 是同一份源码（node_boot.c / link.c / ws2812_gpio.c / rc.c），只换：
+#     · `-DCHIP_V006` ⇒ `min-bringup/src/regs.h` 转去 `src006/regs_v006.h`（寄存器几乎全同）
+#     · 链接脚本 `ld/ch32v006_node.ld`（62 K Flash / 8 K RAM）
+#     · **不做 IAP**（V006 的 Flash 页 256 B）⇒ `flashw.c` 走空壳
+#   ⚠ `TICKS_PER_MS` 还没在 V006 上实测（先照 V003 的 1000）——上机先量链上位宽（4/16/26 µs）
+$(BUILD)/chain-node-006.hex: src/startup.S src/node_boot.c src/link.c src/flashw.c src/chain.h src006/regs_v006.h $(WS) $(MB)/rc.c $(MB)/rc.h ld/ch32v006_node.ld
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_node.ld -Wl,-Map=$(BUILD)/chain-node-006.map -o $(BUILD)/chain-node-006.elf src/startup.S src/node_boot.c src/link.c src/flashw.c $(WS) $(MB)/rc.c -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/chain-node-006.elf $(BUILD)/chain-node-006.hex
+	"$(OBJCOPY)" -O binary $(BUILD)/chain-node-006.elf $(BUILD)/chain-node-006.bin
+	@"$(SIZE)" $(BUILD)/chain-node-006.elf
 
 .PHONY: all clean

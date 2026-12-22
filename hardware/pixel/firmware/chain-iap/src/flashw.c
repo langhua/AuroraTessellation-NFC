@@ -18,6 +18,28 @@
 #include "regs.h"
 #include "chain.h"
 
+#ifdef CHIP_V006
+/* ★★ 2026-12-22：**CH32V006 不做 IAP**（这一版）
+ *   CH32V006 的 Flash 页是 **256 B**（DS：`tprog_page 页（256 字节）`），CH32V003 是 64 B
+ *   ⇒ `chain.h` 那套 `CH_PAGE 64` 的「64 B 一页擦+写」在 V006 上不成立（擦一页会带走 256 B）。
+ *   ⇒ 三个函数变空壳：节点**照常收帧/转发/答 READV/采样**，只是真收到 `BEGIN/DATA/END`
+ *     会走失败分支（灯红）—— 台架（`u1-master` 只发 ENUM/READV）永远碰不到 ✓
+ *   要真做 V006 的 IAP：按 256 B 页重写（寄存器偏移 `FLASH_TypeDef` 与 V003 相同）。*/
+void flash_unlock(void)
+{
+}
+
+void flash_lock(void)
+{
+}
+
+void flash_page_erase_program(uint32_t addr, const uint32_t *words)
+{
+    (void)addr;
+    (void)words;
+}
+#else
+
 #define F_KEYR      REG32(FLASH_R_BASE + 0x04u)
 #define F_STATR     REG32(FLASH_R_BASE + 0x0Cu)
 #define F_CTLR      REG32(FLASH_R_BASE + 0x10u)
@@ -93,3 +115,5 @@ void flash_page_erase_program(uint32_t addr, const uint32_t *words)
     }
     F_CTLR &= ~F_CTLR_PAGE_PG;
 }
+
+#endif /* CHIP_V006 */
