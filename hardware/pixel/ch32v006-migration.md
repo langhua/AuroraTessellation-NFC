@@ -230,11 +230,11 @@ py -X utf8 rework_u1_006.py    _work\bb117_skel.fzz    _work\bb117.fzz        # 
 - 试过但**没采用**的两条：`nudge_bb.py`（按列平移 `R2`/`R3`）在「`R3` 得跨上下半」时不够用；
   绕右走廊的 `DATA_IN_C` 连线一头撞进 `R2` 本体（`x 242…280`）✗。
 
-### 9.5 用户手改那一版（`pixel-breadboard117_byHand.fzz`）→ 收拾了 4 处
+### 9.5 用户手改那一版（`pixel-breadboard117_byHand.fzz`）→ 收拾了 5 处
 
 用户 12-22 晚手改了一版（`*_byHand.fzz` 被 `.gitignore` 挡在仓库外 ✓，**没入库**）：重画了 `LA0` 探头
 （`CH0 → pin52I … pin37F`、`CH2` 改走**板外** `y=261`）、把 `SWIO` 拉直（x=234 直下 W 轨）、
-`Wire90015730` 改成 `pin30A→pin32A` 直连。**这些都保留** ✓；只改回 4 处：
+`Wire90015730` 改成 `pin30A→pin32A` 直连。**这些都保留** ✓；只改回 5 处：
 
 | # | 症状（12-22 检查）| 改法（`fix117_byHand.py`）|
 |---|---|---|
@@ -242,6 +242,7 @@ py -X utf8 rework_u1_006.py    _work\bb117_skel.fzz    _work\bb117.fzz        # 
 | ② | RC 左路改走 **row I（y=72）** ⇒ 压住 `pin27I`（链线的孔）78% | 回 `y=83.5` 走廊，落 `pin28H`（`pin28I` 空出来）|
 | ③ | DATA_OUT 竖线（x=243）**穿过 `R5` 本体**（x 242…280 / y 175.7…184.2）| 竖段挪 x=238，到 `y=170` 再斜进 `pin29A` |
 | ④ | DATA_IN_C 连线竖段贴在 **x=162.08 = col20 那一列孔**上（`pin20B…pin20H` 全被压）| 回 `x=157` ＋ `y=157.5` |
+| ⑤ | `Wire90015726`（`pin19F↔pin19E`）＝ 旧「RC 走 col19 下半」的过桥线；117 的 RC 从 `pin19H`（**上半**）进 ⇒ col19 下半（19DN）一个件都没有了 | **删掉**（12-22 用户点名：没用途）|
 
 ```
 py -X utf8 fix117_byHand.py pixel-breadboard117_byHand.fzz _work\fix117.fzz   # → 发布成 pixel-breadboard117.fzz
@@ -251,3 +252,4 @@ py -X utf8 fix117_byHand.py pixel-breadboard117_byHand.fzz _work\fix117.fzz   # 
   `pin37H` 那条修掉了 ✓，② 现在只剩 `pin38B`/`pin44J`/`pin46J` 三条老账）。
 - 评分点：`Wire90021866/67`（DATA_OUT）现在从板外 `y=261` 上来 —— **板外的线**不是错，只是要跟
   「沿板边」区分开；真要沿板边走就把 `y=261` 拉回 `y≈205…210`。
+- ★ `fix117_byHand.py` 已改成**幂等**（12-23 00:0x 踩过 ✓）：用户 23:56 把 `*_byHand.fzz` 换成了「已经发出去的那版 117」（= 上面 ①–④ 都改过的）⇒ 脚本再跑一遍把 3 根线**又加了一遍**（`Wire90021985/6/7` 变孤儿、`Wire90021988/9/90` 重复）✗。现在每条先看「是不是已经改过」✓：在已发版上重跑只会做 ⑤（再跑一遍则一条都不做 ✓）。
