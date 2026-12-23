@@ -51,6 +51,16 @@ def _remap(x):
 
 NETS = {k: [p for p in v if (p[0].upper(), p[1].upper()) != _DROP] for k, v in _B.NETS.items()}
 EXPECT = {k: {y for y in (_remap(x) for x in v) if y} for k, v in _B.EXPECT.items()}
+
+# ── ★★ 图 118（2026-12-23 深夜）：`U1` pin 4 = **`PD7/RST`** 钉到 **5V** ──────────────
+#   原来（图 117）它的腿落在 `pin27G`，而 col27 上半正是 `DATA_IN_C` ⇒ **复位脚 = 链 DATA 线**：
+#   链上每来一帧，DATA 的几十个低脉冲就把芯片按住复位 ⇒ 灯常白、一帧也收不到
+#   （证据：`_work/la/iap-master1node006-5.sr` / `-6.sr`；详见 `ch32v006-migration.md` §10.1）
+#   ⇒ 图 118（`rework118_rst.py` 生成）：`DATA_IN_C` 三个端子整组挪到 **col31 上**，
+#     col27 上半只剩 RST，再拉一根 `pin27J → pin27Y`（Y 轨 = 5V）✓
+#   ⇒ 从这一版起 `5V` 网**多一个成员** `U1.connector3`（RST）✓ —— 117 那份没有它（旧账）
+EXPECT["5V"] = EXPECT["5V"] | {"U1.connector3"}
+
 COLOR = _B.COLOR
 POWER = _B.POWER
 POWER_SPEC = _B.POWER_SPEC

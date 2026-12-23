@@ -303,3 +303,27 @@ py -X utf8 fix117_byHand.py pixel-breadboard117_byHand.fzz _work\fix117.fzz   # 
 | **C 临时** | 把 `U1` 的 **pin 4 那只脚掰出面包板**（悬空） | 1 分钟能试；悬空脚怕干扰，只当临时 |
 
 **一分钟验证**（万用表通断档）：`U1` pin 4（`pin27G` 那只脚／转接板上 pin 4 焊盘）↔ `pin27J`（`R2` 那一腿）应 **0 Ω**；pin 4 ↔ 5 V 应 **4.7 kΩ**（= R2）。
+
+### 10.2 ★ 已做 ✓：修法 A ⇒ **台架图 118**（`pixel-breadboard118.fzz`）
+
+用户 12-23 23:5x 选定 **A**（改图，不动选项字节）。生成脚本 **`rework118_rst.py`**（和 117 那套一样是就地改线，`Doc/qc` 写前自检）：
+
+```
+py -X utf8 rework118_rst.py pixel-breadboard117.fzz _work\bb118.fzz   # → 发布成 pixel-breadboard118.fzz
+py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard118.fzz pixel-breadboard118_preview.png 1800   # 预览 ✓（.svg 一起出）
+```
+
+| 动什么 | 原 | 新 |
+|---|---|---|
+| `DATA_IN_C` 的 3 个端子 | `pin27J`(=`R2.0`)／`pin27H`／`pin27I` | **`pin31G`／`pin31H`／`pin31F`**（col31 上半）|
+| 绕行线水平段 | y=81（贴行 H）| **y=75**（躲开 `pin28H`/`pin29H`）|
+| 链线 | `Wire90015721`（`pin27I`）| 换成 **x=266 竖向**下来到 `pin31F`（`Wire90015721` 删掉）|
+| RC 右路拐点 | (261.11, 80.9)（**压在 `pin31H` 上**）| **(264, 85)** |
+| ★ 新加 | — | **`pin27J` ↔ `pin27Y`（Y 轨 = 5V）** ⇒ `PD7/RST` 钉高 ✓ |
+
+闸门（118 实测）：`audit_layout` **11 处 = 117 基线**（不多 ✓）；`bb_probe` 同样 5 项不过（= 基线，其中 ⑥ 还少 1 条）；
+连通性核对：`U1.connector3`（pin 4）落进 **5V** ✓、`DATA_IN_C` 成员不变（`R2`/`R3`/`J1.2`/`LA0.0`）✓、
+`PC5`（`pin25C`，仍在 `pin25A/B` 那条 DATA_IN_C 上）与 `PC7`（`pin27C`，仍在 GND 停放上）**保持原样**（都是输入，无害）。
+`pixel_bench_nets006.py` 的 `EXPECT["5V"]` 已补 `U1.connector3` ✓。
+
+⚠ 还欠：**闸门**（"未接的脚不许落在别的网的列上"—— 就是它漏掉了这个坑）；以及 `PC5`/`PC7` 那两处「停放短接」要不要一起收拾（本轮没动）。
