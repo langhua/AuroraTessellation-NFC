@@ -346,3 +346,9 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard118.fzz pixel-breadboard1
 
 `py -X utf8 fix118_byHand.py pixel-breadboard118_byHand.fzz _work\bb118_fixed.fzz` ⇒ 发布成 `pixel-breadboard118.fzz` ✓
 闸门：`audit_layout` **11 处**（= 117 基线 ✓ ② 回 3、⑤ 0）、`bb_probe` 那 5 项（= 基线 ✓）、连通 `U1.connector3`→5V ✓、`R2.connector0`→DATA_IN_C ✓。
+
+★★ **实测：118 改完 ⇒ 复位停了 ✓**（`_work/la/iap-master1node006-8.sr`，板子上还是 diag3）：
+  · diag3 的 `wait_ticks(100000)` 那 92 段，从「68 段被截断在 ~9 ms（帧尾 +45 µs）」变成 **25/25 全跑满 99.7 ms** ✓
+  · 整个循环都正常：`A` 3×999/1001 µs ｜ `B` 17.96 ms ｜ `C` `tx_byte(0xAA)` ｜ `D` `frame_send` ｜ `F` 100 ms + 100 ms
+  · 对照：`-7.sr`（线还没接对，跟 -6 一样）—— `68 段截断 / dt = 帧尾 +44.5…46.5 µs`
+  ⇒ 下一步：烧 `build/chain-node-006.hex`（正常版）再看节点认帧 / 反向应答（`-9.sr`）。
