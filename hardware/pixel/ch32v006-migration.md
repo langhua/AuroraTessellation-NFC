@@ -530,3 +530,30 @@ py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --cha
 
 ⚠ 口径提醒：PD5 现在**真放电**了 ⇒ 静置 reading 从旧版的 ~1300 掉到 ~40–76；
 手机贴上去仍然打满（244–247）。门限（`v<26/41/77/128/179`）**这次不用改** —— 静置 0–2、远/中场 99、贴上去 244，档位是分得开的 ✓。
+
+### 10.11 ★ 补闸门：`audit_layout` **⑦ 未接脚压别网** ＋ `--nets=`（§10.1 欠的那条）
+
+§10.1 的坑（`PD7/RST` 落在 `DATA_IN_C` 那列）为什么没被查出来 —— 因为 `audit_layout` 只查
+①孔/端点 ②遮挡 ③重叠 ④本体框 ⑤bus 两网 ⑥连通，**没有一条管「没接的脚」**。
+
+**新规则 ⑦**（`audit_layout.py`）：`EXPECT` 里没接的脚，**不许和「别的网」的脚落在同一条 bus（铜片）上**。
+
+- 判据用 **`EXPECT`**（按 `REF.connectorN`）而不是 `NETS` 的脚名 —— CH32V006 的 `.fzp` 里脚名是空的，
+  `net_terminals()` 的 `name2cid` 对不上（⑥ 里那些 `pin@U1.None` 就是这个原因）。
+- **同一颗件的别的脚不算**（`C4` = SOT23-10 电容转接板，一排脚天然在一条铜片上 ⇒ 不算短接 ✓）——
+  要抓的是「**别的网把一颗无关件的脚压住了**」。
+- 顺带把 `--nets=<项目数据.py>` 接上（`projdata.strip_argv` ✓）。台架图要配 `pixel_bench_nets006.py`：
+  ```
+  py -X utf8 audit_layout.py pixel-breadboard118.fzz --nets=pixel_bench_nets006.py
+  ```
+
+**验收（复现已知答案 ✓）**：
+
+| 图 | 合计 | ⑦ | ⑦ 抓到什么 |
+|---|---|---|---|
+| 118（现状）| **15** = ②3 ④3 ⑥6 ⑦3 | 3 | 已知那三处「停放」：`U1.connector14`(PC5) 在 `DATA_IN_C` 列、`U1.connector16`(PC7) 在 GND 列、`LINK1.connector7` 在 GND 列 —— 全是输入、无害（§10.1/§10.2 早就记过 ⚠）|
+| 117 ＋「没把 RST 接 5V」的网表 | **16** | **4** | **`pin27G（U1.connector3 = PD7/RST）和 DATA_IN_C 落在同一条铜片上（pin27J）⇒ 实物短接`** ✓✓ 就是那个坑 |
+
+⚠ `--nets=` 缺省还是 `pixel_nets.py`（老主板那份）；拿缺省跑台架图 ⇒ ⑦ 会多报（118 上 9 处，都是 `C4` 的脚）。
+⚠ `tests\run_all.py` 有 5 个自检不过 —— **是环境问题**（`breadboard2.fzp` 的路径写死在别的机器上
+  `C:\Users\shi.jinghai-honor\...`），跟这次改动无关（`audit_layout` 不在那些自检里）。

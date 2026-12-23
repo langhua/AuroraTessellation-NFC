@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """面包板布局**合法性检查器**（独立实现 ✓，不调生成器的任何代码 ✗）
 
-用法: py -3.13 audit_layout.py <a.fzz> [<b.fzz> ...]
+用法: py -3.13 audit_layout.py <a.fzz> [<b.fzz> ...] [--nets=<项目数据.py>]
 
-检查 6 条硬约束（2026-09-26 用户定的次序与原则 ✓）：
+检查 7 条硬约束（2026-09-26 用户定的次序与原则 ✓；⑦ = 2026-12-24 补）：
   ① 一个孔最多一个导线端点 ✓（且导线端点不得落在插了脚的孔上 ✗）
   ② 引线不得盖住"已接线的孔" > 30% ✓（孔开口 vs 导线带 ✓，正反两向都查 ✓）
   ③ 两根引线不得重叠（共线叠在一起 ✗）
@@ -15,6 +15,12 @@
       拿不到框的元件**会报出来** ✓，不静默 ✗）
   ⑤ 一条 bus（5 孔/50 孔铜片 ✓）上不得挂两个不同网络的脚 ✗（会实物短接 ✓）
   ⑥ 每个网络的脚必须由"孔+引线+bus"连通 ✓
+  ⑦ **`EXPECT` 里没接的脚，不许和「别的网」的脚落在同一条 bus（铜片）上** ✓
+    （★★ 2026-12-24 补 —— §10.1 那个坑就是它漏掉的：图 117 里 `U1` pin4 `PD7/RST` 落 `pin27G`，
+      而 `pin27H/I/J` 是 `DATA_IN_C` ⇒ 同一块 5 孔铜片 ⇒ **每来一帧就把芯片按死**（灯常白、一帧收不到）；
+      同一颗件的别的脚（转接板那种一排脚天然同列 ✓）不算 —— 要抓的是「**别的网把一颗无关件的脚压住了**」）
+    ⚠ 判据用 `EXPECT`（按连接器号）而不是 `NETS` 的脚名：CH32V006 的 `.fzp` 里脚名是空的 ⇒ `name2cid` 对不上。
+    ⚠ 对台架图要配 `--nets=pixel_bench_nets006.py`（缺省 `pixel_nets.py` 是老主板那份 ⇒ ⑦ 会误报）
 
 验收方式（硬 ✓）：必须能复现已知答案 —— v12 = ①..③⑥ 全过、② 0 处 ✓；v19 ② 1 处 ✓；v8 ② 2 处 ✓
 """
@@ -34,6 +40,24 @@ try:
 except Exception:                                                # noqa: BLE001
     PD = None
 NETS_PATH = os.path.join(PIX, "gen_schematic_wires.py")
+NETS_FILE = None                     # ★ 2026-12-24：`--nets=<file>`（缺省 <本目录>/pixel_nets.py）
+_NETS_MOD = None
+
+
+def nets_module():
+    """项目数据模块（NETS / EXPECT / COLOR ✓）—— `--nets=` 换文件；读不到就报错，不静默退化 ✓"""
+    global _NETS_MOD
+    if _NETS_MOD is not None:
+        return _NETS_MOD
+    p = NETS_FILE or os.path.join(PIX, "pixel_nets.py")
+    if PD is not None:
+        _NETS_MOD = PD.load(p)
+    else:
+        src = open(p, encoding="utf-8").read()
+        blk = src[src.index("NETS = {"):src.index("\n}\n", src.index("NETS = {")) + 2]
+        _NETS_MOD = type("M", (), {"NETS": eval(blk.split("=", 1)[1].strip()),
+                                   "EXPECT": {}})
+    return _NETS_MOD
 
 
 def tag(e):
@@ -87,11 +111,10 @@ def net_terminals(fzz):
     第二个返回值（`plug_of` ✓）给 ⑥ 用：它能把"某个孔上插的是谁的哪只脚"反查出来 ✓。
     """
     nets = None
-    if PD is not None:
-        try:
-            nets = PD.load(os.path.join(PIX, "pixel_nets.py")).NETS
-        except Exception:                                        # noqa: BLE001
-            nets = None
+    try:
+        nets = nets_module().NETS
+    except Exception:                                            # noqa: BLE001
+        nets = None
     if nets is None:
         src = open(NETS_PATH, encoding="utf-8").read()
         blk = src[src.index("NETS = {"):src.index("\n}\n", src.index("NETS = {")) + 2]
@@ -385,6 +408,44 @@ def check(path):
             v6.append("%s 不连通：%s" % (net, " | ".join(sorted(",".join(v) for v in comps.values()))))
     bad["⑥ 网连通"] = v6
 
+    # ⑦ ★★ 2026-12-24 补：**没在网表里的脚，不许落在「别的网」的列（铜片）上** ——
+    #   就是这条漏掉了 §10.1 那个坑：图 117 里 `U1` pin4（`PD7/RST`）落在 `pin27G`，
+    #   而 `pin27H/I/J` 是 `DATA_IN_C` ⇒ 同一块 5 孔铜片 ⇒ **每来一帧就把芯片按死**（灯常白、一帧收不到）。
+    #   ★ 判据用 `EXPECT`（按连接器号 ✓ 006 的 `.fzp` 里脚名是空的，`NETS` 的 `name2cid` 对不上）
+    #     ⇒ 一个脚「算不算接了」= 它在不在 `EXPECT` 里；「别的网」= 同一条 bus 上有没有 `EXPECT` 的脚
+    #     或 `net_terminals()` 认出来的网端子（两条都算 ✓）。
+    v7 = []
+    assigned = set()
+    for _n, pins in (getattr(nets_module(), "EXPECT", None) or {}).items():
+        for p in pins:
+            if "." in p:
+                r, c = p.split(".", 1)
+                assigned.add((r, c))
+    assigned_holes = {h for h, (r, c) in plug_of.items() if (r, c) in assigned}
+    bus_of = {}
+    for b in board_buses(path):
+        for hid in b:
+            bus_of[hid] = b
+    for hid, (ref, cid) in sorted(plug_of.items()):
+        if (ref, cid) in assigned:
+            continue                                  # 网表里接了的，⑤ 会管它 ✓
+        hit = {}
+        for h2 in bus_of.get(hid, [hid]):
+            if h2 == hid:
+                continue
+            o2 = plug_of.get(h2)
+            if o2 is not None and o2[0] == ref:
+                continue                              # 同一颗件的别的脚（转接板/排针那种一排脚天然同列 ✓）
+            if h2 in assigned_holes:
+                hit.setdefault("（EXPECT 里的脚）", []).append(h2)
+            for n2 in net_of_hole.get(h2, ()):
+                hit.setdefault(n2, []).append(h2)
+        if hit:
+            v7.append("%s（%s.%s，**网表里没接**）和 %s 落在同一条铜片上（%s）⇒ **实物短接** ✗"
+                      % (hid, ref, cid, " / ".join(sorted(hit)),
+                         ", ".join(sorted({h for vv in hit.values() for h in vv}))))
+    bad["⑦ 未接脚压别网"] = v7
+
     for k in sorted(bad):
         v = bad[k]
         mark = "✓" if not v else "✗"
@@ -406,4 +467,8 @@ def main(paths):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    _argv = sys.argv[1:]
+    if PD is not None:                        # `--nets=<项目数据.py>`（缺省 pixel_nets.py）
+        _nf, _argv = PD.strip_argv(_argv, "--nets")
+        NETS_FILE = _nf
+    sys.exit(main(_argv))
