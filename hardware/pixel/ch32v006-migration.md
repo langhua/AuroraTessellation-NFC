@@ -429,3 +429,28 @@ py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --cha
 ⇒ **diag5**（`build/chain-node-006-diag5.hex`，17674 B ＝ 带上面的修 ＋ 自检 ＋ 遥测扩到 11 B）：
 `tt[8] = rx_pin`、`tt[9] = GPIOC_CFGLR 里 rx 脚那 4 位`、`tt[10] = 拉低 20 ms 后的 INDR 读回`（0 = 真被拉低了 ｜ 1 = 没拉动）
 ⇒ 一次就能分开「选错脚」/「CFGLR 没生效」/「脚驱不动（输出级坏或接触不良）」。
+
+### 10.6 ★★ diag5 实测（`-11.sr`）：**`rx_pin` 选的是 PC5**｜「零点」再改一版（release 时一起归零）｜`link_rx_low` 没改到 CFGLR ⇒ diag6
+
+万用表（用户量）：`pin25C`(PC5) ↔ `pin31J`(DATA) = **0 Ω**（PC5 直连 DATA ✓）；`pin21C`(PC1) ↔ `pin31J` = **116 Ω**（R3 ✓）。
+
+`_work/la/iap-master1node006-11.sr`（diag5，遥测扩到 11 B：`mine v last base_hi base_lo peak_hi peak_lo named **rxp cfg lvl**`）：
+
+| 字段 | 全片值 | 意思 |
+|---|---|---|
+| `rxp` | **5** | **`rx_pin = PC5`**（不是 PC1）—— `pick_rx_pin()` 六只里 PC5 直连 DATA（边沿最干净）、PC1 在 R3 后面 ⇒ PC5 胜出 ✓ |
+| `cfg` | **0x4**（不变）| 拉低 20 ms 后 `GPIOC_CFGLR` 第 5 格还是 **0x4 = 浮空输入** ⇒ **`link_rx_low(1)` 根本没改到那格** |
+| `lvl` | 1 | 读回一直是高 ✓（跟 cfg=4 一致）|
+| `base` | 1306 → 1062 → 717 → 588 → 543 → 480 → **303 → 240** | 场里那些**低采样**（静止 1300、场里低到 240）一路把零点拖走 |
+| 静止 `peak` | 1331…1340 | ⇒ 手机走后 **v = (1331−240)>>4 = 68 = 绿档** ✓✓ 与用户看到的一模一样 |
+
+**修（`cm_update`）**：release（2 s 没再见新峰值）时**零点跟峰值一起归到现在这一档**：`cm_base = cm_peak = s;`
+⇒ v 立刻回 0 ⇒ 灯回暖白（`-11` 的数推：静止 s≈1330 ⇒ v=0 ✓）；下一场来了照常量得到（4092 ⇒ v≈172）✓。
+上一版「没场(<400 mV)才慢慢上跟」那条**没用**（`exc = 1331−303 = 1028` 早就 > 328 ⇒ 门永远不开）⇒ 已删。
+`build/chain-node-006.hex` 重编（16962 B）。
+
+**还差：`link_rx_low(1)` 为啥没写到 CFGLR 第 5 格**（反汇编核过：`0x566` 那段取 `rx_pin_sel` @0x20000008 → `slli 2` → 写 `0x40011000` 第 N 格，`rx_pin_sel=5` 就该写第 5 格）。
+⇒ **diag6**（`build/chain-node-006-diag6.hex`，17817 B）把两路并排试 ＋ 把静态量原值带出来（遥测 15 B）：
+`tt[11]=直接写 CFGLR 第 5 格后的读数`、`tt[12]=那之后 INDR`、`tt[13]=*(uint32_t*)0x20000008 (= rx_pin_sel)`、`tt[14]=*(uint32_t*)0x20000000 (= rx_mask)`。
+- 若 `tt[11]=6`（直接写管用）而 `tt[9]=4` ⇒ **`rx_pin_sel` 不是 5**（看 `tt[13]` 就知道是多少）⇒ 改 `link_rx_low` 走参数
+- 若 `tt[11]=4` 也是 4 ⇒ **这芯片 / 这个口第 5 格写不进** ⇒ 换脚（PC1 就在 R3 后面，或者把 RX 钉死到 PC1）

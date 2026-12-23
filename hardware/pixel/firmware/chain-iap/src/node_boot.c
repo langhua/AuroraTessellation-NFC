@@ -406,16 +406,9 @@ static void led_band_show(uint8_t v)
  *     121→~101 ms（答了）；单节点一轮 ≈623 → **~500 ms** ✓*/
 #define CM_PEAK_HOLD_US  2000000u
 
-/* ★★ 2026-12-24：零点要能**往上跟**（`-10.sr` 遥测实测：手机一来 base 1294 → 1097，
- *   走了以后 v 从 1 变成 16，再来几次就进绿档 ✗）。
- *   没场（峰值−零点 < 400 mV）才跟：每 32 个采样挪 1/8 的差；有场时计数清零 ⇒ 零点冻结 ✓ */
-#define CM_QUIET_CODE   328u                    /* 400 mV 的 12-bit 码（滞回下沿）*/
-#define CM_UP_TICK       32u
-
 static uint16_t cm_base, cm_peak;
 static uint32_t cm_peak_at;
 static uint8_t  cm_inited, cm_last_v;
-static uint8_t  cm_up_tick;
 static uint8_t  cm_named;               /* ★ 2026-12-22：被点过名没有（第一次被点名后灯不再用暗蓝诊断色）*/
 
 /* ★★ 2026-12-21（抓包 12）：把「采一点」拆出来单独用 —— **链上模式也要一直在量**。
@@ -440,24 +433,13 @@ static void cm_update(uint16_t s)
         cm_peak = s;
         cm_peak_at = now;
     } else if ((uint32_t)(now - cm_peak_at) > CM_PEAK_HOLD_US) {
+        /* ★★ 2026-12-24（`-11.sr` 遥测实测）：**2 s 没再见到新峰值 ⇒ 当没场，零点跟峰值一起归到现在这一档**。
+         *   原来只把 peak 拉下来 ⇒ 场里那些低采样（静止 1300、场里低到 240）把 `cm_base` 一路拖走，
+         *   手机一走 v = (1331−240)>>4 = 68 = **绿档**就停在那儿 ✗（`-10.sr` 也量到同样的事）。
+         *   现在 release 时 `cm_base = cm_peak = s` ⇒ v 立刻回 0 ⇒ 灯回暖白；下一场再来照样量得到 ✓ */
+        cm_base = s;
         cm_peak = s;
         cm_peak_at = now;
-    }
-
-    /* ★★ 2026-12-24：零点「往上跟」（没场才跟 —— 照单板模式 `sa_step()` 那套）。
-     *   ★ 原来这段写成 `if (s < cm_base) cm_base += (cm_base - s) >> 4;` —— 上面那个 if 已经把它兜掉了
-     *     ⇒ 死代码 ⇒ 零点**只会跌不会升** ⇒ 被场里的低点拖下去就再也回不来（`-10.sr` 遥测实测 ✗）*/
-    {
-        uint16_t exc = (cm_peak > cm_base) ? (uint16_t)(cm_peak - cm_base) : 0u;
-
-        if (exc < CM_QUIET_CODE && s > cm_base) {
-            if (++cm_up_tick >= CM_UP_TICK) {
-                cm_up_tick = 0u;
-                cm_base = (uint16_t)(cm_base + (uint16_t)(((uint32_t)(s - cm_base) + 7u) >> 3));
-            }
-        } else {
-            cm_up_tick = 0u;
-        }
     }
 }
 
