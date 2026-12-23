@@ -352,3 +352,44 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard118.fzz pixel-breadboard1
   · 整个循环都正常：`A` 3×999/1001 µs ｜ `B` 17.96 ms ｜ `C` `tx_byte(0xAA)` ｜ `D` `frame_send` ｜ `F` 100 ms + 100 ms
   · 对照：`-7.sr`（线还没接对，跟 -6 一样）—— `68 段截断 / dt = 帧尾 +44.5…46.5 µs`
   ⇒ 下一步：烧 `build/chain-node-006.hex`（正常版）再看节点认帧 / 反向应答（`-9.sr`）。
+### 10.4 ★ 正常固件（`build/chain-node-006.hex`）实测：`-9.sr` —— 节点在收/转发，但**一次都没答**
+
+`_work/la/iap-master1node006-9.sr`（25 s、2 MS/s；CH0 = DATA（主控侧 `DATA_IN_C` / `LA0`），CH2 = 节点 `PD2` 下游）：
+
+| 看什么 | 实测 | 说明 |
+|---|---|---|
+| ① 主控帧（CH0）| **256 帧、坏帧 0**：READV 240（idx 0…7 ×30）＋ ENUM 16（payload `00`）| 脉宽 4 / 16 / 26 µs ⇒ `TICKS_PER_MS = 1000` 在 006 上成立 ✓ |
+| ① READV 间隔 | **41.6 ms**（长间隔 0 个）| = `get_pulse(35000)` 超时 ＋ `delay_ms(5)` ⇒ 主控一直走 **`quiet_short`** ⇒ **「有答」0 次** |
+| ② 节点的转发（CH2）| **130 帧**：READV **0 / 2 / 4 / 6**（每轮 4 个）＋ ENUM（payload **`01`**）| ⇒ 节点**解出帧了、也在转发**；ENUM 的 payload 被 +1（`payload[0]=n+1`）⇒ `my_index` 认成 **0** ✓ |
+| ② 转发时刻 | 主控帧起点 **+1.47 ms**（帧尾刚过）；相邻转发 **83.3 ms** = 每两帧只抓一帧 | 忙时 = `cm_read()` 7.5 ＋ 反向窗 60 ＋ 灯 1 ≈ 70 ms ⇒ `frame_recv(30 ms)` 每轮兜到下一帧 ✓ |
+| ② 轮结构 | 8×READV（333 ms）→ 空 150 ms → 8×READV → 空 150 ms → ENUM → 空 600 ms | 2 轮一次 ENUM（`EMPTY_ENUM_AFTER` 起效，因为一个都没答）|
+| ③ 反向应答（CH0/CH2）| **0 次** —— 全片没有 ≥ 2.2 ms 的低脉冲 | 例：READV(00) 帧起点 4722.276 ms ⇒ 4725.5…4763.9 ms 全高；全片唯一的长低 = 开机 0…2623.7 ms（上电）|
+
+**⚡ 这次抓包里最要紧的一条 = 一个矛盾**（别急着改硬件，先把它分开）：
+
+- 节点把 ENUM 的 `00` 加成 `01` ⇒ `my_index = 0`；READV(00) 收到 ⇒ `mine = 1` ⇒
+  `reverse_readv(1, v, rx_pin)` 该在 `dt = RV_DELAY_US (2 ms)` 就 `link_rx_low(1)` 拉低 **3 ms**（`node_boot.c:309`）。
+- 反汇编 `build/chain-node-006.elf` 核过**这条路在**：`link_rx_low` 在 `0x530`（`GPIOC_BCR = rx_mask` → `GPIOC_CFGLR` nibble = 0x6 ✓）、
+  `main` 里 `0x140c…0x1458` 就是那段排程（`named`（栈 +32）非 0 → `seg == 0` 时 `li a0,1; jal link_rx_low`），窗口 60000 ✓
+- 那线上为什么没有？只剩两种：
+  **(a)** `named = 0`（`my_index` 不是 0）；**(b)** PC1 在这块板上**能读不能驱**（配置/接线）。
+  ⚠ **(a) 又和「灯会随场强变档」打架** —— `led_band_show(cm_last_v)` 只在 `mine != 0` 时调（`node_boot.c:838`），
+  `cm_last_v` 也只在 `mine != 0` 时更新 ⇒ 灯能变档 ⇒ `mine = 1`。两边对着干 ⇒ **必须再抓一次 diag4 才能分开**。
+
+**diag4（已编好）**：`build/chain-node-006-diag4.hex`（17351 B）＝ 现行源码 ＋ 两处诊断（源码已还原干净 ✓ 只有 hex 留着）：
+
+| 诊断 | 做什么 | 怎么看 |
+|---|---|---|
+| ① RX 脚驱动自检 | 开机 `blink_alt()` 之后：`link_rx_low(1)` **200 ms × 3**（中间各 200 ms 高）| CH0 上出现 **3 个 200 ms 的低** ⇒ PC1 能驱动 ✓；没有 ⇒ 驱动/接线的问题 |
+| ② 状态遥测 | 每收到一个 READV，在 **PD2** 发一帧 `cmd = 0x7E`，8 B 载荷：`mine, v, cm_last_v, base_hi, base_lo, peak_hi, peak_lo, cm_named` | CH2 上解 ⇒ **`mine` 到底是 0 还是 1**；顺手把 `base` / `peak` 抓下来 ⇒ 一并查「灯不回落」那笔账 |
+
+抓法：CH0 照旧夹 `LA0`（DATA）、CH2 夹节点 `PD2`；2 MS/s、≥ 20 s；
+**手机 NFC 靠近 5 s → 离开 10 s → 再靠近 5 s**（② 的 base/peak 要看出回落）。
+解：
+
+```
+py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --channel 0 --audit
+py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --channel 2
+```
+
+（`bench_decode.py` 的 `CH_CMD_NAME` 已补 `0x7E = DIAG4` ✓）

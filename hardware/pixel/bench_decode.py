@@ -442,7 +442,8 @@ CH_T_START_MAX = 300.0  # µs —— 比起始位（名义 24 ／线上 ~26）�
                         #   ⇒ 不进聚类、也不当符号（不然三簇门限会被它拉飞，一帧都解不出 ✗）
 CH_PULSE_GAP_TOL = 2.5  # 反向应答里「脉冲间隔」允许串到 RV_GAP_US 的几倍（2 ms → ≤5 ms）
 CH_CMD_NAME = {0x10: "BEGIN", 0x11: "DATA", 0x12: "END",
-               0x01: "ENUM", 0x03: "QUERY", 0x04: "REPORT", 0x05: "READV"}
+               0x01: "ENUM", 0x03: "QUERY", 0x04: "REPORT", 0x05: "READV",
+               0x7E: "DIAG4"}      # 0x7E = CH32V006 节点 diag4 版的状态遥测（只在 PD2 上发）
 CH_MAX_PAYLOAD = 65     # 页号 1 + 64 字节
 
 # ── 链上「读数回传」（`READV` 反向应答）的判读口径 —— `--audit` 用它 ──────────────
