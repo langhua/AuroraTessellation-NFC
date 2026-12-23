@@ -454,3 +454,27 @@ py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --cha
 `tt[11]=直接写 CFGLR 第 5 格后的读数`、`tt[12]=那之后 INDR`、`tt[13]=*(uint32_t*)0x20000008 (= rx_pin_sel)`、`tt[14]=*(uint32_t*)0x20000000 (= rx_mask)`。
 - 若 `tt[11]=6`（直接写管用）而 `tt[9]=4` ⇒ **`rx_pin_sel` 不是 5**（看 `tt[13]` 就知道是多少）⇒ 改 `link_rx_low` 走参数
 - 若 `tt[11]=4` 也是 4 ⇒ **这芯片 / 这个口第 5 格写不进** ⇒ 换脚（PC1 就在 R3 后面，或者把 RX 钉死到 PC1）
+
+### 10.7 ★ 灯回白 ✓｜diag6（`-12.sr`）：`rx_pin` 这次是 **PC1**｜⚠ 开机自检那套**作废**（主控空闲是推挽高）⇒ diag7 改到窗口里测
+
+- **用户确认**：烧 `chain-node-006.hex`（16962 B）后，「手机 NFC 离开 ⇒ 灯变回**暖白**」✓ ⇒ §10.6 那条
+  `cm_base = cm_peak = s`（release 归零）**到位** ✓。
+- `_work/la/iap-master1node006-12.sr`（diag6，遥测 15 B）：**全片唯一样本 (rxp, cfg, lvl, cfg2, lvl2, sel, msk) = (1, 4, 1, 4, 1, 1, 2)**
+  | 字段 | 值 | 说明 |
+  |---|---|---|
+  | `rxp` | **1** | 这次 `pick_rx_pin()` 挑到 **PC1**（`-11` 是 5 = PC5）⇒ 挑脚在两颗之间**浮动** |
+  | `sel` / `msk` | 1 / 2 | `rx_pin_sel` = 1、`rx_mask` = 1<<1 ✓ 和 `rx_pin` 一致（**静态量没问题**）|
+  | `cfg` | 4 | `link_rx_low(1)` 之后第 1 格还是 4 |
+  | `cfg2` | **4** | **直接写** `GPIOC_CFGLR` 第 5 格 = 0x6 之后读回**还是 4** |
+  | `lvl` / `lvl2` | 1 / 1 | 拉低时 `INDR` 读到高 |
+  ⇒ 两条路都「写不进／读回 4」；而 LED 那格（第 6 格 = 0x3）是**真管用**的（ws_init 写的）⇒ 下次要连 **nib6 一起读**才能判「读回是不是假的」。
+
+- ⚠⚠ **重要更正**：**开机自检（3 个 200 ms 低）那套作废** —— 主控空闲时 `link_tx_init()` 是**推挽高**，
+  节点开漏**拉不动**（一个 PP 对拉一个 OD）⇒ 自检那 200 ms 低**永远看不到**，
+  `-10` / `-11` / `-12` 抓包里「没出现」**不能**当作「节点驱不动」的证据 ✗。
+  只有**主控 `link_tx_release()`（IN_PU）那段 35 ms 窗口**里才测得出 ⇒ 改成在窗口里试。
+
+- **diag7**（`build/chain-node-006-diag7.hex`，17547 B）：被点名时**整个 60 ms 窗口都拉低**（不走排程），
+  进窗口 5 ms 时记 `nib rx` / `INDR rx` / `nib6(LED)`；遥测 14 B：`mine v last base peak named rx_pin **nib_rx in_rx nib6 sel msk**`。
+  看两件：(a) CH0 上有没有 ~60 ms 的低（窗口里拉得动？）；(b) `nib6` 是不是 3（读回可不可信）。
+  （若拉低成功，主控会以为读到 0xFF、READV 间隔变 ~100 ms —— 也是活着的佐证 ✓）
