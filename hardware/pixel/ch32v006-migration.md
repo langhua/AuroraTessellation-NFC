@@ -478,3 +478,25 @@ py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --cha
   进窗口 5 ms 时记 `nib rx` / `INDR rx` / `nib6(LED)`；遥测 14 B：`mine v last base peak named rx_pin **nib_rx in_rx nib6 sel msk**`。
   看两件：(a) CH0 上有没有 ~60 ms 的低（窗口里拉得动？）；(b) `nib6` 是不是 3（读回可不可信）。
   （若拉低成功，主控会以为读到 0xFF、READV 间隔变 ~100 ms —— 也是活着的佐证 ✓）
+
+### 10.8 ★★ 根因（反向 0 次）找到：**CH32V006 的输出 nibble 编码跟 003 不一样**
+
+- `-13.sr`（diag7，被点名时**整段 60 ms 拉低**）：CH0 上**还是没有低**；遥测 `rx_pin=1、nib_rx=4、in_rx=1、nib6=1、sel=1、msk=2`
+  ⇒ 静态量/protocol 全对，就是「写进去不生效」。而 **`nib6=1`**（`ws_init` 明明写的是 **0x3**）= 线索。
+- 查 WCH 官方 EVT（`CH32V006F8P.zip` → `Peripheral/inc/ch32v00X_gpio.h`）：
+  **`GPIO_Speed_30MHz = 1` 是唯一的一档** ⇒ 输出 nibble = `CNF<<2 | MODE(01)`：
+  推挽 **0x1**、开漏 **0x5**、AF_PP 0x9、AF_OD 0xD（输入 0x0 / 0x4 / 0x8 与 003 相同）。
+- 我们照 CH32V003 抄的是 `0x6`（开漏 MODE=10）/ `0x3`（推挽 MODE=11）⇒ 在 006 上：
+  · `0x3` 被收成 **0x1**（还是推挽）⇒ **LED 一直亮**（所以从没露馅）
+  · `0x6` → 读回 **0x4（浮空输入）** ⇒ **`link_rx_low(1)` 拉不动 DATA 线** ⇒ 反向 0 次 ✓✓ 全对上了
+
+| 用在哪 | 旧 | 新（006）| 实际后果 |
+|---|---|---|---|
+| `link_rx_low()`（RX 脚反向拉低）| 0x6 | **0x5** | 之前**拉不动** ⇒ 反向永远 0 次 ✗ |
+| `link_tx_init()`（PD2 转发）| 0x3 | 0x1 | 之前被收成 0x1，能用 ✓ |
+| `ws_init()`（PC6 LED）| 0x3 | 0x1 | 同上 ✓ |
+| **`rc_low()`（PD5 放电）** | 0x6 | **0x5** | **006 上之前根本没放电**（读数全看 D4 漏电的直流电平）⇒ base/peak 乱跑也解释得通 |
+
+已改 `src006/regs_v006.h` 四个常量（名字沿用、调用处不动）⇒ `chain-node-006.hex` 重编（16983 B）。
+另编 **diag8**（17568 B）＝ 修复版 ＋ 窗口里整段拉低 ＋ 14 B 遥测（`nib_rx / in_rx / nib6 / sel / msk`）⇒ 抓一次确认「拉得动了」。
+⚠ 注意：PD5 现在**真放电**了 ⇒ RC 读数的数值口径会变（原来像「包络直流电平」，现在才是 3τ 采样的真包络）⇒ 档位门限可能要重标。

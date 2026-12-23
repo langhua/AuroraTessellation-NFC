@@ -90,10 +90,17 @@
 #define GPIO_CFG_SHIFT(pin)   (4u * (pin))
 #define GPIO_CFG_ANALOG       0x0u
 #define GPIO_CFG_IN_PU        0x8u
-#define GPIO_CFG_OUT_OD_2M    0x6u
-#define GPIO_CFG_OUT_PP_2M    0x2u
-#define GPIO_CFG_OUT_PP_50M   0x3u
-#define GPIO_CFG_AF_PP_50M    0xBu
+/* ★★ 2026-12-24（`-13.sr` + WCH EVT `ch32v00X_gpio.h` 核出来的）：**CH32V006 的输出档只有 30 MHz 一档**
+ *   （`GPIO_Speed_30MHz = 1`）⇒ 输出 nibble = `CNF<<2 | 01`：推挽 **0x1**、开漏 **0x5**、AF_PP 0x9、AF_OD 0xD。
+ *   我们原来照 CH32V003 写的 0x6 / 0x2 / 0x3 / 0xB（MODE=10/11）**在 006 上无效**：
+ *   · 写 0x6（开漏）→ 读回 **0x4**（浮空输入）⇒ **`link_rx_low(1)` 拉不动 DATA 线**（反向永远没人答 ✗）
+ *   · 写 0x3（推挽）→ 读回 **0x1**（推挽）⇒ LED 照常亮（所以一直没露馅）
+ *   · `rc_low()` 的 PD5 放电脚也是 0x6 ⇒ 在 006 上**根本没放电**（读数一直靠 D4 漏电那点电平）
+ *   ⇒ 这一版全改成 006 的编码 ✓（名字沿用旧名，调用处不用动）*/
+#define GPIO_CFG_OUT_OD_2M    0x5u     /* 开漏（006 只有 30 MHz 一档）*/
+#define GPIO_CFG_OUT_PP_2M    0x1u     /* 推挽 */
+#define GPIO_CFG_OUT_PP_50M   0x1u     /* 推挽（006 只有 30 MHz 一档）*/
+#define GPIO_CFG_AF_PP_50M    0x9u     /* 复用推挽 */
 
 /* ── SysTick（QingKe V2 核心自带，0xE000F000；CTLR bit0 = STRE、bit1 = STCLK）──
  * ⚠⚠ **CH32V006 的计数口径还没实测**：下面 1000 是 CH32V003 上量出来的（1 tick ≈ 1 µs）。
