@@ -327,3 +327,22 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard118.fzz pixel-breadboard1
 `pixel_bench_nets006.py` 的 `EXPECT["5V"]` 已补 `U1.connector3` ✓。
 
 ⚠ 还欠：**闸门**（"未接的脚不许落在别的网的列上"—— 就是它漏掉了这个坑）；以及 `PC5`/`PC7` 那两处「停放短接」要不要一起收拾（本轮没动）。
+
+### 10.3 ★ 用户手改稿（`pixel-breadboard118_byHand.fzz`）→ 收拾后**就是发出去的 118**
+
+用户 12-24 0:28 手改了一版（图在 `*_byHand.fzz`，`.gitignore` 挡着不进库）：
+
+- 改对的 ✓：`R2` 竖过来跨 **Y 轨（`pin31Y`）↔ `pin31J`**；`DATA_IN_C` 三端子在 **col31 上半**（`pin31F` 绕行线 / `pin31G` 链线 / `pin31J` R2）；
+  `C2` 左移 2 列（`pin29Y`/`pin28Z`）；RC 重画成两条直线（`pin19H→pin28H`、`pin32H→pin29H`）；链线拉直（`pin31G→pin37G`）⇒ 线从 83 段减到 73 段。
+  电气逐条核过：**全对 ✓**（`U1.connector3` 在 5V ✓、其它网不变 ✓）
+- 审计上的两笔账（`fix118_byHand.py` 收拾）：
+  | # | 症状 | 改法 |
+  |---|---|---|
+  | ① | 绕行线横段贴**行 B（y=153）**⇒ 盖 `pin26B`(R5)/`pin27B`/`pin28B`(D7)/`pin29B`/`pin30B`(DATA_OUT)，还压 D7 本体 | 横段挪到**行 B/A 中线 y=157.5**（离两排孔各 4.5 ⇒ 不遮）；`pin25B` 那头加个折角 |
+  | ② | `R2` 两只脚对调（`connector0` 在 5V 轨、`connector1` 在 DATA 列）⇒ 网表按 connector 名判成「Y 轨上 5V 与 DATA_IN_C 短接」（`audit` ⑤ 1 处、`bb_probe` ①b）| 把 `R2` **绕原位转 180°**（改 `<transform>`）＋两条腿末点反解重算、两只脚的孔对调（`connector0→pin31J`、`connector1→pin31Y`）|
+    ⚠ ② 的代价：电阻**色环方向反了**（图上变成「棕棕黑紫黄」）—— 电阻无极性、值不变，只是画法。
+    ⚠ `leg()` 那套只对**没旋转**的件管用 ✗ ⇒ 旋转件要按 `abs = geom + (m11·x + m21·y + m31, m12·x + m22·y + m32)`
+      反解腿末点（`fix118_byHand.py` 里就是这么算的 ✓）。
+
+`py -X utf8 fix118_byHand.py pixel-breadboard118_byHand.fzz _work\bb118_fixed.fzz` ⇒ 发布成 `pixel-breadboard118.fzz` ✓
+闸门：`audit_layout` **11 处**（= 117 基线 ✓ ② 回 3、⑤ 0）、`bb_probe` 那 5 项（= 基线 ✓）、连通 `U1.connector3`→5V ✓、`R2.connector0`→DATA_IN_C ✓。
