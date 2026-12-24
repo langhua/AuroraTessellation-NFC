@@ -1546,7 +1546,7 @@ py -3.13 hardware\pixel\bench_decode.py cap.sr --proto chain --audit [--expect 1
 - 「年龄」各自独立：没答的压暗一半、连 8 轮没答清 0（`ages[]`）
 - 逻辑分析仪（D0 = 链 DATA、D2 = 第一颗的 `PD2`）：`READV(0)`、`READV(1)` **都**有应答，
   `bench_decode.py --proto chain --audit` 四判全过
-- 帧间隔不变：有答 101.3 ms ／ 空位 41.6 ms
+- 帧间隔：有答 101.3 ms ／ 空位 ~~41.6~~ → **70 ms**（★ 2026-12-25 改，见 §11.14）
 - ⚠ 屏幕标题带现在只写 **0 格**的 mV（多节点后可改「最亮那格 / 最大值」）
 
 ### 11.13 ★★ CH32V006 节点固件 `build/chain-node-006.hex`（2026-12-22 加）
@@ -1576,3 +1576,21 @@ PC1 / PD2 / PD1 同。内核换 V2C（RV32EmC），但 ch32fun 给 V006 编的�
 CH32V006 的 SysTick 计数口径**还没实测** ⇒ 烧完先用逻辑分析仪看链上位宽：
 应 **'0' 4 µs ／ '1' 16 µs ／ 起始 26 µs**（`bench_decode.py --proto chain` 开头就打印这三簇），
 不对就改 `src006/regs_v006.h` 的 `TICKS_PER_MS` 重编重烧（一行）。
+### 11.14 ★★ 多节点时序修复（2026-12-25）：**空位要等过节点那 60 ms 反向窗口**
+
+**实测**（`_work/la/iap-master3node006.sr`，3 颗）：节点 1 的 `PD2` 上**只转发 READV(0)/(1)/(3)/(5)/(7)，
+(2)/(4)/(6) 一帧没有** —— 因为节点每收到一帧就开 `RV_TOTAL_US` 60 ms 反向窗口，而主控对空位只
+`get_pulse(35)+delay_ms(5)` = 41.6 ms 就发下一帧 ⇒ 下一帧正好落在窗口里被漏掉。
+单节点看不出（丢的都是空格子），串链后：节点 3（idx 2）永远收不到自己的帧；`ENUM` 单发（每 20 轮 ≈10 s）
+被漏掉 ⇒ 节点 2 `my_index` 一直 `0xFF` = **暗蓝**、不答。
+
+| 改哪 | 之前 → 之后 |
+|---|---|
+| `master_uart.c` `quiet_short` | `delay_ms(5)` → **等到 `t_start + 70 ms`**（轮 ≈0.5 → ≈0.8 s）|
+| `master_uart.c` `ENUM_EVERY` | 20 → **4**（≈3 s 重发一次）|
+| `node_boot.c` `reverse_readv` | **`named==0`（纯接力）窗口不 `bg_sample`** —— 7.4 ms 盲区会吞掉下游的标记（dt≈22 ms 到）|
+| `node_boot.c` READV 分支 | 只有 `mine` / 未枚举(`0xFF`) / `payload[0] > my_index` 才开窗口；上游格子直接跳过 |
+
+**产物**：`chain-node-006.hex` 17142 B ／ `u1-master.hex` 7287 B。
+**验收**：烧这两份、3 颗接上、抓 CH0（主控）＋ CH2（节点1 `PD2`）＋ 节点2 的 `PD2`（`pin29C`）⇒
+CH2 上 8 个 idx 都应转发、CH0 上 3 个 idx 都应有标记。细节见 `../ch32v006-migration.md` §10.12。

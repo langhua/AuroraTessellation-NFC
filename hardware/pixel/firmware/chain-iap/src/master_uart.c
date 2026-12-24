@@ -7,7 +7,7 @@
  *      ⇒ 每扫完一轮就把 64 字节读数用 `AA 55 40 40 … CRC8` 帧推给 U2 ✓
  *   ③ **链 TX 只驱动 PD2**（`link_tx_mask(PIN_TX_SOLO)`）—— PD5/PD6 现在是 USART1 ✗ 不能再当链脚
  *
- * 每轮（≈0.5 s）：
+ * 每轮（≈0.8 s —— ★ 2026-12-25：每个格子之间要等过节点的 60 ms 反向窗口，见 `quiet_short`）：
  *   ① 对上电位置没定的情况：`ENUM(0)`（每 `ENUM_EVERY` 轮重来一次，节点跑飞了能自己回来）
  *   ② 对 `index = 0…SCAN_N-1` 各发一次 `READV(index)`，采样 8 个脉宽 ⇒ 一个字节
  *   ③ 拼 `0x40` 帧（64 B 读数）从 USART1 推给 U2
@@ -20,7 +20,10 @@
 
 #define SCAN_N       8u          /* 问 0…7 这 8 个位置（台架 4 块；没人的位置超时拿 0 ✓）*/
 #define SCAN_GAP_MS  100u        /* 一轮扫完再等这么久，凑 ≈0.5 s 一轮 */
-#define ENUM_EVERY   20u         /* 每 20 轮（≈10 s）重新枚举一次位置 */
+#define ENUM_EVERY    4u         /* ★ 2026-12-25：20 → 4（≈3 s）—— 节点开机晚一点、或者轮到它时
+                                  *   正好在自己的 60 ms 反向窗口里 ⇒ 那一次 ENUM 它就漏了
+                                  *   ⇒ 原来要等 ~10 s 才再来一次（用户看到的就是「节点2 一直暗蓝、
+                                  *   不答」）⇒ 现在 ~3 s 重来一次 ✓ */
 #define ENUM_GAP_MS  600u        /* ★ ENUM 之后要等够：节点的 `blink_index()` 最坏 8 闪 × 50 ms = 400 ms
                                   *   （闪的期间它收不了后面的 READV 帧 ⇒ 等不够会白丢一轮）*/
 #define FRAME_GAP_MS  20u
@@ -146,8 +149,14 @@ static uint8_t read_value(uint8_t idx, int *ok)
     return v;
 
 quiet_short:
-    /* 没人答 ⇒ 不用等整个静音窗口（8 个位置里 7 个是空的，每个只花 35+5 ≈ 42 ms ⇒ 一轮 ≈0.5 s ✓）*/
-    delay_ms(5u);
+    /* ★★ 2026-12-25（3 节点实测 `_work/la/iap-master3node006.sr`）：**没人答也得等过节点的反向窗口**
+     *   —— 节点每收到一帧就开 `RV_TOTAL_US`(60 ms) 的窗口（中继），原来这里只 `delay_ms(5)` ⇒
+     *   READV 间隔 41.6 ms < 60 ms ⇒ 下一帧正好落进窗口被漏掉（实测节点1 只转发 0/1/3/5/7，
+     *   2/4/6 全丢）⇒ 下游节点收不到自己的格子（节点3 = idx 2 永远读不到）、ENUM 也常被漏
+     *   （节点2 一直 `my_index = 0xFF` = 暗蓝、不答）✗
+     *   ⇒ 等到 `t_start + 70 ms`（窗口 60 ms ＋ 中继 1.5 ms ＋ 余量）✓ */
+    while ((uint32_t)(SYSTICK_CNTL - t_start) < 70000u) {
+    }
     link_tx_init();
     return v;
 }

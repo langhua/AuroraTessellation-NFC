@@ -354,8 +354,12 @@ static void reverse_readv(uint8_t named, uint8_t value, uint32_t rx_pin)
             link_rx_low(want);
         }
 
-        /* ★ 空转时间用来采线圈（见函数头注释）：自己的排程完了 ＋ 没有下游要接力 */
-        if (sched == 0 && saw_low == 0 && dt >= ((named != 0u) ? 36000u : 20000u)) {
+        /* ★ 空转时间用来采线圈（见函数头注释）：自己的排程完了 ＋ 没有下游要接力
+         * ★★ 2026-12-25（3 节点实测）：**纯接力窗口（named==0）里不采** —— `bg_sample()` 要盲
+         *   7.4 ms，而下游最早在窗口 `dt≈22 ms` 说话（节点3：收帧 1.5 ＋ 中继 1.5 ＋ 量 7 ＋
+         *   RV_DELAY 2 ＋ …）⇒ 原来 `dt>=20 ms` 就采，会把下游的标记/数据位整个吞掉 ✗
+         *   只有「自己答」的窗口尾巴里才采（自己那 8 位 `dt>=36 ms` 就发完了，后面没人说话）✓ */
+        if (named != 0u && sched == 0 && saw_low == 0 && dt >= 36000u) {
             (void)bg_sample();                           /* ≈7.4 ms，不可打断 */
             continue;
         }
@@ -836,7 +840,12 @@ void main(void)
                          *   被点名后闪一下 ⇒ 看着和热力图对不上 ✗ ⇒ 现在灯稳定停在档位色 ✓ */
                         led(0u, 0u, 120u);
                     }
-                    reverse_readv(mine, v, rx_pin);
+                    /* ★★ 2026-12-25：**只给「自己 / 下游」的格子开窗口** —— 序号比我小的
+                     *   （idx < my_index）是上游的事，轮不到我接力 ⇒ 直接跳过 60 ms 窗口、接着听
+                     *   下一帧 ✓（`iap-master3node006.sr`：节点1 每帧都开窗口 ⇒ 只听到 0/1/3/5/7）*/
+                    if (mine != 0u || my_index == 0xFFu || payload[0] > my_index) {
+                        reverse_readv(mine, v, rx_pin);
+                    }
                     if (mine != 0u) {
                         led_band_show(cm_last_v);    /* 档位色（后台采到的峰值，见 bg_sample）*/
                     }
