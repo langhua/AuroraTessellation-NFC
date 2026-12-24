@@ -1,0 +1,26 @@
+---
+description: 改 pixel 台架固件/脚本时必须遵守的口径（门限三处同步、CH32V006 nibble、时序常数、ENUM、RX 脚）
+applyTo: 'hardware/pixel/**'
+---
+
+# pixel 固件 / 脚本口径（2026-12-25 现状）
+
+1. **档位门限三处同步**（改一处就三处一起改，`tests/chain_audit_selftest.py` 会对）：
+   - `firmware/chain-iap/src/node_boot.c` → `led_band_show()`（`v` 门限 26 / 41 / 77 / 128 / 179）
+   - `firmware/main-mcu/src/main.c` → `BAND[]` + `band_of_val()`
+   - `bench_decode.py` → `BAND_EDGES` / `BAND_NAMES`
+2. **CH32V006 输出 nibble**（`firmware/chain-iap/src006/regs_v006.h`）：推挽 `0x1`、开漏 `0x5`、
+   AF_PP `0x9`、AF_OD `0xD`（只有 MODE=01 一档）；输入 `0x0 / 0x4 / 0x8` 同 003。
+   ⚠ 别照 003 抄 `0x3 / 0x6 / 0x2 / 0xB` —— 无效（`0x3` 会被收成 `0x1`，灯照常亮，最容易骗人）。
+3. **时序常数**（`firmware/chain-iap/src/chain.h`）：`RV_TOTAL_US 60000` = 节点反向窗口 60 ms
+   ⇒ 主控「空位」等待是 `master_uart.c` 的 `t_start + 70000`；**改窗口必须同步改这个等待**，
+   否则会出现「隔一帧丢一帧」（`iap-master3node006.sr` 的 0/1/3/5/7）。
+4. **ENUM**：`ENUM_EVERY 4`（≈3 s 重发）；节点 `my_index` 只在 ENUM 分支里设置。
+5. **RX 脚**：`pick_rx_pin()` **PC1 优先**（PC1 有 ≥8 个边沿就用它）；开机 2 s 没解出帧后的换脚扫描只认「解出过一帧」的脚。
+   用了备用脚会**黄闪（脚号+1 下）** —— 报障时先问这个。
+6. **节点只在 `payload[0] >= my_index` 时开窗口**（上游格子跳过）；`named==0` 的纯接力窗口里不 `bg_sample`。
+7. **产物大小 / 编法**：`chain-iap/build.bat build/chain-node-006.hex build/u1-master.hex`；`main-mcu/build.bat`。
+   烧写目标：主控 U1 = **CH32V003**；节点 = **CH32V002/4/5/6/7**；屏 = WCHISPTool / CH32V203 / USB。
+8. **每次抓包结论**写进 `hardware/pixel/ch32v006-migration.md` §10.x（文件名 + 数字）。
+9. 屏的标题带 `N:xxxxmV` 里 `N` **从 1 起**（和「蓝闪 N+1 下」同口径）；自适应布局按年龄帧里 `age != 15` 的格数。
+10. 每颗节点 C1/R1 不同 ⇒ `v = (peak−base)>>4` 绝对值不可横比 ⇒ **电容统一前不做亮度标定**。

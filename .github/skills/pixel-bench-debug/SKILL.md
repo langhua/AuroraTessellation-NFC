@@ -1,0 +1,53 @@
+---
+name: pixel-bench-debug
+description: 面包板 NFC 台架（CH32V006 节点链 + CH32V003 主控 U1 + CH32V203 屏 U2）的排障与验收流程 —— 解 LA 抓包、烧写、灯语与门限口径、2026-12 踩过的坑。
+---
+
+# Pixel 台架排障（`hardware/pixel`）
+
+## 1. 上电一眼看状态（灯语）
+
+- **白闪 0.6 s → 红闪 N 下**（复位原因：2=上电/掉电、4=IWDG…）→ **黄闪 M 下 = 用了备用 RX 脚**（M = 脚号+1：1=PC0、3=PC2…6=PC5；没黄闪 = PC1 ✓）→ 状态色
+- **暗蓝 `(0,0,120)`** = 链上收到帧、但**没被 ENUM 点名**（`my_index=0xFF` ⇒ 永远不答）
+- **暖白 `(52,40,24)`** = 有答、没场；蓝 / 绿 / 黄 / 橙 / 红 = 6 档（门限 **500/800/1500/2500/3500 mV**）
+- 屏：暖白=有答没场 ｜ 深灰=从没答过（age 15）｜ 标题带 `N:xxxxmV` = 有答里最亮那格（**N 从 1 起**，和「蓝闪 N+1 下」同口径）
+
+## 2. 解 LA 抓包（4 通道：CH0=主控 DATA，CH2/CH4/CH6=各级节点 PD2）
+
+```
+py -X utf8 bench_nodes.py _work/la/xxx.sr        # 一页纸：帧距 / 逐级转发率 / 各 idx 应答与值域
+py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   # 四判
+```
+
+正常口径（2026-12-25 实测，3 节点 100 s 零掉帧）：
+- 帧距：空位 **71.4 ms** ｜ 有答 **101.3 ms** ｜ 轮界 **180.2 ms** ｜ ENUM 后 **600 ms**
+- 逐级转发 100%；`READV(0/1/2)` 各 ~1 次/轮；`--audit` 四判全过
+
+## 3. 已知坑（都踩过，别再踩）
+
+- **CH32V006 输出 nibble 只有 MODE=01**：推挽 `0x1` / 开漏 `0x5`（照 003 抄的 `0x6/0x3` 无效；`0x3` 被收成 `0x1` 所以灯还亮、掩盖问题）
+- 节点每收一帧就开 **60 ms 反向窗口** ⇒ 主控「空位」必须等 **≥70 ms**（原来 41.6 ms ⇒ 隔一帧丢一帧、ENUM 常漏）
+- `reverse_readv()` 的**纯接力窗口（named==0）不能 `bg_sample`**（7.4 ms 盲区会吞下游的标记/数据位）
+- `pick_rx_pin()` 会被浮空脚噪声骗 ⇒ **PC1 有边沿就用 PC1**；换脚扫描只认「解出过一帧」的脚
+- 节点只在 `payload[0] >= my_index` 时开窗口（上游格子直接跳过）
+- **改门限要三处同步**：`node_boot.c` 的 `led_band_show()` ／ 屏 `main.c` 的 `BAND[]` + `band_of_val()` ／ `bench_decode.py` 的 `BAND_EDGES`
+- 每颗节点 C1/R1 不同 ⇒ `v = (peak−base)>>4` 绝对值不可横比 ⇒ **电容没统一前不做亮度标定**
+
+## 4. 烧写与编译
+
+| 谁 | 工具 / 目标 | hex |
+|---|---|---|
+| 主控 U1（CH32V003）| WCH-LinkUtility → **CH32V003**（别选 CH32V002/4/5/6/7！）| `firmware/chain-iap/build/u1-master.hex` |
+| 节点（CH32V006F8U7）| WCH-LinkUtility → **CH32V002/4/5/6/7** | `firmware/chain-iap/build/chain-node-006.hex` |
+| 屏 U2（CH32V203）| WCHISPTool → CH32V203 / **USB**（按 BOOT+RST）| `firmware/main-mcu/build/main-mcu.hex` |
+
+```
+hardware/pixel/firmware/chain-iap/build.bat build/chain-node-006.hex build/u1-master.hex
+hardware/pixel/firmware/main-mcu/build.bat
+```
+
+## 5. 文档在哪
+
+- `hardware/pixel/ch32v006-migration.md` §10.x —— 每次抓包的结论（§10.8 nibble 根因、§10.12/13 多节点、§10.14 3 节点通、§10.16 稳定性）
+- `hardware/pixel/firmware/chain-iap/README.md` §11.12 / §11.14 —— 多节点判据与 2026-12-25 时序修
+- `hardware/pixel/firmware/main-mcu/README.md` —— 屏（标题带 / 自适应布局 / 年龄帧）
