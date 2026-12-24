@@ -165,14 +165,21 @@ static uint32_t pick_rx_pin(void)
                 prev[i] = lv;
             }
         }
+        /* ★★ 2026-12-25（`iap-master3node006-6.sr`）：**PC1 有边沿就优先 PC1** —— 原来取
+         *   「边沿最多」，浮空脚上的噪声（别的板/线圈开关）也能凑够 8 个 ⇒ 被选成 RX
+         *   ⇒ 之后只靠串扰「听」到 ~30% 的帧、应答还打在一只没接线的脚上（CH0 上 0 次应答）✗
+         *   只有 PC1 完全没信号（没焊/没接）才换备用脚 ✓ */
         best = 0u;
         for (i = 1u; i < PIN_RX_CANDS; i++) {
             if (cnt[i] > cnt[best]) {
                 best = i;
             }
         }
+        if (cnt[0] >= PICK_MIN_EDGES) {
+            return RX_CAND[0];               /* PC1 有信号 ⇒ 就是它 ✓ */
+        }
         if (cnt[best] >= PICK_MIN_EDGES) {
-            break;                           /* 这一轮量到信号了 ⇒ 就这只脚 ✓ */
+            break;                           /* PC1 没信号、备用脚有 ⇒ 用备用脚 ✓ */
         }
     }
     if (cnt[best] < PICK_MIN_EDGES) {
@@ -720,8 +727,8 @@ void main(void)
      *   为什么：接力链上**下游节点上电时上游还没开始转发**（它也在白闪/扫描）⇒ 开机那 0.6 s
      *   的扫描看不到流量、只能默认 PC1；若这颗 PC1 不通就白等 ✗
      *   ★ 判据用"谁边沿多"而不是"谁有边沿"：没接线的脚是浮空，可能偶发噪声边沿 ✗ */
-    if (have == 0u && rx_pulse_count == 0u) {
-        uint32_t k, best_cnt = 0u, best_pin = rx_pin;
+    if (have == 0u) {
+        uint32_t k, best_pin = rx_pin;
 
         for (k = 0u; k < PIN_RX_CANDS && have == 0u; k++) {
             if (RX_CAND[k] == rx_pin) {
@@ -734,17 +741,15 @@ void main(void)
                 best_pin = RX_CAND[k];          /* 直接收到帧 ⇒ 就是它 ✓ */
                 break;
             }
-            if (rx_pulse_count > best_cnt) {
-                best_cnt = rx_pulse_count;
-                best_pin = RX_CAND[k];
-            }
         }
-        if (have != 0u || best_cnt != 0u) {
+        /* ★ 2026-12-25：**只认「解出过一帧」的脚** —— 原来还按「谁的脉冲多」挑，
+         *   浮空脚上的噪声也算 ⇒ 选错脚（见 `pick_rx_pin` 的注释）✗ */
+        if (have != 0u) {
             rx_pin = best_pin;
             link_rx_init(rx_pin);
             blink_alt(rx_pin);
         } else {
-            link_rx_init(rx_pin);               /* 六只都没信号 ⇒ 回到原来那只（暗蓝）*/
+            link_rx_init(rx_pin);               /* 六只都没听到帧 ⇒ 回到原来那只（暗蓝）*/
         }
     }
     if (have == 0u) {
