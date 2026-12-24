@@ -253,19 +253,35 @@ static void draw_title_text(void)
     if (seen_rd == 0u) {                 /* 还没收到过真读数 ⇒ 假模板不写数 */
         return;
     }
-    v = readings[0];
-    b = band_of_val(v);
-    if (age_ok != 0u && ages[0] == 15u) { /* 这格从来没答过 ⇒ 写 ` ---mV` */
-        s[0] = ' ';
-        s[1] = '-';
-        s[2] = '-';
-        s[3] = '-';
-    } else {
-        /* 12-bit 码 × 1251 / 1024，再四舍五入到 **10 mV**（读数一格 = 19.5 mV，省得末位乱跳）*/
-        uint32_t mv = ((uint32_t)v * 1251u) >> 6;
+    /* ★ 2026-12-25：多节点后标题带写 **有答的格子里读数最大的那格**（原来只写 0 格）。
+     *   从没答过的格（age 15）不参与；一格都没答过 ⇒ 写 ` ---mV` ✓ */
+    v = 0u;
+    {
+        unsigned k;
+        uint8_t any = 0u;
 
-        mv = ((mv + 5u) / 10u) * 10u;
-        put_num4(s, mv);
+        for (k = 0u; k < 64u; k++) {
+            if (age_ok != 0u && ages[k] == 15u) {
+                continue;
+            }
+            if (any == 0u || readings[k] > v) {
+                v = readings[k];
+                any = 1u;
+            }
+        }
+        b = band_of_val(v);
+        if (any == 0u) {                 /* 一格都没答过 */
+            s[0] = ' ';
+            s[1] = '-';
+            s[2] = '-';
+            s[3] = '-';
+        } else {
+            /* 12-bit 码 × 1251 / 1024，再四舍五入到 **10 mV**（读数一格 = 19.5 mV，省得末位乱跳）*/
+            uint32_t mv = ((uint32_t)v * 1251u) >> 6;
+
+            mv = ((mv + 5u) / 10u) * 10u;
+            put_num4(s, mv);
+        }
     }
     s[4] = 'm';
     s[5] = 'V';
