@@ -94,19 +94,29 @@ static uint8_t band_of_val(uint8_t v)
  *   背景 + 标题带 只在 `screen_init()` 里画一次，之后不再碰它（也就不闪了）。
  *   整屏重画 = 76 800 px = 153 KB 像素流 ≈ 70 ms，每 0.5 s 来一次，肉眼就是闪一下。
  */
-static uint8_t shown[8][8];                              /* 0xFF = 还没画过 */
+#define AREA_W      (LCD_W - 2 * GRID_X)                 /* 160：格子区宽 */
+#define AREA_H      (CELL_H * 8)                         /* 272：格子区高（和 8×8 一样，下面留 14）*/
+
+static uint8_t shown[64];                                /* 每格画过的状态 band | cls<<4（0xFF = 还没画过）*/
+static uint8_t shown_val[64];                            /* 每格画过的读数（自适布局里格子写 mV，值变要重画）*/
+static int lay_cols, lay_rows;                           /* 当前布局（节点数变了 ⇒ 整屏重画一次）*/
+static uint16_t last_state = 0xFFFFu;                    /* USB 状态方块上次画的颜色（screen_init 里重置）*/
+static char title_last[9];                               /* 标题带上次的字（screen_init 里重置）*/
 
 static void screen_init(void)
 {
-    int r, c;
+    int i;
 
     lcd_fill(BG);
     lcd_fill_rect(0, 0, LCD_W, 24, HDR_BG);             /* 标题带（字由 draw_title_text() 写）*/
-    for (r = 0; r < 8; r++) {
-        for (c = 0; c < 8; c++) {
-            shown[r][c] = 0xFFu;
-        }
+    for (i = 0; i < 64; i++) {
+        shown[i] = 0xFFu;
+        shown_val[i] = 0xFFu;
     }
+    for (i = 0; i < 9; i++) {
+        title_last[i] = (char)0xFF;                      /* 标题带被清了 ⇒ 下次一定重写 */
+    }
+    last_state = 0xFFFFu;                                /* USB 状态方块也被清了 ⇒ 下次一定重画 */
 }
 
 /* 当前这 64 个数（屏 + USB 上报共用）—— 收到读数帧就是真数据，否则是假模板 */
@@ -150,30 +160,97 @@ static uint16_t cell_color(uint8_t band, uint8_t cls)
     return c;
 }
 
+static void text_draw(int x, int y, const char *s, uint16_t color, int sc);
+static void put_num4(char *p, uint32_t v);
+
+/* ★★ 2026-12-25（用户）：**屏自适应节点数** —— 有几颗（答过的格子）就画几格：
+ *     1…4 颗 ⇒ 一列 N 行（160 × 272/N）｜ 5…8 颗 ⇒ 两列 ｜ 还没收到年龄帧 / >8 颗 ⇒ 8×8 老样子
+ *   大格子里写 `N:xxxxmV`（1 列：2× 字｜2 列：1× 字）；只重画变了的格（和原来一样的局部刷新）✓ */
+static int nodes_now(int *ids, int maxn)
+{
+    int k, n = 0;
+
+    if (age_ok == 0u) {
+        return 0;
+    }
+    for (k = 0; k < 64 && n < maxn; k++) {
+        if (ages[k] != 15u) {
+            ids[n++] = k;
+        }
+    }
+    return n;
+}
+
+static void draw_cell_text(int x, int y, int cw, int ch, int k, uint8_t v, int sc)
+{
+    char s[9];
+    uint32_t mv = ((uint32_t)v * 1251u) >> 6;
+    int tw, tx, ty;
+
+    mv = ((mv + 5u) / 10u) * 10u;
+    s[0] = (char)('0' + (char)((k + 1) % 10));
+    s[1] = ':';
+    put_num4(s + 2, mv);
+    s[6] = 'm';
+    s[7] = 'V';
+    s[8] = '\0';
+    tw = 8 * (FONT5X7_COLS + 1) * sc;
+    tx = x + (cw - tw) / 2;
+    ty = y + (ch - FONT5X7_ROWS * sc) / 2;
+    text_draw(tx, ty, s, 0x0000u, sc);
+}
+
 static void draw_changed_cells(void)
 {
-    int r, c;
+    int ids[8];
+    int n = nodes_now(ids, 8);
+    int cols, rows, cw, ch, i, k;
 
-    for (r = 0; r < 8; r++) {
-        for (c = 0; c < 8; c++) {
-            unsigned k = (unsigned)(r * 8 + c);
-            uint8_t b = band_of_val(readings[k]);
-            uint8_t cls = 0u;
-            uint8_t st;
+    if (n >= 1 && n <= 4) {
+        cols = 1;
+        rows = n;
+    } else if (n >= 5 && n <= 8) {
+        cols = 2;
+        rows = (n + 1) / 2;
+    } else {
+        cols = 8;
+        rows = 8;
+    }
+    cw = (cols == 8) ? CELL_W : (AREA_W / cols);
+    ch = (rows == 8) ? CELL_H : (AREA_H / rows);
 
-            if (age_ok != 0u) {
-                if (ages[k] == 15u) {
-                    cls = 2u;
-                } else if (ages[k] != 0u) {
-                    cls = 1u;
-                }
+    if (cols != lay_cols || rows != lay_rows) {
+        screen_init();                   /* 布局变了（接了/拔了节点）⇒ 整屏重画一次 */
+        lay_cols = cols;
+        lay_rows = rows;
+    }
+
+    for (i = 0; i < ((cols == 8) ? 64 : n); i++) {
+        int r, c;
+        uint8_t b, cls, st;
+
+        k = (cols == 8) ? i : ids[i];
+        r = i / cols;
+        c = i % cols;
+        b = band_of_val(readings[k]);
+        cls = 0u;
+        if (age_ok != 0u) {
+            if (ages[k] == 15u) {
+                cls = 2u;
+            } else if (ages[k] != 0u) {
+                cls = 1u;
             }
-            st = (uint8_t)(b | (uint8_t)(cls << 4));
-            if (st != shown[r][c]) {
-                lcd_fill_rect(GRID_X + c * CELL_W, GRID_Y + r * CELL_H,
-                              CELL_W - GAP, CELL_H - GAP, cell_color(b, cls));
-                shown[r][c] = st;
-            }
+        }
+        st = (uint8_t)(b | (uint8_t)(cls << 4));
+        if (st == shown[k] && readings[k] == shown_val[k]) {
+            continue;
+        }
+        shown[k] = st;
+        shown_val[k] = readings[k];
+        lcd_fill_rect(GRID_X + c * cw, GRID_Y + r * ch, cw - GAP, ch - GAP, cell_color(b, cls));
+        if (cols != 8) {
+            draw_cell_text(GRID_X + c * cw, GRID_Y + r * ch, cw - GAP, ch - GAP, k, readings[k],
+                           (cols == 1) ? 2 : 1);
         }
     }
 }
@@ -247,7 +324,7 @@ static void put_num4(char *p, uint32_t v)
 
 static void draw_title_text(void)
 {
-    static char last[TXT_N + 1];
+    char *last = title_last;
     char s[TXT_N + 1];
     uint8_t v;
     uint8_t b;
@@ -444,7 +521,6 @@ static void draw_setup_log(void)
 
 int main(void)
 {
-    uint16_t last_state = 0xFFFFu;
     uint16_t sc;
     uint16_t tick = 0;
     uint8_t b;
