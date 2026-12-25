@@ -147,7 +147,7 @@ static const uint8_t RX_CAND[PIN_RX_CANDS] = { PIN_RX, 0u, 2u, 3u, 4u, 5u };
 
 static uint32_t pick_rx_pin(void)
 {
-    uint32_t cnt[PIN_RX_CANDS], prev[PIN_RX_CANDS], i, t0, best = 0u, round;
+    uint32_t cnt[PIN_RX_CANDS], prev[PIN_RX_CANDS], i, t0, round;
 
     for (round = 0u; round < PICK_ROUNDS; round++) {
         for (i = 0u; i < PIN_RX_CANDS; i++) {
@@ -165,27 +165,17 @@ static uint32_t pick_rx_pin(void)
                 prev[i] = lv;
             }
         }
-        /* ★★ 2026-12-25（`iap-master3node006-6.sr`）：**PC1 有边沿就优先 PC1** —— 原来取
-         *   「边沿最多」，浮空脚上的噪声（别的板/线圈开关）也能凑够 8 个 ⇒ 被选成 RX
-         *   ⇒ 之后只靠串扰「听」到 ~30% 的帧、应答还打在一只没接线的脚上（CH0 上 0 次应答）✗
-         *   只有 PC1 完全没信号（没焊/没接）才换备用脚 ✓ */
-        best = 0u;
-        for (i = 1u; i < PIN_RX_CANDS; i++) {
-            if (cnt[i] > cnt[best]) {
-                best = i;
-            }
-        }
+        /* ★★ 2026-12-25 晚（节点 1 又停在暗蓝、整条链不转）：**这里只认 PC1 有信号** ——
+         *   连「PC1 没边沿就挑边沿最多的备用脚」也不行：浮空脚上的噪声（别的板/线圈开关）
+         *   照样能凑够 8 个 ⇒ 选错脚 ⇒ 只靠串扰听到 ~30% 的帧、永远挨不到 ENUM
+         *   ⇒ 灯停在暗蓝、屏退回 8×8 灰格 ✗（这个故障反复出现）
+         *   PC1 真没信号（没焊/没接）⇒ 也回 PC1，换脚交给后面那段「听 2 s 没解出帧 →
+         *   逐只试听」按 **解出过一帧** 来认（那条路绝不会被噪声骗）✓ */
         if (cnt[0] >= PICK_MIN_EDGES) {
             return RX_CAND[0];               /* PC1 有信号 ⇒ 就是它 ✓ */
         }
-        if (cnt[best] >= PICK_MIN_EDGES) {
-            break;                           /* PC1 没信号、备用脚有 ⇒ 用备用脚 ✓ */
-        }
     }
-    if (cnt[best] < PICK_MIN_EDGES) {
-        return PIN_RX;                       /* 10 轮都没信号 ⇒ 默认 PC1 ✓ */
-    }
-    return RX_CAND[best];
+    return PIN_RX;                           /* PC1 静音 ⇒ 仍回 PC1（备用脚交给解出帧扫描）*/
 }
 
 /* 用了备用脚 ⇒ 闪黄 = 脚号 + 1 下（PC0→1、PC2→3 …；PC1 = 0 下 ✓）*/
