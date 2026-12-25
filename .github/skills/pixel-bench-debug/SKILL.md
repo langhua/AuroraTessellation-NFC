@@ -86,3 +86,7 @@ hardware/pixel/firmware/main-mcu/build.bat
   「`56Z`/`63Z` 这种孔根本不存在」✗。
 - `pixel-main1node-breadboard.fzz` **只能就地改**（`swap_006tssop_main1node.py`）—— 上面有用户手改的
   `J1/J2/J3/LINK2` 摆位 ＋ `W_CABLE`（3P 线元件的 6 个锚点位置是死的 ⇒ J3/N_J1 的位置不能动）。
+- **改「折线接头」那个折点：两根线两头都要挪**（`A.connector1` ＋ `B.connector0`）。只挪一头 ⇒
+  图上留一段悬空头（Fritzing 画成虚线＝没插孔），用户一眼就看出「都没插入孔中」✗
+  （2026-12-25 踩过：`Wire200000040.connector1` 挪了、`Wire200000041.connector0` 没挪 ⇒ 7.6 mm 断口）。
+  自检：把每条 `breadboardWire↔breadboardWire` 的 `<connect>` 两头坐标相减，>0.2 就是错的。

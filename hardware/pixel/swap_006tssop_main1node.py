@@ -164,7 +164,10 @@ def rewire(d):
            ("wire", "Wire90024113", "connector1"), ("hole", "pin43I"))
 
     # ── LINK2 DIO → U1.SWIO（42 列 A–E）：终点 pin39B → pin42B ──────────────
+    #   ★ 两根线接头那一点**两头都要挪**（`Wire200000040.connector1` ＋ `Wire200000041.connector0`）
+    #     —— 只挪一头会留 7.6 mm 的断口（12-25 23:4x 用户截图「都没有插入孔中」就是这里 ✗）
     d.bend("Wire200000040", "connector1", (387.569, 139.933))
+    d.bend("Wire200000041", "connector0", (387.569, 139.933))
     d.to_hole("Wire200000041", "connector1", "pin42B")
 
     # ── LA1 CH0 → U1.PD5（43 列 F–J）：整条重画，走板子上沿 y=49.5 → pin43J ──
