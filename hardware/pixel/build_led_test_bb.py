@@ -7,7 +7,7 @@ r"""**1010 灯珠电流测试台架**的面包板图 —— `pixel-led-test-brea
   **已做成库件 `TypeC-4P-Adapter`**（fritzing-parts-langhua，4 视图齐 ✓）。
   ⇒ 一块剩下的 **`CH32V003F4U6` 转接板**（节点换 006 之后剩的 4 块之一）烧 `led-test-003.hex`
   （白→红→绿→蓝 各 2 s 满亮循环）＋ 一颗 `1010` ＋ 一个**电流口**，用来确认到货的
-  `WS2812C-1010` 是不是「5 mA 版」（白 ≈15 mA vs 普通 ≈60 mA）。
+  `WS2812C-1010` 是不是「5 mA 版」（白 ≈15 mA vs 普通 ≈60 mA；★ 2026-12-25 实测 6 mA/通道、白 18 mA ⇒ 是 ✓）。
 
 拓扑（5 张网 —— 判据 `pixel_led_test_nets.py` ✓）：
 
@@ -83,7 +83,7 @@ NOTES = [
     "③ J2 = 电流口（pin30J=LED 的 VDD、pin31J=5V 轨）：插跳线＝正常；拔掉、万用表 mA 档跨两脚 ＝ 量灯自己的电流（不含 MCU 2–3 mA）",
     "④ 想用示波器：J2 两脚跨一只 1 Ω → 1 mV = 1 mA（白 ≈15 mV＝5 mA 版 ／ ≈60 mV＝普通档）；万用表 mV 档也能读",
     "⑤ 判据：白段（3 通道满亮）≈ 15 mA ＝ WS2812C-1010 小电流版；≈ 60 mA ＝ 普通 12–20 mA/通道（板上那颗 WS2812B-1010）",
-    "⑥ 红段（单通道）差得更开：5 mA vs 12–20 mA，顺便看得出三个通道有没有接反",
+    "⑥ 红段（单通道）差得更开：5 mA vs 12–20 mA，顺便看得出三个通道有没有接反 ★ 2026-12-25 实测：红/绿/蓝各 6.0 mA、白 18.0 mA（= 3×6）→ 确认到货是 5 mA 版",
     "⑦ USB1 = TypeC-4P-Adapter 库件（Type-C 母座转接板，丝印 VCC D- D+ GND，4 孔落 pin3F…pin6F）：VCC→Y 轨、GND→Z 轨，D-/D+ 空着 → 烧完拔 LinkE 就靠它供 5 V",
     "⑧ LINK1 = WCH-LinkE-V 竖插（只烧录用）：5V0→Y、GND→Z、DIO→U1.PD1(SWIO) —— 5 V 只能一个来源：插 USB1 时把 5V0 拔掉（反之亦然）",
     "⑨ 烧录：WCH-LinkUtility → 目标 CH32V003 → build/led-test-003.hex；烧完拔 LinkE、插 Type-C 就能看灯测电流",

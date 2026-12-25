@@ -56,6 +56,8 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
 烧 `led-test-003.hex`（白→红→绿→蓝 各 2 s 满亮循环）：**J2 插跳线=正常；拔掉跨 mA 表** = 量灯自己
 （≈15 mA vs ≈60 mA）；或跨 1 Ω 看 mV（1 mV = 1 mA）。⚠ 5 V 只插一个来源（USB1 或 LinkE 的 5V0）。
 `USB1` 用的是库件 **`TypeC-4P-Adapter`**（`fritzing-parts-langhua`，`pin3F…pin6F` = VCC D- D+ GND）。
+★ **已实测（2026-12-25 22:1x）**：红/绿/蓝 **各 6.0 mA**、白 **18.0 mA（= 3×6）** ⇒ 到货 100 颗是
+**5 mA 版** ✓ ⇒ 节点灯全白按 **18 mA** 记账（不是 60 mA；3 颗全白 54 mA）。
 
 ```
 hardware/pixel/firmware/chain-iap/build.bat build/chain-node-006.hex build/u1-master-006.hex build/led-test-003.hex
