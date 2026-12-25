@@ -29,6 +29,8 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
 - 节点每收一帧就开 **60 ms 反向窗口** ⇒ 主控「空位」必须等 **≥70 ms**（原来 41.6 ms ⇒ 隔一帧丢一帧、ENUM 常漏）
 - `reverse_readv()` 的**纯接力窗口（named==0）不能 `bg_sample`**（7.4 ms 盲区会吞下游的标记/数据位）
 - `pick_rx_pin()` 会被浮空脚噪声骗 ⇒ **PC1 有边沿就用 PC1**；换脚扫描只认「解出过一帧」的脚
+  - 硬件一劳永逸（2026-12-25 实测秒启动 ✓）：把候选脚 **PC0/PC2/PC3/PC4 并到 DATA_IN_C**（PC5 那条线）
+  - ⚠ 别碰 PC6（LED）/ PC7（停放在 GND 列）/ PD2（链 TX）/ PD5 / PD6（RC 采样）
 - 节点只在 `payload[0] >= my_index` 时开窗口（上游格子直接跳过）
 - **改门限要三处同步**：`node_boot.c` 的 `led_band_show()` ／ 屏 `main.c` 的 `BAND[]` + `band_of_val()` ／ `bench_decode.py` 的 `BAND_EDGES`
 - 每颗节点 C1/R1 不同 ⇒ `v = (peak−base)>>4` 绝对值不可横比 ⇒ **电容没统一前不做亮度标定**
