@@ -708,3 +708,5 @@ py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --cha
 
 **待查（低优先）**：那次瞬态到底是什么 —— 最可能是最后一颗（节点 3）的 `PD2` 悬空、窗口里读到低 ⇒
 「下游低 ⇒ 接力」级联把 CH0 拉低（≥2.2 ms ⇒ 被当成 mark）。真再复现就抓 4 通道包看。
+
+✅ 2026-12-25 10:33 用户烧完 u1-master.hex (7324 B) + main-mcu.hex：**屏正确显示 3 格** ✓
