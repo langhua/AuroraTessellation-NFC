@@ -406,6 +406,12 @@ static void led_band_show(uint8_t v)
  *   ★ 2026-12-21 提速：`RV_TOTAL_US` 80→60、等标记 50→35 ⇒ READV 间隔 56.6→~41.6 ms（没人答）／
  *     121→~101 ms（答了）；单节点一轮 ≈623 → **~500 ms** ✓*/
 #define CM_PEAK_HOLD_US  2000000u
+/* ★★ 2026-12-25 晚（用户：**RC522 连续发 13.56 MHz** 时节点只亮一下、2 s 后变暖白）：
+ *   脉冲场（手机 NFC）下「2 s 没新峰值 ⇒ 当没场」是对的；但**连续场**里 s 一直很高、
+ *   只是不再刷新峰值 ⇒ 那条 release 会把零点拉到场里 ⇒ v→0 ⇒ 暖白 ✗
+ *   ⇒ 2 s 到了再看一眼：`s − cm_base` 还大于这个门（≈244 mV，v≈12）＝场还在 ⇒ 只续计时；
+ *     已经回到零点附近 ＝ 真没场 ⇒ 才 `cm_base = cm_peak = s` 归零 ✓ */
+#define CM_CONT_CODE     200u
 
 static uint16_t cm_base, cm_peak;
 static uint32_t cm_peak_at;
@@ -437,10 +443,16 @@ static void cm_update(uint16_t s)
         /* ★★ 2026-12-24（`-11.sr` 遥测实测）：**2 s 没再见到新峰值 ⇒ 当没场，零点跟峰值一起归到现在这一档**。
          *   原来只把 peak 拉下来 ⇒ 场里那些低采样（静止 1300、场里低到 240）把 `cm_base` 一路拖走，
          *   手机一走 v = (1331−240)>>4 = 68 = **绿档**就停在那儿 ✗（`-10.sr` 也量到同样的事）。
-         *   现在 release 时 `cm_base = cm_peak = s` ⇒ v 立刻回 0 ⇒ 灯回暖白；下一场再来照样量得到 ✓ */
-        cm_base = s;
-        cm_peak = s;
-        cm_peak_at = now;
+         *   现在 release 时 `cm_base = cm_peak = s` ⇒ v 立刻回 0 ⇒ 灯回暖白；下一场再来照样量得到 ✓
+         * ★★ 2026-12-25：**连续场（RC522 常发）不能这么归零** —— 见 `CM_CONT_CODE` 的注释：
+         *   s 还高 ⇒ 只续计时；回到零点附近 ⇒ 才归零 ✓ */
+        if (s > cm_base && (uint16_t)(s - cm_base) > CM_CONT_CODE) {
+            cm_peak_at = now;                /* 场还在（连续场）⇒ 峰值保持接着续 */
+        } else {
+            cm_base = s;
+            cm_peak = s;
+            cm_peak_at = now;
+        }
     }
 }
 
