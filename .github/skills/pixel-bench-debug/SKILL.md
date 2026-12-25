@@ -34,6 +34,10 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
 - 节点只在 `payload[0] >= my_index` 时开窗口（上游格子直接跳过）
 - **改门限要三处同步**：`node_boot.c` 的 `led_band_show()` ／ 屏 `main.c` 的 `BAND[]` + `band_of_val()` ／ `bench_decode.py` 的 `BAND_EDGES`
 - 每颗节点 C1/R1 不同 ⇒ `v = (peak−base)>>4` 绝对值不可横比 ⇒ **电容没统一前不做亮度标定**
+- **手机贴死会挂片**（2026-12-25 实测挂一颗 006：能连能烧但灯不亮/ADC 异常 ⇒ 引脚级损伤）：
+  贴死时 `5V` 轨 **6.39 V**（12-23 实测），而 006 与 1010 都是 **5.5 V 档**、`D4` 只转嫁能量不吸能。
+  装 5.6 V 齐纳（`BR+`↔`GND`）之前：**手机 ≥ 2 cm，别贴死**。判坏先分「灯坏 or 006 坏」：
+  LA 看 `PC6`(LED_DIN) 有无脉冲、示波器看 `RC` 节点随场动不动（判 `PD6`/`PD5`）
 
 ## 4. 烧写与编译
 
