@@ -180,5 +180,63 @@ with contextlib.redirect_stdout(buf):
     rc2 = bd.report_chain_audit(edges, 0.0, expect=175)
 chk("--expect 175（屏/CDC 对不上）⇒ exit 1", rc2 == 1 and "✗" in buf.getvalue())
 
+print("\n== ⑤ 链路脉宽一档（`link.c` 的三档 ／ 门限）自洽 ＋ 解码器兜底门限 ==")
+
+link_c = _read("link.c")
+W = {nm: _define(link_c, nm) for nm in
+     ("W_START", "W_ZERO", "W_ONE", "W_BIT", "W_START_GAP",
+      "T_START_MIN", "RX_T_ONE_FLOOR", "RX_T_START_FLOOR")}
+chk("link.c 三档 = %g / %g / %g µs、位周期 %g µs" %
+    (W["W_START"], W["W_ZERO"], W["W_ONE"], W["W_BIT"]),
+    all(v is not None for v in W.values()) and W["W_BIT"] > W["W_ONE"] > W["W_ZERO"])
+
+# `rx_byte()` 里那两个「由起始位反推」的偏移（两处赋值必须一样 ✓）
+o_one = sorted(set(int(m) for s in link_c.splitlines() if "t_one =" in s
+                   for m in re.findall(r"w_start\s*-\s*(\d+)u", s)))
+o_start = sorted(set(int(m) for s in link_c.splitlines() if "t_start =" in s
+                     for m in re.findall(r"w_start\s*-\s*(\d+)u", s)))
+exp_one = W["W_START"] - (W["W_ZERO"] + W["W_ONE"]) / 2.0
+exp_start = (W["W_START"] - W["W_ONE"]) / 2.0
+chk("rx_byte 偏移 = w_start − %s ／ w_start − %s（应为 %.0f ／ %.0f）"
+    % (o_one, o_start, exp_one, exp_start),
+    o_one == [int(exp_one)] and o_start == [int(exp_start)])
+
+# 收端量到的宽度 = 名义 + K（K = 线上开销 ~2.5 ＋ 收端延迟 ~1.5⇒ 3…6 µs）；
+# 起始位还可能被 `bg_sample()` 截短 1…1.5 µs ⇒ 三个门限必须始终落在正确的那一侧 ✓
+bad = []
+for i in range(13):
+    K = 3.0 + 0.25 * i
+    for trunc in (0.0, 1.0, 1.5):
+        ws = W["W_START"] + K - trunc
+        w0, w1 = W["W_ZERO"] + K, W["W_ONE"] + K
+        t_one = max(ws - o_one[0], W["RX_T_ONE_FLOOR"])
+        t_start = max(ws - o_start[0], W["RX_T_START_FLOOR"])
+        if not (w0 + 0.75 < t_one < w1 - 0.75):
+            bad.append(("t_one", K, trunc, t_one, w0, w1))
+        if not (w1 + 0.75 < t_start < ws - 0.75):
+            bad.append(("t_start", K, trunc, t_start, w1, ws))
+        if not (w1 + 0.75 < W["T_START_MIN"] < ws - 0.75):
+            bad.append(("T_START_MIN", K, trunc, W["T_START_MIN"], w1, ws))
+chk("三个门限在 K 3…6 µs、起始位截短 0…1.5 µs 下都留 ≥0.75 µs 余量", not bad, str(bad[:3]))
+
+
+def wire_pulses(t0, b):
+    """按线上实测的开销（低 +2.5 ／ 位周期 +7.5 ／ 起始位后高 +8）摆一个字节的低脉冲 ✓"""
+    ps = [(t0, W["W_START"] + 2.5)]
+    t = t0 + (W["W_START"] + W["W_START_GAP"] + 6.0) * 1e-6
+    for i in range(7, -1, -1):
+        ps.append((t, (W["W_ONE"] if (b >> i) & 1 else W["W_ZERO"]) + 2.5))
+        t += (W["W_BIT"] + 7.5) * 1e-6
+    ps.append((t, W["W_START"] + 2.5))       # 下一字节的起始位（凑够 10 个脉冲）
+    return ps
+
+
+bad2 = []
+for b in (0xAA, 0x55, 0x00, 0xFF, 0x3C):
+    out, _w, th = bd.decode_chain_edges(edges_of(wire_pulses(0.001, b)))
+    if [v for _t, v in out] != [b]:
+        bad2.append((hex(b), out, th))
+chk("新档脉宽经解码器兜底门限（< 30 个脉冲）仍解得出字节", not bad2, str(bad2)[:160])
+
 print("\n⇒ %s" % ("✓ 全过" if ok else "✗ 有不过"))
 sys.exit(0 if ok else 1)

@@ -1,6 +1,6 @@
 ---
 name: pixel-bench-debug
-description: 面包板 NFC 台架（CH32V006 节点链 + CH32V003 主控 U1 + CH32V203 屏 U2）的排障与验收流程 —— 解 LA 抓包、烧写、灯语与门限口径、2026-12 踩过的坑。
+description: 面包板 NFC 台架（CH32V006 节点链 + CH32V006 主控 U1 + CH32V203 屏 U2）的排障与验收流程 —— 解 LA 抓包、烧写、灯语与门限口径、链上位率口径、2026-12 踩过的坑。
 ---
 
 # Pixel 台架排障（`hardware/pixel`）
@@ -33,6 +33,12 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
   - ⚠ 别碰 PC6（LED）/ PC7（停放在 GND 列）/ PD2（链 TX）/ PD5 / PD6（RC 采样）
 - 节点只在 `payload[0] >= my_index` 时开窗口（上游格子直接跳过）
 - **改门限要三处同步**：`node_boot.c` 的 `led_band_show()` ／ 屏 `main.c` 的 `BAND[]` + `band_of_val()` ／ `bench_decode.py` 的 `BAND_EDGES`
+- **链上位率不是改一个数**（`link.c`）：现在这档 `W_START/W_ONE/W_ZERO/W_BIT/W_START_GAP = 16/2/8/12/3`
+  ⇒ 必须**同时**改 `rx_byte()` 的两个偏移（`w_start−11` ／ `w_start−4`，= `W_START−(W_ZERO+W_ONE)/2`
+  与 `(W_START−W_ONE)/2`）、`T_START_MIN`(15)、`RX_T_ONE_FLOOR`(8)、`RX_T_START_FLOOR`(14)。
+  ⚠ 只缩位宽、不动地板 ⇒ 地板高于起始位 ⇒ 每个字节解成 0x00 ⇒ **一帧都不认**（12-21 与 12-17 都栽在这）。
+  闸门：`tests/chain_audit_selftest.py` ⑤ 会按 `link.c` 的常量验门限余量；`bench_decode.py` 的兜底
+  `CH_T_START` / `CH_T_ONE` 也要跟着档位改。**改位率后主控 ＋ 3 节点必须一起重烧**（新旧不兼容）
 - 每颗节点 C1/R1 不同 ⇒ `v = (peak−base)>>4` 绝对值不可横比 ⇒ **电容没统一前不做亮度标定**
 - **手机贴死会挂片**（2026-12-25 实测挂一颗 006：能连能烧但灯不亮/ADC 异常 ⇒ 引脚级损伤）：
   贴死时 `5V` 轨 **6.39 V**（12-23 实测），而 006 与 1010 都是 **5.5 V 档**、`D4` 只转嫁能量不吸能。

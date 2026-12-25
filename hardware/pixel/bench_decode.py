@@ -48,7 +48,7 @@
   py -3.13 bench_decode.py capture.csv --thresh-us 0.55  # 位阈值微调
   py -3.13 bench_decode.py capture.csv --swap-rg         # 解码器把 G/R 报反了时用
 
-★★ 另一个协议（2026-12-16 加）：**链上 IAP 的 DATA 线**（`firmware/chain-iap`，宽度编码 ≈45 kbit/s）
+★★ 另一个协议（2026-12-16 加）：**链上 IAP 的 DATA 线**（`firmware/chain-iap`，宽度编码 ≈44 kbit/s 载荷）
   py -3.13 bench_decode.py cap.sr --proto chain          # 夹节点 PC1 或 PD2 ✓（2 MS/s 就够）
   解出：`AA 55 CMD LEN 载荷 CRC8`，逐帧打印 BEGIN(len) / DATA(page + 头几个字节) / END(crc16)，
   并把**脉宽分布**报出来（'0' 类 2 µs ｜ '1' 类 5 µs ｜ 起始位 12 µs ⇒ 边沿有没有被拖坏一眼看出 ✓）
@@ -428,16 +428,18 @@ def decode_ws2812_edges(edges, thresh_us: float = 0.6, reset_us: float = 280.0):
 
 
 # ─────────────────────────── 链上 IAP 的单线协议（`firmware/chain-iap`）─────────────
-#   宽度编码（`link.c`）：一个低脉冲 = 一个符号 —— 起始位 24 µs ｜ '0' 2 µs ｜ '1' 14 µs
-#   （位周期 18 µs ⇒ ≈45 kbit/s）；字节 = 起始位 + 8 位（MSB 先出）；
+#   宽度编码（`link.c`）：一个低脉冲 = 一个符号 —— 起始位 16 µs ｜ '0' 2 µs ｜ '1' 8 µs
+#   （位周期 12 µs ⇒ 载荷 ≈44 kbit/s）；字节 = 起始位 + 8 位（MSB 先出）；
 #   帧 = `AA 55 CMD LEN [LEN 载荷] CRC8`
 #   ★★ 2026-12-17 实测（`_work/la/iap-1master-1node*.sr`）：线上**实际**脉宽 = 名义 + ~2 µs
 #      （发送端 `wait_ticks()` 的固定开销）⇒ 老版本（12/2/5）抓到 13.5…14.5 ｜ 3.0…4.0 ｜ 6.0…8.0
 #      —— 三档只差 2 µs ⇒ 收端 ±1 tick 就会判错 ⇒ 已把三档拉宽到 24/2/14（线上 ≈ 26 / 4 / 16 ✓）
+#   ★★ 2026-12-26 两端换成 006 后**提速一档**：24/2/14/18 → **16/2/8/12**（线上 ≈ 18.5 / 4.5 / 10.5）
+#      ⇒ 载荷 33 → ≈44 kbit/s。**旧抓包（24/2/14 那档）用本脚本照样能解** ✓（门限靠聚类自适应）
 #   门限**不写死**，拿抓到的脉宽自己分三簇取中点（见 `chain_thresholds` ✓）
-CH_T_START = 21.0       # µs 兜底门限（抓到的脉冲太少、分不出三簇时用）
-CH_T_ONE = 10.0
-CH_T_START_MAX = 300.0  # µs —— 比起始位（名义 24 ／线上 ~26）宽这么多就**不是数据脉冲**
+CH_T_START = 14.5       # µs 兜底门限（抓到的脉冲太少、分不出三簇时用）＝ 新档 (10.5+18.5)/2
+CH_T_ONE = 7.5          #                                               ＝ 新档 (4.5+10.5)/2
+CH_T_START_MAX = 300.0  # µs —— 比起始位（名义 16 ／线上 ~18.5）宽这么多就**不是数据脉冲**
                         #   （抓包 13/14 里就有：上电前 / 没驱动时线一直低 ⇒ 有的低脉冲长到 0.2 s ✗）
                         #   ⇒ 不进聚类、也不当符号（不然三簇门限会被它拉飞，一帧都解不出 ✗）
 CH_PULSE_GAP_TOL = 2.5  # 反向应答里「脉冲间隔」允许串到 RV_GAP_US 的几倍（2 ms → ≤5 ms）
@@ -595,11 +597,11 @@ def report_chain(edges, rate):
         if z:
             print("  '0' 类：%.1f … %.1f µs（现行名义 2）" % (min(z), max(z)))
         if o:
-            print("  '1' 类：%.1f … %.1f µs（现行名义 14）" % (min(o), max(o)))
+            print("  '1' 类：%.1f … %.1f µs（现行名义 8）" % (min(o), max(o)))
         if s:
-            print("  起始位：%.1f … %.1f µs（现行名义 24）" % (min(s), max(s)))
-        print("  ★ 线上 = 名义 + ~2 µs ⇒ 现行固件应量到 ≈ 4 / 16 / 26 µs"
-              "（抓到 4 / 7 / 14 那种就是**旧固件**，见 README §5.1 ✓）")
+            print("  起始位：%.1f … %.1f µs（现行名义 16）" % (min(s), max(s)))
+        print("  ★ 线上 = 名义 + ~2.5 µs ⇒ 现行固件（16/2/8/12）应量到 ≈ 4.5 / 10.5 / 18.5 µs；"
+              "量到 4 / 16 / 26 是上一档（24/2/14/18），4 / 7 / 14 是更老的固件 ✓ 见 README §5.1")
     print(f"字节 {len(bs)} 个 ｜ 帧 {len(frames)} 个（坏帧 {bad}）")
     prev = None
     for t, cmd, pl in frames:
@@ -1007,7 +1009,7 @@ def main(argv=None):
 
     kind = "raw" if args.raw else _sniff_kind(args.src)
     if args.proto == "chain":
-        # ★ 链上 IAP 那根 DATA 线（节点 PC1 / PD2）：宽度编码，≈45 kbit/s ⇒ 2 MS/s 就够 ✓
+        # ★ 链上 IAP 那根 DATA 线（节点 PC1 / PD2）：宽度编码，≈44 kbit/s ⇒ 2 MS/s 就够 ✓
         if kind == "sr":
             edges, rate = load_sr_edges(args.src, channel=args.channel)
             print(f"会话文件      : {rate / 1e6:.3f} MS/s、通道 D{args.channel}、"

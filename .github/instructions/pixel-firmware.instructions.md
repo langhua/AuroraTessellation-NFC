@@ -15,6 +15,10 @@ applyTo: 'hardware/pixel/**'
 3. **时序常数**（`firmware/chain-iap/src/chain.h`）：`RV_TOTAL_US 60000` = 节点反向窗口 60 ms
    ⇒ 主控「空位」等待是 `master_uart.c` 的 `t_start + 70000`；**改窗口必须同步改这个等待**，
    否则会出现「隔一帧丢一帧」（`iap-master3node006.sr` 的 0/1/3/5/7）。
+   **链上位宽**（`link.c` 的 `W_*`，现档 16/2/8/12/3）改档要**六处同改**：`rx_byte()` 两个偏移
+   （`w_start−11`／`w_start−4`）＋ `T_START_MIN` ＋ `RX_T_ONE_FLOOR` / `RX_T_START_FLOOR`
+   ＋ `bench_decode.py` 兜底 `CH_T_START`/`CH_T_ONE`；闸门 `tests/chain_audit_selftest.py` ⑤；
+   改完**主控 ＋ 3 节点一起重烧**。
 4. **ENUM**：`ENUM_EVERY 4`（≈3 s 重发）；节点 `my_index` 只在 ENUM 分支里设置。
 5. **RX 脚**：`pick_rx_pin()` **PC1 优先**（PC1 有 ≥8 个边沿就用它）；开机 2 s 没解出帧后的换脚扫描只认「解出过一帧」的脚。
    用了备用脚会**黄闪（脚号+1 下）** —— 报障时先问这个。
