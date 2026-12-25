@@ -410,11 +410,18 @@ static void led_band_show(uint8_t v)
  *   脉冲场（手机 NFC）下「2 s 没新峰值 ⇒ 当没场」是对的；但**连续场**里 s 一直很高、
  *   只是不再刷新峰值 ⇒ 那条 release 会把零点拉到场里 ⇒ v→0 ⇒ 暖白 ✗
  *   ⇒ 2 s 到了再看一眼：`s − cm_base` 还大于这个门（≈244 mV，v≈12）＝场还在 ⇒ 只续计时；
- *     已经回到零点附近 ＝ 真没场 ⇒ 才 `cm_base = cm_peak = s` 归零 ✓ */
+ *     已经回到零点附近 ＝ 真没场 ⇒ 才 `cm_base = cm_peak = s` 归零 ✓
+ * ★★ 2026-12-25 晚 二改（用户：**连续场里信号源远离时，峰值保持不下来 ⇒ 读数不随场强变**）：
+ *   光「续峰值保持」不够 —— 连续场强度下降时 `cm_peak` 还钉在旧的最大值 ✗
+ *   ⇒ 加「连续场」判定：`s − cm_base > CM_CONT_CODE` **连续**超过 `CM_CONT_ON_US`(1 s)
+ *     ⇒ **跟随模式**：`cm_peak` 跟着现在的 s 走（升：立刻；降：每次拉 1/4，防抖）
+ *     否则（脉冲场，如手机 NFC —— 两包之间 s 会回零点）⇒ 还是「峰值保持 2 s」✓ */
 #define CM_CONT_CODE     200u
+#define CM_CONT_ON_US    1000000u
 
 static uint16_t cm_base, cm_peak;
 static uint32_t cm_peak_at;
+static uint32_t cm_low_at;              /* 最后一次见到「没场」样本的时刻（判连续场）*/
 static uint8_t  cm_inited, cm_last_v;
 static uint8_t  cm_named;               /* ★ 2026-12-22：被点过名没有（第一次被点名后灯不再用暗蓝诊断色）*/
 
@@ -426,16 +433,34 @@ static uint8_t  cm_named;               /* ★ 2026-12-22：被点过名没有�
 static void cm_update(uint16_t s)
 {
     uint32_t now = SYSTICK_CNTL;
+    uint16_t d;
 
     if (cm_inited == 0u) {
         cm_inited = 1u;
         cm_base = s;
         cm_peak = s;
         cm_peak_at = now;
+        cm_low_at = now;
     }
     if (s < cm_base) {                       /* 零点：往下跟得快（同 min-bringup）*/
         cm_base = (uint16_t)(cm_base - (uint16_t)(((cm_base - s) + 3u) >> 2));
     }
+    d = (s > cm_base) ? (uint16_t)(s - cm_base) : 0u;
+    if (d <= CM_CONT_CODE) {
+        cm_low_at = now;                     /* 这个样本是「没场」⇒ 不算连续场 */
+    }
+
+    if ((uint32_t)(now - cm_low_at) > CM_CONT_ON_US) {
+        /* ── 连续场（RC522 常发）：跟着现在的电平走（升：立刻；降：每次拉 1/4）── */
+        if (s >= cm_peak) {
+            cm_peak = s;
+        } else {
+            cm_peak = (uint16_t)(cm_peak - (uint16_t)(((cm_peak - s) + 3u) >> 2));
+        }
+        cm_peak_at = now;
+        return;
+    }
+
     if (s >= cm_peak) {
         cm_peak = s;
         cm_peak_at = now;
@@ -443,16 +468,10 @@ static void cm_update(uint16_t s)
         /* ★★ 2026-12-24（`-11.sr` 遥测实测）：**2 s 没再见到新峰值 ⇒ 当没场，零点跟峰值一起归到现在这一档**。
          *   原来只把 peak 拉下来 ⇒ 场里那些低采样（静止 1300、场里低到 240）把 `cm_base` 一路拖走，
          *   手机一走 v = (1331−240)>>4 = 68 = **绿档**就停在那儿 ✗（`-10.sr` 也量到同样的事）。
-         *   现在 release 时 `cm_base = cm_peak = s` ⇒ v 立刻回 0 ⇒ 灯回暖白；下一场再来照样量得到 ✓
-         * ★★ 2026-12-25：**连续场（RC522 常发）不能这么归零** —— 见 `CM_CONT_CODE` 的注释：
-         *   s 还高 ⇒ 只续计时；回到零点附近 ⇒ 才归零 ✓ */
-        if (s > cm_base && (uint16_t)(s - cm_base) > CM_CONT_CODE) {
-            cm_peak_at = now;                /* 场还在（连续场）⇒ 峰值保持接着续 */
-        } else {
-            cm_base = s;
-            cm_peak = s;
-            cm_peak_at = now;
-        }
+         *   现在 release 时 `cm_base = cm_peak = s` ⇒ v 立刻回 0 ⇒ 灯回暖白；下一场再来照样量得到 ✓ */
+        cm_base = s;
+        cm_peak = s;
+        cm_peak_at = now;
     }
 }
 
