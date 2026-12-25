@@ -730,3 +730,5 @@ py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --cha
 **产物**：`chain-node-006.hex` **16774 B**。
 
 **判据**：开机**有黄闪**（脚号+1 下）= 走了备用脚；没黄闪还复现 ⇒ 更像接触/虚焊（PC1、PD2、VDD），要量阻抗/补焊。
+
+✅ 2026-12-25 13:11 用户把**节点 1 的 PC1/PC2/PC3 短接并到 DATA_IN_C** ⇒ **秒启动**、3 节点正常 ✓ —— 坐实「浮空候选脚被噪声选中」这条路（硬件一劳永逸；PC0/PC2/PC3/PC4 并到 DATA_IN_C（PC5 那条），别碰 PC6(LED)/PC7/PD2/PD5/PD6）。
