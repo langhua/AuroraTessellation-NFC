@@ -1599,24 +1599,68 @@ CH32V006 的 SysTick 计数口径**还没实测** ⇒ 烧完先用逻辑分析�
 **验收**：烧这两份、3 颗接上、抓 CH0（主控）＋ CH2（节点1 `PD2`）＋ 节点2 的 `PD2`（`pin29C`）⇒
 CH2 上 8 个 idx 都应转发、CH0 上 3 个 idx 都应有标记。细节见 `../ch32v006-migration.md` §10.12。
 
-### 11.15 1010 灯珠电流测试固件 `build/led-test-006.hex`（`make led-test`）
+### 11.15 1010 灯珠电流测试固件 `build/led-test-003.hex` ／ `led-test-006.hex`（`make led-test`）
 
 **用途**：确认到货的 `WS2812C-1010` 是不是「**5 mA 版**」（2026-12-20 下单 ×100，见
 `../../README.md` §9h）。1010 本体无丝印 ⇒ 只能靠**实测电流**：白 3 通道满亮 **≈15 mA**（5 mA 版）
 vs **≈60 mA**（普通 12–20 mA/通道，＝本仓那颗 `WS2812B-1010` 的值）。
 
+**两份 hex（同一份 `src/led_test.c`，只差芯片）**：
+
+| 产物 | 芯片 | 烧录目标 | 用在哪 |
+|---|---|---|---|
+| `build/led-test-003.hex`（★ 2026-12-25 加）| **CH32V003** | WCH-LinkUtility → **CH32V003** | **4 块剩下的 003 转接板** ＋ 专用台架 `pixel-led-test-breadboard.fzz`（见 §11.17）|
+| `build/led-test-006.hex` | CH32V006 | WCH-LinkUtility → **CH32V002/4/5/6/7** | 顺便测节点板上那颗 |
+
 | 项 | 内容 |
 |---|---|
-| 源 | [`src/led_test.c`](src/led_test.c)（只依赖 `ws2812_gpio.c` ＋ `regs_v006.h`）|
-| 产物 | `build/led-test-006.hex`（文本段 772 B ／ hex 2194 B）|
+| 源 | [`src/led_test.c`](src/led_test.c)（只依赖 `ws2812_gpio.c` ＋ `regs.h`）|
+| 产物 | 两份都是文本段 772 B ／ hex 2194 B |
 | 行为 | **白 → 红 → 绿 → 蓝 各 2 s、满亮（255）循环**，每段前灭 150 ms（好认段界）|
-| 链接 | 同 `chain-node-006`：`-DCHIP_V006 -Isrc006` ＋ `ld/ch32v006_node.ld` |
-| 烧 | WCH-LinkUtility 目标 **CH32V002/4/5/6/7**（节点板那颗 006）|
+| 链接 | 003 = `ld/ch32v003_node.ld`；006 = `-DCHIP_V006 -Isrc006` ＋ `ld/ch32v006_node.ld` |
+| 编译 | `build.bat led-test`（两个一起编 ✓）|
 
-**怎么读**：万用表 mA 档串在给灯/整板的 5 V 上 ⇒ 白段 **≈17–19 mA = 5 mA 版**（含 MCU＋待机 ~2–3 mA）、
-**≈62–65 mA = 普通档**；红段（单通道）差得更大：**5 vs 12–20 mA**，顺便还能看出三个通道有没有接反 ✓
+**怎么读**：按 §11.17 的台架图接好 —— `J2` = 电流口（LED 的 VDD 只从它取电）⇒
+**插跳线**＝正常亮；**拔掉跳线、万用表 mA 档跨 J2 两脚** ＝ 量**灯自己**的电流：
+白段 **≈15 mA = 5 mA 版**（≈60 mA = 普通档）；红段（单通道）**5 vs 12–20 mA**，顺便还能看出
+三个通道有没有接反 ✓。或在 J2 跨 **1 Ω** 用示波器/mV 档读（1 mV = 1 mA）。
 
-**⚠ 它会顶掉节点固件**（同一颗 006 的 Flash）⇒ 测完重烧 `build/chain-node-006.hex`。
-不想改固件的话，也有零改动量法：`chain-node-006.hex` 上电自带 **600 ms 全白白闪**
+**⚠ 它会顶掉板上固件**（同一颗片子的 Flash）⇒ 测完要还原就重烧 `build/chain-node.hex` /
+`chain-node-006.hex`。不想改固件的话，也有零改动量法：`chain-node-006.hex` 上电自带 **600 ms 全白白闪**
 （`node_boot.c` 里 `led(255,255,255); delay_ms(600)`）⇒ 电源串 1 Ω，示波器看那段台阶即可
 （≈18 mV vs ≈62 mV，见 `../../bench-instruments.md`）。
+
+### 11.16 ★ U1 主控固件 · **CH32V006 版** `build/u1-master-006.hex`（2026-12-25 加）
+
+**为什么**：用户把**主控也换成 006**（`CH32V006F8U7`，QFN20 与 `CH32V003F4U6` **逐脚 pin-compatible**，
+转接板不用换）⇒ 烧录时不用再分 003 / 006 两套目标，**全都认 CH32V002/4/5/6/7** ✓（免得选错 ✗）。
+
+| 项 | 内容 |
+|---|---|
+| 源 | **同一份** [`src/master_uart.c`](src/master_uart.c)（只换编译开关，一行源码都没改）|
+| 编译 | `-DCHIP_V006 -Isrc006` ＋ `-T ld/ch32v006_node.ld`（同 `chain-node-006` 那套 ✓）|
+| 产物 | `build/u1-master-006.hex`（文本段 2588 B ／ hex 7332 B）|
+| 烧 | WCH-LinkUtility → 目标 **CH32V002/4/5/6/7**（HD 脚 `SWIO = U1.PD1` 在 `pin39D`，同 §11.11）|
+| 硬件 | `pixel-main-breadboard.fzz` / `pixel-main1node-breadboard.fzz` 的 `U1` 都换成 **`CH32V006F8U7`**（2026-12-25）|
+
+**上机先验 UART**（`master_uart.c` 里 `USART1_BRR = 8000000/115200 = 69`，按 003 的实测 HCLK=8 MHz）：
+示波器/LA 看 `U1.PD5`（USART1_TX，`pin43D`）的位宽应 **≈8.68 µs**；若量到 **≈2.9 µs**（= 24 MHz）
+⇒ 把 `USART1_BRR` 改成 `24000000/115200`（208）重编即可。SysTick 口径（`TICKS_PER_MS = 1000`）
+在 006 上 2026-12-24 已实测成立 ✓（链上位宽 4/16/26 µs 没走样）⇒ 链那边不用动。
+
+### 11.17 1010 电流测试 **面包板**：`pixel-led-test-breadboard.fzz`（2026-12-25 加）
+
+图和判据都在 `../../`：图 [`pixel-led-test-breadboard.fzz`](../../pixel-led-test-breadboard.fzz)（预览
+`pixel-led-test-breadboard_preview.png`）、判据 [`pixel_led_test_nets.py`](../../pixel_led_test_nets.py)（5 张网）、
+生成器 [`build_led_test_bb.py`](../../build_led_test_bb.py)。概要：
+
+| 件 | 落孔 | 作用 |
+|---|---|---|
+| `U1` CH32V003F4U6 转接板 | col 10…19（row G / row C）| 烧 `led-test-003.hex`；`PC6(12C) → LED1.DI` |
+| `LED1` WS2812B-1010 | `24F`(DO) `24E`(GND) `26E`(DI) `26F`(VDD) | 被测灯 |
+| `USB1` Type-C 4P 转接板（`PinHeader-1x4`，丝印 `VCC D- D+ GND`）| `pin5J…pin8J` | **5 V 供电**：VCC→Y 轨、GND→Z 轨；`D-/D+` 空着。**烧完拔 LinkE 就靠它** |
+| `J2` PinHeader-1x2 | `pin30J`(#1=LED 的 VDD) `pin31J`(#2=5V) | **电流口**：插跳线=正常；拔掉串 mA 表；或跨 1 Ω 看 mV |
+| `LINK1` WCH-LinkE-V（竖插）| `pin40F…pin44F` | 烧录用：`DIO→U1.PD1`、`GND→Z`、`5V0→Y` |
+
+⚠ **5 V 只能一个来源**：`USB1` 与 `LINK1.5V0` 都并到 Y 轨 ⇒ 接线时只插一个（烧录用 LinkE；
+烧完拔掉它、改插 Type-C 供电）。闸门：`bb_probe` ✓、`bb_precheck` ✓（0 交叉）。

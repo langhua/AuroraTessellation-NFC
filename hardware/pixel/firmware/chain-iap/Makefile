@@ -98,15 +98,34 @@ $(BUILD)/chain-node-006.hex: src/startup.S src/node_boot.c src/link.c src/flashw
 	"$(OBJCOPY)" -O binary $(BUILD)/chain-node-006.elf $(BUILD)/chain-node-006.bin
 	@"$(SIZE)" $(BUILD)/chain-node-006.elf
 
-# ── ⑥ 1010 灯珠电流测试固件 · CH32V006（白/红/绿/蓝 各 2 s 满亮循环）──
+# ── ⑥ 1010 灯珠电流测试固件（白/红/绿/蓝 各 2 s 满亮循环）──
 #   用途：确认新买的 WS2812C-1010「5 mA 版」（白 ≈15 mA vs 普通 ≈60 mA）
-#   ⚠ 会顶掉链上节点固件 ⇒ 测完重烧 build/chain-node-006.hex
-led-test: $(BUILD)/led-test-006.hex
+#     · `led-test-003.hex` = **CH32V003**（4 块老的 003 转接板）→ WCH-LinkUtility 目标 CH32V003
+#     · `led-test-006.hex` = **CH32V006**（节点板）   → 目标 CH32V002/4/5/6/7
+#   ⚠ 会顶掉板上的原固件 ⇒ 测完重烧 build/chain-node.hex / chain-node-006.hex
+led-test: $(BUILD)/led-test-003.hex $(BUILD)/led-test-006.hex
+
+$(BUILD)/led-test-003.hex: src/startup.S src/led_test.c $(WS) $(MB)/ws2812.h ld/ch32v003_node.ld
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_node.ld -Wl,-Map=$(BUILD)/led-test-003.map -o $(BUILD)/led-test-003.elf src/startup.S src/led_test.c $(WS) -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/led-test-003.elf $(BUILD)/led-test-003.hex
+	@"$(SIZE)" $(BUILD)/led-test-003.elf
 
 $(BUILD)/led-test-006.hex: src/startup.S src/led_test.c src006/regs_v006.h $(WS) $(MB)/ws2812.h ld/ch32v006_node.ld
 	$(MKDIR)
 	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_node.ld -Wl,-Map=$(BUILD)/led-test-006.map -o $(BUILD)/led-test-006.elf src/startup.S src/led_test.c $(WS) -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/led-test-006.elf $(BUILD)/led-test-006.hex
 	@"$(SIZE)" $(BUILD)/led-test-006.elf
+
+# ── ⑦ U1 主控固件 · **CH32V006F8U7**（2026-12-25：主控也换成 006 ⇒ 烧录只认 CH32V002/4/5/6/7 一档）──
+#   与 `u1-master.hex` 同一份源码（`master_uart.c`），只换：`-DCHIP_V006` / `-Isrc006` / `ld/ch32v006_node.ld`
+#   外形/脚序与 `CH32V003F4U6` **逐脚相同**（QFN20 drop-in）⇒ 主板图与接线一个字不用改 ✓
+#   ⚠ 上机先验 UART：`PD5`(TX) 115 200 8N1 的位宽应 ≈ 8.68 µs（BRR=69 @8 MHz）；
+#     若量到 ≈2.9 µs（= 24 MHz）⇒ 把 `master_uart.c` 的 `USART1_BRR` 改成 `24000000/115200`
+$(BUILD)/u1-master-006.hex: src/startup.S src/master_uart.c src/link.c src/chain.h src006/regs_v006.h ld/ch32v006_node.ld
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_node.ld -Wl,-Map=$(BUILD)/u1-master-006.map -o $(BUILD)/u1-master-006.elf src/startup.S src/master_uart.c src/link.c -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/u1-master-006.elf $(BUILD)/u1-master-006.hex
+	@"$(SIZE)" $(BUILD)/u1-master-006.elf
 
 .PHONY: all clean led-test

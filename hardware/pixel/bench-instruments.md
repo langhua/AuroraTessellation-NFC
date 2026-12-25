@@ -4005,3 +4005,22 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
   ① 逻辑分析仪看 `PC6`（LED_DIN）—— 有脉冲而灯不亮 ⇒ 灯坏；无脉冲 ⇒ 006 的 `PC6` 坏。
   ② 示波器看 `RC` 节点随场动否 —— 动而读数固定满码/0 ⇒ `PD6`/`PD5` 坏；不动 ⇒ 外围 `R1`/`D4`/`C1`/`C2`。
   ③ 两者都坏 ⇒ 换 006；**装齐纳之前别再拿别的板贴死手机**（另外两颗也在同一档被打过）。
+
+★★ **2026-12-25 晚 —— 主控换 006 ＋ 1010 电流测试台架（`pixel-led-test-breadboard.fzz`）**
+
+- **主控 U1 也换 `CH32V006F8U7`**（QFN20 与 `CH32V003F4U6` 逐脚同 ⇒ 转接板不动）⇒ 烧录只认
+  **CH32V002/4/5/6/7** 一档（不再分 003/006，免得选错）⇒ 固件 **`u1-master-006.hex`**
+  （同一份 `master_uart.c`，只换 `-DCHIP_V006` ＋ `ld/ch32v006_node.ld`）。上机先验 `USART1` 位宽
+  （`PD5`：应 ≈8.68 µs；若 ≈2.9 µs ⇒ `BRR` 改 208）。
+  图：`pixel-main-breadboard.fzz`（`build_main_bb.py` 的 `U1_MODULE`）＋
+  `pixel-main1node-breadboard.fzz`（`swap_master_u1_006.py` 就地换件，保住 `LINK2`/`LA1`/`W_CABLE`）。
+- **4 块剩下的 003 转接板 → 1010 电流测试台架**：`pixel-led-test-breadboard.fzz`
+  （判据 `pixel_led_test_nets.py`、生成器 `build_led_test_bb.py`、预览 `..._preview.png`）。
+  `U1` 003 转接板烧 `led-test-003.hex`（白→红→绿→蓝 各 2 s）｜`LED1` 1010｜`J2` = **电流口**
+  （LED 的 VDD 只从它取电：拔跳线串 mA 表 = 量灯自己，或跨 1 Ω：1 mV = 1 mA）｜
+  **`USB1` = Type-C 4P 转接板**（丝印 `VCC D- D+ GND`，`pin5J…pin8J`）= **5 V 供电**（烧完拔 LinkE
+  就靠它 ✓）｜`LINK1` = WCH-LinkE-V（只烧录用：`DIO→U1.PD1`、`GND→Z`、`5V0→Y`）。
+  ⚠ **5 V 只能一个来源**（`USB1` 与 `LINK1.5V0` 都并到 Y 轨 ⇒ 插一个）。
+  闸门：`bb_probe` ✓ 5/5 网｜`bb_precheck` ✓（0 交叉｜27 孔）｜`render_bb` ✓
+- ⚠ 工具坑：`bb_route4` 只写「导线↔孔」回指（把板件那份的「脚↔孔」清空了 ✗）⇒ `bb_precheck` ⑧ 会红；
+  生成器里补了一步 `sync_board_mirror()`（从各件 `<connect … breadboardbreadboard>` 把那一半写回板子）✓

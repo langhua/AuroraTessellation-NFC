@@ -9648,3 +9648,29 @@ F2 换**普通 LED ＋ 串阻**做 A/B（看"能亮的最小距离"）⇒ F3 按
 
 ⚠ 只装 **`BR+` 侧**（`5V` 轨标称 5.05 V，装轨侧会一直导）；`D4`/`D5` 不动。
 ⚠ 350 mW 只够**手机/RC522 级**（平均亚 mW）；要顶 1 W 级读头得换 1 W 档或 `TL431`+PNP（§7 表）。
+
+#### 9j. 1010 灯珠电流测试台架（2026-12-25 晚）＋ 主控也换成 006
+
+**① 主控换 006**（用户：「把主控也换成 006，以免烧录时犯之前的芯片选错」）：
+
+- 主控 `U1` 从 `CH32V003F4U6` → **`CH32V006F8U7`**（QFN20，**逐脚 pin-compatible** ⇒ 转接板/接线不动）
+- 固件：**`firmware/chain-iap/build/u1-master-006.hex`**（同一份 `master_uart.c`，只换 `-DCHIP_V006`
+  ＋ `ld/ch32v006_node.ld`）⇒ **烧录只认 CH32V002/4/5/6/7 一档**（节点 / 主控 / 都不再选 CH32V003）✓
+- 图：`pixel-main-breadboard.fzz`（`build_main_bb.py` 的 `U1_MODULE`）/ `pixel-main1node-breadboard.fzz`
+  （用 `swap_master_u1_006.py` 就地换件，保留 `LINK2`/`LA1`/`W_CABLE` 那几手）都已换 ✓
+- 上机先验 `USART1` 位宽（`PD5`：应 ≈8.68 µs；若 2.9 µs ⇒ `BRR` 改 208）—— `chain-iap` §11.16
+
+**② 4 块剩下的 003 转接板 → 1010 电流测试台架**（图 `pixel-led-test-breadboard.fzz`｜预览
+`pixel-led-test-breadboard_preview.png`｜判据 `pixel_led_test_nets.py`｜生成器 `build_led_test_bb.py`）：
+
+| 位号 | 件 / 落孔 | 干什么 |
+|---|---|---|
+| `U1` | `CH32V003F4U6` 转接板（col 10…19）| 烧 **`led-test-003.hex`**（白→红→绿→蓝 各 2 s 满亮循环）|
+| `LED1` | `WS2812B-1010`（col 24/26）| 被测灯（`DI←PC6`、`DO` 空着）|
+| `USB1` | **Type-C 4P 转接板**（`PinHeader-1x4`，丝印 **`VCC D- D+ GND`**，`pin5J…pin8J`）| **5 V 供电**：VCC→Y 轨、GND→Z 轨 ⇒ **烧完拔 LinkE 就靠它** ✓ |
+| `J2` | `PinHeader-1x2`（`pin30J`/`pin31J`）| **电流口**：LED 的 VDD 只从它取电 ⇒ 拔掉跳线串**万用表 mA 档**（量灯自己、不含 MCU 2–3 mA）；或跨 **1 Ω**（1 mV = 1 mA）|
+| `LINK1` | `WCH-LinkE-V`（竖插，`pin40F…44F`）| **只烧录用**：`DIO→U1.PD1`、`GND→Z`、`5V0→Y` |
+
+读数：白段 **≈15 mA = `WS2812C-1010` 5 mA 版** ／ **≈60 mA = 普通档**；红段（单通道）5 vs 12–20 mA
+⇒ 顺带看出通道接反 ✓。⚠ **5 V 只能一个来源**（`USB1` 的 VCC 与 `LINK1.5V0` 都并到 Y 轨 ⇒ 插一个）。
+闸门：`bb_probe` ✓（5/5 网）｜`bb_precheck` ✓（0 交叉，27 孔）。细节：`firmware/chain-iap/README.md` §11.15–§11.17。

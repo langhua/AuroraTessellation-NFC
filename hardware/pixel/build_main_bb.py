@@ -3,7 +3,7 @@ r"""**主板**面包板图 —— `pixel-main-breadboard.fzz`（= 主控 + 配�
 
 ★ 2026-12-19 用户定：「下一步做啥？搭主板吧，当前的 `pixel-master-breadboard.fzz` ＋ 1.9 寸屏幕」
 ⇒ 就是把 [`pixel-master-breadboard.fzz`](pixel-master-breadboard.fzz) 那张（`U2` nanoCH32V203 →
-`U1` CH32V003 线驱动 → `J3` 链首）**加上 1.9″ 屏**（`LCD1` = 库件 `TFTSPI1.9in`，ST7789 170×320）。
+`U1` CH32V006 线驱动 → `J3` 链首）**加上 1.9″ 屏**（`LCD1` = 库件 `TFTSPI1.9in`，ST7789 170×320）。
 
 ★★ 2026-12-20 用户手改摆位（[`pixel-main-breadboard_byHand.fzz`](pixel-main-breadboard_byHand.fzz)）：
 **nano 挪到最左边**（USB-C 口在左边，上一版的摆法屏本体正好把 USB 口挡住 ✗）、**屏挪到中间
@@ -15,7 +15,7 @@ cols 24…31**、**U1 上移一行**（脚 row H / row D）；接线只画了一
 |---|---|---|
 | `U2` nanoCH32V203 | **上排 20 只脚插进 `1C…20C`**（col 1 起）| 本体（y=119.3…225.6）往**下**盖住 cols 1…20 的 row C/B/A ＋ 下轨；row D 只剩 2.3 单位（贴着本体边沿）⇒ 上排每根信号从**同列 row E** 引（`8E…14E`、`19E`）|
 | `LCD1` `TFTSPI1.9in` | **脚在 `24F…31F`**（`connector0…7` 左→右）| GND/VCC/SCL/SDA/RES/DC/CS/BLK；本体往**下**甩到板外（盒子 y=75.3…295）⇒ 导线只能插本体上沿**以上**那 4 行 `G/H/I/J` ✓ |
-| `U1` CH32V003 转接板 | col 35…44，**上排脚 row H、下排脚 row D** | 比上一版上移一行 ⇒ VDD/VSS 在 `39H/41H`、PD2/PD5/PD6 在 `40D/43D/44D` |
+| `U1` CH32V006 转接板 | col 35…44，**上排脚 row H、下排脚 row D** | 比上一版上移一行 ⇒ VDD/VSS 在 `39H/41H`、PD2/PD5/PD6 在 `40D/43D/44D` |
 | `J1`/`J2`、`J3` | col 46/47、48/49、51/52/53（row F）| 不变 ✓ |
 
 供电（4 根，用户手画的形状，沿用）：
@@ -70,6 +70,7 @@ LCD_HOLES = ["pin%dF" % (LCD_COL0 + i) for i in range(8)]
 
 U1_COL0 = 35
 U1_ROW_TOP, U1_ROW_BOT = "H", "D"              # ★ 用户手改：上移一行（G/C ⇒ H/D）
+U1_MODULE = "CH32V006F8U7"                     # ★ 2026-12-25：主控也换成 006（QFN20，与 003F4U6 逐脚同）
 NANO_COL0 = 1                                  # ★ 用户手改：nano 上排 20 只脚插 col 1…20（row C）
 NANO_XY = (9.0 * NANO_COL0 - 6.7, 126.0 - 6.7)  # ⇒ connector22 正好落 pin1C（公差 0.04 ✓）
 J1_COL, J2_COL, J3_COL = 46, 48, 51
@@ -150,7 +151,7 @@ BENT_H2H = [
 ]
 
 NOTES = [
-    "★ 主板（2026-12-20 用户手改摆位）：U2 nanoCH32V203 挪到最左（上排插 1C…20C）→ U1 CH32V003 → J3 链首；外加 1.9 寸屏 LCD1",
+    "★ 主板（2026-12-20 用户手改摆位）：U2 nanoCH32V203 挪到最左（上排插 1C…20C）→ U1 CH32V006（2026-12-25 从 003 换成 006）→ J3 链首；外加 1.9 寸屏 LCD1",
     "① 屏 LCD1（TFTSPI1.9in，ST7789 170x320）脚插 row F 的 col 24…31（左→右 GND VCC SCL SDA RES DC CS BLK）；导线插同列 row G…J（本体上沿 75.3 以上）",
     "② 屏 GND（24J）→ 24Z 进 Z 轨（黑）；屏 VCC（25G）→ 19E = U2 的 VDD_VIO_1（3.3 V，黄线；别接 5V 的那根红的）",
     "③ 屏 6 根信号（SPI1，用户选 A）：SCK→PA5(14) MOSI→PA7(16) RES→PA4(13) DC→PA3(12) CS→PA2(11) BLK→PA1(10)；从同列 row E 的孔引",
@@ -180,13 +181,19 @@ def adapter_pin_hole(col0, conn_idx):
 
 
 def adapter_block_hd(src, title, mi, col0):
-    """CH32V003 转接板实例（20 只脚各插一颗孔 ✓）—— `B1.adapter_block` 的 H/D 版（上移一行）。"""
+    """↑ **CH32V006F8U7** 转接板实例（20 只脚各插一颗孔 ✓）—— `B1.adapter_block` 的 H/D 版（上移一行）。
+
+    ★ 2026-12-25 用户：**主控也换成 006**（烧录只认 CH32V002/4/5/6/7 一档，免得选错芯片）。
+      `CH32V006F8U7`（QFN20）与 `CH32V003F4U6` **逐脚 pin-compatible**（转接板、脚序、锚点全同）
+      ⇒ 只要把实例里的 `moduleIdRef` / `path` / `part number` 换成 006（`reuse_block` 照抄的是 115 的
+      003 块 ⇒ 这里做一次字符串替换 ✓），孔位/导线**一个都不动** ✓"""
     x, y = B1.SRC_ADAPTER_XY
     dx = 9.0 * (col0 - B1.SRC_ADAPTER_COL0)
     conns = [B1.conn_block("connector%d" % i, "breadboard", adapter_pin_hole(col0, i))
              for i in range(20)]
-    return B1.reuse_block(src, title, mi,
-                          (x + dx + B1.BOFF[0], y - 9.0 + B1.BOFF[1]), conns)
+    blk = B1.reuse_block(src, title, mi,
+                         (x + dx + B1.BOFF[0], y - 9.0 + B1.BOFF[1]), conns)
+    return blk.replace("CH32V003F4U6", U1_MODULE)
 
 
 def lcd_instance(xy, holes):
@@ -242,7 +249,7 @@ def main():
     def plug(hole, cid, mi, layer):
         peers.setdefault(hole, []).append((cid, mi, layer))
 
-    # ── U1：CH32V003 转接板（上排 row H、下排 row D）──────────────────────────────
+    # ── U1：CH32V006（QFN20，与 003 逐脚同）转接板（上排 row H、下排 row D）──────────
     parts.append(adapter_block_hd(blocks["U1"], "U1", MI["U1"], U1_COL0))
     for i in range(20):
         plug(adapter_pin_hole(U1_COL0, i), "connector%d" % i, MI["U1"], "breadboard")
@@ -357,8 +364,8 @@ def main():
     body = (head + "\n" + B1.board_block(peers) + "".join(parts) + "".join(wires)
             + "\n    </instances>\n</module>\n")
 
-    keep = ("CH32V003F4U6",)
-    embed = ("CH32V203C8T6", "PinHeader-1x2", "SH-1.0-3P-V")
+    keep = ()                                   # ★ 2026-12-25：U1 换 006 ⇒ 115 里那份 003 件文件不再拷
+    embed = ("CH32V006F8U7", "CH32V203C8T6", "PinHeader-1x2", "SH-1.0-3P-V")
     part_files = []
     for mod in embed:
         newpart = TOOLS.parent / "svg" / mod
