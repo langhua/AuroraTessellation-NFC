@@ -9667,7 +9667,7 @@ F2 换**普通 LED ＋ 串阻**做 A/B（看"能亮的最小距离"）⇒ F3 按
 |---|---|---|
 | `U1` | `CH32V003F4U6` 转接板（col 10…19）| 烧 **`led-test-003.hex`**（白→红→绿→蓝 各 2 s 满亮循环）|
 | `LED1` | `WS2812B-1010`（col 24/26）| 被测灯（`DI←PC6`、`DO` 空着）|
-| `USB1` | **Type-C 4P 转接板**（`PinHeader-1x4`，丝印 **`VCC D- D+ GND`**，`pin5J…pin8J`）| **5 V 供电**：VCC→Y 轨、GND→Z 轨 ⇒ **烧完拔 LinkE 就靠它** ✓ |
+| `USB1` | **`TypeC-4P-Adapter` 库件**（Type-C 母座转接板，丝印 **`VCC D- D+ GND`**，`pin3F…pin6F`）| **5 V 供电**：VCC→Y 轨、GND→Z 轨 ⇒ **烧完拔 LinkE 就靠它** ✓ |
 | `J2` | `PinHeader-1x2`（`pin30J`/`pin31J`）| **电流口**：LED 的 VDD 只从它取电 ⇒ 拔掉跳线串**万用表 mA 档**（量灯自己、不含 MCU 2–3 mA）；或跨 **1 Ω**（1 mV = 1 mA）|
 | `LINK1` | `WCH-LinkE-V`（竖插，`pin40F…44F`）| **只烧录用**：`DIO→U1.PD1`、`GND→Z`、`5V0→Y` |
 

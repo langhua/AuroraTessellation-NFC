@@ -1658,7 +1658,7 @@ vs **≈60 mA**（普通 12–20 mA/通道，＝本仓那颗 `WS2812B-1010` 的�
 |---|---|---|
 | `U1` CH32V003F4U6 转接板 | col 10…19（row G / row C）| 烧 `led-test-003.hex`；`PC6(12C) → LED1.DI` |
 | `LED1` WS2812B-1010 | `24F`(DO) `24E`(GND) `26E`(DI) `26F`(VDD) | 被测灯 |
-| `USB1` Type-C 4P 转接板（`PinHeader-1x4`，丝印 `VCC D- D+ GND`）| `pin5J…pin8J` | **5 V 供电**：VCC→Y 轨、GND→Z 轨；`D-/D+` 空着。**烧完拔 LinkE 就靠它** |
+| `USB1` **`TypeC-4P-Adapter` 库件**（Type-C 母座转接板，丝印 `VCC D- D+ GND`）| `pin3F…pin6F` | **5 V 供电**：VCC→Y 轨、GND→Z 轨；`D-/D+` 空着。**烧完拔 LinkE 就靠它**（4 孔离板上沿 2 mm ⇒ 板身朝下盖、上面 4 颗空孔还能插线）|
 | `J2` PinHeader-1x2 | `pin30J`(#1=LED 的 VDD) `pin31J`(#2=5V) | **电流口**：插跳线=正常；拔掉串 mA 表；或跨 1 Ω 看 mV |
 | `LINK1` WCH-LinkE-V（竖插）| `pin40F…pin44F` | 烧录用：`DIO→U1.PD1`、`GND→Z`、`5V0→Y` |
 

@@ -3,7 +3,8 @@ r"""**1010 灯珠电流测试台架**的面包板图 —— `pixel-led-test-brea
 
 ★ 2026-12-25 用户：「4 个 003 转接板，可以用来测试 LED 电流」＋「请把测试 LED 电流画成面包板」
   ＋「面包板上加一个 USB 插头吧？烧录好以后，就不用 linke 了」⇒ 加 **USB1 = Type-C 4P 转接板**
-  （丝印 `VCC D- D+ GND`，出处 = 用户 2026-12-25 给的 YVZD 原正达 商品页图）供 5 V。
+  （丝印 `VCC D- D+ GND`，出处 = 用户 2026-12-25 给的 YVZD 原正达 商品页图）供 5 V；
+  **已做成库件 `TypeC-4P-Adapter`**（fritzing-parts-langhua，4 视图齐 ✓）。
   ⇒ 一块剩下的 **`CH32V003F4U6` 转接板**（节点换 006 之后剩的 4 块之一）烧 `led-test-003.hex`
   （白→红→绿→蓝 各 2 s 满亮循环）＋ 一颗 `1010` ＋ 一个**电流口**，用来确认到货的
   `WS2812C-1010` 是不是「5 mA 版」（白 ≈15 mA vs 普通 ≈60 mA）。
@@ -11,7 +12,7 @@ r"""**1010 灯珠电流测试台架**的面包板图 —— `pixel-led-test-brea
 拓扑（5 张网 —— 判据 `pixel_led_test_nets.py` ✓）：
 
 ```
-  USB1 = Type-C 4P 转接板（VCC D- D+ GND）→ VCC 进 Y 轨、GND 进 Z 轨（烧完拔 LinkE 就靠它供电）
+  USB1 = TypeC-4P-Adapter（库件 ✓）→ VCC 进 Y 轨、GND 进 Z 轨（烧完拔 LinkE 就靠它供电）
   LINK1 = WCH-LinkE-V（竖插）= 烧 led-test-003.hex：5V0→Y、GND→Z、DIO→U1.PD1(SWIO)
         ⚠ 5 V 只能一个来源：USB1 与 LINK1.5V0 都并到 Y 轨 ⇒ 接线时只插一个
   U1 = CH32V003F4U6（20 脚转接板，col 10..19）
@@ -29,7 +30,7 @@ r"""**1010 灯珠电流测试台架**的面包板图 —— `pixel-led-test-brea
 |---|---|---|
 | `U1` 转接板 | col 10…19：**上排 row G**（conn0→G19 … conn9→G10）／**下排 row C**（conn10→C10 … conn19→C19）| 转接板本体盖住 G…C ⇒ 能插线的只有上半条 `J/I/H` 与下半条 `B/A` ✓ |
 | `LED1` | `24F`(DO) `24E`(GND) `26E`(DI) `26F`(VDD) | 与 `pixel-chain-iap-breadboard1` 同一个 `led_block` 摆法 ✓ |
-| `USB1` | `pin5J`(#1=VCC) `pin6J`(#2=D-) `pin7J`(#3=D+) `pin8J`(#4=GND) | Type-C 4P 转接板（丝印 `VCC D- D+ GND`），横插（转 90°）；`D-/D+` 空着 |
+| `USB1` | `pin3F`(VCC) `pin4F`(D-) `pin5F`(D+) `pin6F`(GND) | **`TypeC-4P-Adapter` 库件**（13.6×11.7 mm，Type-C 母座 ＋ 4 孔 2.54 mm）；孔排离板上沿 2 mm ⇒ 板身朝下盖 ⇒ 同 bus 的 row J/I/H/G 空孔仍可插线 ✓；`D-/D+` 空着 |
 | `J2` | `pin30J`(#1=LED_VDD) `pin31J`(#2=5V) | 横插；`#2` 直上 31Y、`#1` 沿 row J 回 `26J`（LED 的 VDD 那条）|
 | `LINK1` | `pin40F…pin44F` = `5V0 3V3 GND DIO CLK` | 竖插版库件 ✓（同 `pixel-chain-iap-breadboard1`）|
 
@@ -70,7 +71,8 @@ MI_WIRE_DUMMY = 90026100
 # ── 摆位 ────────────────────────────────────────────────────────────────────────
 U1_COL0 = 10                      # 转接板 col 10…19（上排 row G、下排 row C）
 LED_COL0 = 24                     # 灯：col 24（DO/GND）＋ col 26（DI/VDD）
-USB1_COL, J2_COL = 5, 30          # USB1 = Type-C 4P 转接板（4 脚横插）、J2 = 2P（横插），落 row J
+USB1_COL0, USB1_ROW = 3, "F"      # USB1 = TypeC-4P-Adapter：4 孔落 row F 的 col 3…6（板身往下盖）
+J2_COL = 30                       # J2 = 电流口（PinHeader-1x2，横插，落 row J）
 HDR_ROW = "J"
 LINK_COL0 = 40                    # WCH-LinkE-V：落 row F 的 col 40..44（5V0 3V3 GND DIO CLK）
 
@@ -82,7 +84,7 @@ NOTES = [
     "④ 想用示波器：J2 两脚跨一只 1 Ω → 1 mV = 1 mA（白 ≈15 mV＝5 mA 版 ／ ≈60 mV＝普通档）；万用表 mV 档也能读",
     "⑤ 判据：白段（3 通道满亮）≈ 15 mA ＝ WS2812C-1010 小电流版；≈ 60 mA ＝ 普通 12–20 mA/通道（板上那颗 WS2812B-1010）",
     "⑥ 红段（单通道）差得更开：5 mA vs 12–20 mA，顺便看得出三个通道有没有接反",
-    "⑦ USB1 = Type-C 4P 转接板（丝印 VCC D- D+ GND，落 pin5J…pin8J）：VCC→Y 轨、GND→Z 轨，D-/D+ 空着 → 烧完拔 LinkE 就靠它供 5 V",
+    "⑦ USB1 = TypeC-4P-Adapter 库件（Type-C 母座转接板，丝印 VCC D- D+ GND，4 孔落 pin3F…pin6F）：VCC→Y 轨、GND→Z 轨，D-/D+ 空着 → 烧完拔 LinkE 就靠它供 5 V",
     "⑧ LINK1 = WCH-LinkE-V 竖插（只烧录用）：5V0→Y、GND→Z、DIO→U1.PD1(SWIO) —— 5 V 只能一个来源：插 USB1 时把 5V0 拔掉（反之亦然）",
     "⑨ 烧录：WCH-LinkUtility → 目标 CH32V003 → build/led-test-003.hex；烧完拔 LinkE、插 Type-C 就能看灯测电流",
 ]
@@ -90,6 +92,10 @@ NOTES = [
 
 def num(v):
     return B1.num(v)
+
+
+def hole_xy(hid):
+    return B1.hole_xy(hid)
 
 
 def hdr_transform(module, col, n, row=HDR_ROW):
@@ -187,16 +193,31 @@ def main():
     for i, h in enumerate(B1.led_holes(LED_COL0)):
         plug(h, "connector%d" % i, MI["LED1"], "breadboard")
 
-    # ③ USB1 = Type-C 4P 转接板（4 脚横插，丝印 VCC D- D+ GND ⇒ pin5J…pin8J）
-    #    J2 = 电流口（2P，横插）；两者都落 row J
-    for ttl, module, col, n in (("USB1", "PinHeader-1x4", USB1_COL, 4),
-                                ("J2", "PinHeader-1x2", J2_COL, 2)):
-        tf, holes = hdr_transform(module, col, n)
-        parts.append(BM.lib_part(module, ttl, MI[ttl], (0.0, 0.0),
-                                 [("connector%d" % k, h) for k, h in enumerate(holes)],
-                                 transform=tf))
-        for k, h in enumerate(holes):
-            plug(h, "connector%d" % k, MI[ttl], "breadboard")
+    # ③ USB1 = **`TypeC-4P-Adapter`**（库件，2026-12-25 新做 ✓）：4 个孔落 row F 的 col 3…6
+    #    （丝印 VCC D- D+ GND ⇒ connector0…3）；4 个孔离板子上沿 2 mm ⇒ 板身朝孔排**下方**伸
+    #    ⇒ 同一条 bus 上面那 4 颗空孔（row J/I/H/G）还能插线 ✓
+    #    J2 = 电流口（PinHeader-1x2，横插，落 row J）
+    anc_ub = BM.anchors("TypeC-4P-Adapter")
+    ub_holes = ["pin%d%s" % (USB1_COL0 + k, USB1_ROW) for k in range(4)]
+    x0, y0 = hole_xy(ub_holes[0])
+    ub_xy = (x0 - anc_ub["connector0"][0], y0 - anc_ub["connector0"][1])
+    for k, h in enumerate(ub_holes):                       # 逐只脚自检：都落到声明的那颗孔 ✓
+        ax, ay = anc_ub["connector%d" % k]
+        want = hole_xy(h)
+        if abs(ub_xy[0] + ax - want[0]) > 0.6 or abs(ub_xy[1] + ay - want[1]) > 0.6:
+            raise SystemExit("✗ USB1.connector%d 落不到 %s（算得 %s）"
+                             % (k, h, (ub_xy[0] + ax, ub_xy[1] + ay)))
+    parts.append(BM.lib_part("TypeC-4P-Adapter", "USB1", MI["USB1"], ub_xy,
+                             [("connector%d" % k, h) for k, h in enumerate(ub_holes)]))
+    for k, h in enumerate(ub_holes):
+        plug(h, "connector%d" % k, MI["USB1"], "breadboard")
+
+    tf, j2_holes = hdr_transform("PinHeader-1x2", J2_COL, 2)
+    parts.append(BM.lib_part("PinHeader-1x2", "J2", MI["J2"], (0.0, 0.0),
+                             [("connector%d" % k, h) for k, h in enumerate(j2_holes)],
+                             transform=tf))
+    for k, h in enumerate(j2_holes):
+        plug(h, "connector%d" % k, MI["J2"], "breadboard")
 
     # ④ LINK1：WCH-LinkE-V（竖插版）
     parts.append(B1.linke_block(blocks["LINK1"], "LINK1", MI["LINK1"]))
@@ -217,7 +238,7 @@ def main():
             + "\n    </instances>\n</module>\n")
 
     keep = ("CH32V003F4U6", "WS2812B_1010_1")
-    embed = [B1.LINKE_MODULE, "PinHeader-1x2", "PinHeader-1x4"]
+    embed = [B1.LINKE_MODULE, "PinHeader-1x2", "TypeC-4P-Adapter"]
     part_files = []
     for mod in embed:
         d = TOOLS.parent / "svg" / mod
@@ -242,9 +263,15 @@ def main():
     print("摆位完成 ⇒ %s（件 %d 个｜用到的孔 %d 颗）" % (BUILD.name, len(parts) + 1, len(peers)))
 
     # ── 导线：交给 bb_route4（唯一实现 ✓）────────────────────────────────────────
+    # ★ `PP_NORAIL=1`：**不许用对侧轨（下轨 X/W）** —— 本图开对侧轨时布线器会把 5 V 的
+    #   「干线」选成 `pin31F→pin31W`（比接上轨短 17.8 mm），可那根竖直的会**压过 `SWIO` 那条
+    #   斜线**（实测 `(279,81)-(279,180)` × `(207,144)-(387,45)`）⇒ 交集 1 ✗；
+    #   关掉对侧轨后 **交集 0** ✓（代价：总长 283 → 342 mm，按「交集是头号指标」取这个 ✓）
+    env = dict(os.environ, PP_NORAIL="1")
     cmd = [sys.executable, "-X", "utf8", "-W", "ignore", str(TOOLS / "bb_route4.py"),
            str(BUILD), str(ROUTED), "--nets=%s" % (HERE / "pixel_led_test_nets.py")]
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         env=env)
     tail = [ln for ln in ((res.stdout or "") + (res.stderr or "")).splitlines() if ln.strip()][-12:]
     print("bb_route4:", "\n   ".join(tail))
     if res.returncode != 0 or not ROUTED.exists():

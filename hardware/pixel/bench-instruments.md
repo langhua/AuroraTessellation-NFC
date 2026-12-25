@@ -4018,7 +4018,7 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
   （判据 `pixel_led_test_nets.py`、生成器 `build_led_test_bb.py`、预览 `..._preview.png`）。
   `U1` 003 转接板烧 `led-test-003.hex`（白→红→绿→蓝 各 2 s）｜`LED1` 1010｜`J2` = **电流口**
   （LED 的 VDD 只从它取电：拔跳线串 mA 表 = 量灯自己，或跨 1 Ω：1 mV = 1 mA）｜
-  **`USB1` = Type-C 4P 转接板**（丝印 `VCC D- D+ GND`，`pin5J…pin8J`）= **5 V 供电**（烧完拔 LinkE
+  **`USB1` = TypeC-4P-Adapter 库件**（Type-C 母座转接板，丝印 `VCC D- D+ GND`，`pin3F…pin6F`）= **5 V 供电**（烧完拔 LinkE
   就靠它 ✓）｜`LINK1` = WCH-LinkE-V（只烧录用：`DIO→U1.PD1`、`GND→Z`、`5V0→Y`）。
   ⚠ **5 V 只能一个来源**（`USB1` 与 `LINK1.5V0` 都并到 Y 轨 ⇒ 插一个）。
   闸门：`bb_probe` ✓ 5/5 网｜`bb_precheck` ✓（0 交叉｜27 孔）｜`render_bb` ✓

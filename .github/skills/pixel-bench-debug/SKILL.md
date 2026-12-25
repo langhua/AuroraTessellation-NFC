@@ -55,6 +55,7 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
 ② **专用面包板 `pixel-led-test-breadboard.fzz`**（`U1` 003 转接板 ＋ `USB1` Type-C 供电 ＋ `J2` 电流口），
 烧 `led-test-003.hex`（白→红→绿→蓝 各 2 s 满亮循环）：**J2 插跳线=正常；拔掉跨 mA 表** = 量灯自己
 （≈15 mA vs ≈60 mA）；或跨 1 Ω 看 mV（1 mV = 1 mA）。⚠ 5 V 只插一个来源（USB1 或 LinkE 的 5V0）。
+`USB1` 用的是库件 **`TypeC-4P-Adapter`**（`fritzing-parts-langhua`，`pin3F…pin6F` = VCC D- D+ GND）。
 
 ```
 hardware/pixel/firmware/chain-iap/build.bat build/chain-node-006.hex build/u1-master-006.hex build/led-test-003.hex
@@ -66,3 +67,12 @@ hardware/pixel/firmware/main-mcu/build.bat
 - `hardware/pixel/ch32v006-migration.md` §10.x —— 每次抓包的结论（§10.8 nibble 根因、§10.12/13 多节点、§10.14 3 节点通、§10.16 稳定性）
 - `hardware/pixel/firmware/chain-iap/README.md` §11.12 / §11.14 —— 多节点判据与 2026-12-25 时序修
 - `hardware/pixel/firmware/main-mcu/README.md` —— 屏（标题带 / 自适应布局 / 年龄帧）
+
+## 6. 面包板图的坑（2026-12-25 踩到）
+
+- **`bb_precheck` ⑤「一 bus 一网」只看插孔的脚** ⇒ **导线端点**落在别人的 bus 上（= 实物短接）它不报 ✗。
+  要自己核：union-find 时 ① 板孔按 `breadboard2.fzp` 的 `<bus>` 合并、② **导线自身两端要 union**、
+  ③ `fzz` 里的 `connect` 双向都要走 —— 否则会算成「每条网 4 片」，那是自己工具的 bug（不是图断了）。
+  核对点：5 张网各 1 片、互不短接；`U1.connector20`（转接板多出来的 GND 脚）本来就并在 GND 网里 ✓。
+- `bb_route4` 换件后常会**长 1 处交叉**：本图给 builder 传 `PP_NORAIL=1`（禁用对侧轨 X/W）就变 0 交叉
+  （代价总长 283 → 342 mm；判据里「交集优先于长度」）。
