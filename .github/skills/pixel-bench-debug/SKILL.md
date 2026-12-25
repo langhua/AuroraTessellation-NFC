@@ -42,6 +42,12 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
 | 主控 U1（CH32V003）| WCH-LinkUtility → **CH32V003**（别选 CH32V002/4/5/6/7！）| `firmware/chain-iap/build/u1-master.hex` |
 | 节点（CH32V006F8U7）| WCH-LinkUtility → **CH32V002/4/5/6/7** | `firmware/chain-iap/build/chain-node-006.hex` |
 | 屏 U2（CH32V203）| WCHISPTool → CH32V203 / **USB**（按 BOOT+RST）| `firmware/main-mcu/build/main-mcu.hex` |
+| 灯珠电流测试（临时，顶掉节点固件）| WCH-LinkUtility → **CH32V002/4/5/6/7** | `firmware/chain-iap/build/led-test-006.hex`（`build.bat led-test`）|
+
+**1010 是不是「5 mA 版」**（`WS2812C-1010`）：1010 无丝印 ⇒ 量白（3 通道满亮）电流 —— **≈15 mA = 5 mA 版**、
+**≈60 mA = 普通档**（单通道红：5 vs 12–20 mA，差得更开）。两种量法：① 不改固件 ——
+`chain-node-006` 上电自带 **600 ms 全白白闪**，电源串 1 Ω 看台阶（≈18 mV vs ≈62 mV，要 5 V 供电）；
+② `led-test-006.hex`（**白→红→绿→蓝 各 2 s 满亮循环**，万用表 mA 档慢读，测完重烧 006）。
 
 ```
 hardware/pixel/firmware/chain-iap/build.bat build/chain-node-006.hex build/u1-master.hex

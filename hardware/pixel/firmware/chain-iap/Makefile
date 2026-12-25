@@ -11,6 +11,7 @@
 #   u1-master.hex      ★ U1 主板固件（读数版）：链主控 ＋ USART1 给 U2 推 64 字节读数
 #   chain-app.hex      应用，链接在 APP_BASE(0x1800) —— **不用烧**：它在 master 里，由 IAP 写进节点
 #   chain-app.bin      上一条的二进制（tools/bin2h.py 拿它生成 build/app_img.h）
+#   led-test-006.hex   1010 灯珠电流测试（白/红/绿/蓝 各 2 s 满亮循环）—— 只有 `make led-test` 才编
 
 BUILD  := build
 
@@ -97,4 +98,15 @@ $(BUILD)/chain-node-006.hex: src/startup.S src/node_boot.c src/link.c src/flashw
 	"$(OBJCOPY)" -O binary $(BUILD)/chain-node-006.elf $(BUILD)/chain-node-006.bin
 	@"$(SIZE)" $(BUILD)/chain-node-006.elf
 
-.PHONY: all clean
+# ── ⑥ 1010 灯珠电流测试固件 · CH32V006（白/红/绿/蓝 各 2 s 满亮循环）──
+#   用途：确认新买的 WS2812C-1010「5 mA 版」（白 ≈15 mA vs 普通 ≈60 mA）
+#   ⚠ 会顶掉链上节点固件 ⇒ 测完重烧 build/chain-node-006.hex
+led-test: $(BUILD)/led-test-006.hex
+
+$(BUILD)/led-test-006.hex: src/startup.S src/led_test.c src006/regs_v006.h $(WS) $(MB)/ws2812.h ld/ch32v006_node.ld
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_node.ld -Wl,-Map=$(BUILD)/led-test-006.map -o $(BUILD)/led-test-006.elf src/startup.S src/led_test.c $(WS) -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/led-test-006.elf $(BUILD)/led-test-006.hex
+	@"$(SIZE)" $(BUILD)/led-test-006.elf
+
+.PHONY: all clean led-test
