@@ -710,3 +710,5 @@ py -X utf8 bench_decode.py _work\la\iap-master1node006-10.sr --proto chain --cha
 「下游低 ⇒ 接力」级联把 CH0 拉低（≥2.2 ms ⇒ 被当成 mark）。真再复现就抓 4 通道包看。
 
 ✅ 2026-12-25 10:33 用户烧完 u1-master.hex (7324 B) + main-mcu.hex：**屏正确显示 3 格** ✓
+
+✅ 2026-12-25 上午 用户确认：**无源 RC522 发 13.56 MHz 时节点灯亮**（照片里那颗橙黄灯）—— 从 003 换 006 的初衷（无源场强能看到并点灯）达成 ✓
