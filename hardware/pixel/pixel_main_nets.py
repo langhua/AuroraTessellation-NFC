@@ -11,8 +11,10 @@ r"""**主板**（主控 ＋ 配电 ＋ 1.9″ 屏）的项目数据 —— `bb_p
    5 V 轨 ────┼── J2 (2P) = 5 V 输出 #2
               └── J3 (SH-1.0-3P-V) 链首 = 5V / GND / DATA
   U2 nanoCH32V203（★ 最左，上排 20 只脚插 1C…20C）：5V 由它自己的 USB-C 进来；USART1 接 U1
-  U1 CH32V003F4U6（20 脚转接板，跑 chain-master.hex = 5 V 线驱动；上排 row H / 下排 row D）
+  U1 CH32V006F8P7（**TSSOP20**，20 脚转接板，跑 u1-master-006.hex = 5 V 线驱动；上排 row H / 下排 row D）
        PD2 → J3.3（链首 DATA）｜ PD1 = SWIO（烧录，图上单脚）
+       ★ TSSOP20 的脚序比 003/QFN20 **整体 +3 位** ⇒ EXPECT 里 U1 的 connector 号是 TSSOP 那套
+         （VDD 8 ｜ VSS 6 ｜ PD2 18 ｜ PD5 1 ｜ PD6 2 ｜ PD1 17）
   LCD1 TFTSPI1.9in（ST7789 170x320，8 脚，cols 24…31）：GND→Z 轨 ＋ 7 根从 U2 上排同列 row E 引
 ```
 
@@ -69,21 +71,22 @@ NETS = {
 }
 
 EXPECT = {
-    # U1 = CH32V003F4U6（20 脚）：VDD=5 ｜ VSS=3 ｜ PD2=15 ｜ PD5=18 ｜ PD6=19 ｜ PD1=14
+    # ★ U1 = **CH32V006F8P7（TSSOP20）**：脚序比 QFN20 / 003F4U6 整体 **+3 位**
+    #   （VDD 5→8 ｜ VSS 3→6 ｜ PD2 15→18 ｜ PD5 18→1 ｜ PD6 19→2 ｜ PD1 14→17）
     # U2 = nanoCH32V203（上排 20 只脚插 1C…20C）：
     #   VSS_1=22(col1) ｜ 5V=48(col2) ｜ PA7=16(col8) ｜ PA5=14(col10) ｜ PA4=13(col11)
     #   PA3=12(col12) ｜ PA2=11(col13) ｜ PA1=10(col14) ｜ VDD_VIO_1=23(col19)
     #   下排（悬在板外）：PA9=29 ｜ PA10=30
-    "5V": {"U1.connector5", "U2.connector48", "J1.connector0", "J2.connector0",
+    "5V": {"U1.connector8", "U2.connector48", "J1.connector0", "J2.connector0",
            "J3.connector0"},
     "3V3": {"U2.connector23", "LCD1.connector1"},
-    "GND": {"U1.connector3", "U2.connector22", "J1.connector1", "J2.connector1",
+    "GND": {"U1.connector6", "U2.connector22", "J1.connector1", "J2.connector1",
             "J3.connector1", "LCD1.connector0"},
-    "UA": {"U2.connector29", "U1.connector19"},
-    "UB": {"U2.connector30", "U1.connector18"},
-    "CHAIN_DATA": {"U1.connector15", "J3.connector2"},
+    "UA": {"U2.connector29", "U1.connector2"},
+    "UB": {"U2.connector30", "U1.connector1"},
+    "CHAIN_DATA": {"U1.connector18", "J3.connector2"},
     # 烧录脚：SWIO 单脚（烧 U1 时临时插 WCH-LinkE）
-    "SWIO": {"U1.connector14"},
+    "SWIO": {"U1.connector17"},
     # 屏（1.9″ ST7789）：6 根信号都从 U2 上排同列 row E 的孔引（2026-12-20 用户选 A ✓ 仍走 SPI1）
     "SCK": {"U2.connector14", "LCD1.connector2"},
     "MOSI": {"U2.connector16", "LCD1.connector3"},

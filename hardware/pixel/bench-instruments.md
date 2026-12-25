@@ -4010,12 +4010,18 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 
 ★★ **2026-12-25 晚 —— 主控换 006 ＋ 1010 电流测试台架（`pixel-led-test-breadboard.fzz`）**
 
-- **主控 U1 也换 `CH32V006F8U7`**（QFN20 与 `CH32V003F4U6` 逐脚同 ⇒ 转接板不动）⇒ 烧录只认
-  **CH32V002/4/5/6/7** 一档（不再分 003/006，免得选错）⇒ 固件 **`u1-master-006.hex`**
-  （同一份 `master_uart.c`，只换 `-DCHIP_V006` ＋ `ld/ch32v006_node.ld`）。上机先验 `USART1` 位宽
-  （`PD5`：应 ≈8.68 µs；若 ≈2.9 µs ⇒ `BRR` 改 208）。
-  图：`pixel-main-breadboard.fzz`（`build_main_bb.py` 的 `U1_MODULE`）＋
-  `pixel-main1node-breadboard.fzz`（`swap_master_u1_006.py` 就地换件，保住 `LINK2`/`LA1`/`W_CABLE`）。
+- **主控 U1 也换 006** ⇒ 烧录只认 **CH32V002/4/5/6/7** 一档（不再分 003/006，免得选错）
+  ⇒ 固件 **`u1-master-006.hex`**（同一份 `master_uart.c`，只换 `-DCHIP_V006` ＋ `ld/ch32v006_node.ld`）。
+  上机先验 `USART1` 位宽（`PD5`：应 ≈8.68 µs；若 ≈2.9 µs ⇒ `BRR` 改 208）。
+  ★★ **22:0x 用户更正：手上是 TSSOP20 的 `CH32V006F8P7`**（不是 QFN20 的 `F8U7`）⇒
+  转接板几何不变、**connector 号整体 +3 位**（VDD 5→8、VSS 3→6、PD2 15→18、PD5 18→1、PD6 19→2、PD1 14→17）
+  ⇒ 6 张网全重落（表在 `README.md` §9j）；`PD5`/`PD6` 跑到**上排 row H** ⇒ 两根线从屏与 U1 之间的缝
+  绕到板子上沿落 `42I`/`43I`（**0 交叉**）。图：`pixel-main-breadboard.fzz`（`build_main_bb.py`）＋
+  `pixel-main1node-breadboard.fzz`（`swap_006tssop_main1node.py`：`U1` ＋ 节点都换 TSSOP，节点半搬运
+  `pixel-breadboard118.fzz`；手改的 `J1/J2/J3/LINK2` 摆位 ＋ `W_CABLE` 原样保留）。
+- ⚠ **`RSR03MB102` 电源轨每 6 列断一次**（col 8/14/20/26/32/**38**/44/50/56 的 X/W/Y/Z 是孤儿孔、
+  不在任何 bus 里）⇒ `U1.VSS` 在 col 38 ⇒ 不能 `38J→38Z`，要斜拉 `38J→39Z`；
+  顺手修了 12-21 的旧账：`LINK2`/`LA1` 的 GND 原写 `56Z`/`63Z`（孔不存在）⇒ 改 `57Z`/`61Z` ✓
 - **4 块剩下的 003 转接板 → 1010 电流测试台架**：`pixel-led-test-breadboard.fzz`
   （判据 `pixel_led_test_nets.py`、生成器 `build_led_test_bb.py`、预览 `..._preview.png`）。
   `U1` 003 转接板烧 `led-test-003.hex`（白→红→绿→蓝 各 2 s）｜`LED1` 1010｜`J2` = **电流口**

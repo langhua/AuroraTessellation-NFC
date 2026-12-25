@@ -5,16 +5,17 @@ r"""给 `pixel-main1node-breadboard.fzz` 的主板一侧加两样东西（2026-1
 
 1. **`LINK2`（WCH-LinkE）** —— 烧主控 `U1` 用的：
    `col 54…58` / `row F`（左→右 = `5V0 3V3 GND DIO CLK`，和 116 那块的 `LINK1` 同号同序）
-   - `DIO`（connector6 → 孔 `57F`）→ 跳线 `57I` ↔ `39I`（= `U1` 的 `SWIO`，39 列 A–E 那条）
-   - `GND`（connector7 → 孔 `56F`）→ 跳线 `56J` ↔ `56Z`（Z 轨 = GND）
+   - `DIO`（connector6 → 孔 `57F`）→ 跳线 `57I` ↔ **`42B`**（= `U1.SWIO`；★ TSSOP20 的 `PD1` = connector17 → 脚在 `42D`）
+   - `GND`（connector7 → 孔 `56F`）→ 跳线 `56J` ↔ **`57Z`**（Z 轨 = GND；⚠ col 56 没有轨孔 ⇒ 斜一点到 57）
    - `5V0` / `3V3` / `CLK` **不接线**（5 V 由 `U2` 的 USB 供；只允许一个 5 V 源）
 
 2. **`LA1`（nanoDLA）** —— 抓主板数据（**主板上只要抓一根**：`U1.PD5` = USART1 TX → U2）
    `col 59…63` / `row F`（CH0 / CH2 / CH4 / CH6 / GND）
-   - `CH0`（connector0 → 孔 `59F`）→ 跳线 `59H` → `43B`（43 列 A–E = `U1.PD5`；`43D` 是他的脚，`43A` 已被占）
-   - `GND`（connector4 → 孔 `63F`）→ 跳线 `63J` ↔ `63Z`（Z 轨）
+   - `CH0`（connector0 → 孔 `59F`）→ 跳线 `59H` → **`43I`**（43 列 F–J = `U1.PD5`；TSSOP 的 `PD5` = connector1 → 脚在 `43H`，
+     转接板本体盖住 row G…D ⇒ 只有 row I/J 露在外面 ⇒ 走板子上沿走廊 y=49.5 落 43I）
+   - `GND`（connector4 → 孔 `63F`）→ 跳线 `63J` ↔ **`61Z`**（Z 轨；⚠ 轨只到 col 61，`63Z` 这颗孔不存在）
    - 其余通道空着
-   ⚠ 实际只有一只 nanoDLA：抓节点就是 `N_LA0`（116 那边）那两根，抓主板就挪到 `LA1` 这两根。
+   ⚠ 实际只有一只 nanoDLA：抓节点就是 `N_LA0`（节点那侧）那两根，抓主板就挪到 `LA1` 这两根。
 
 用法: `py -3.13 -X utf8 add_master_flash_la.py <in.fzz> <out.fzz>`
 """
@@ -50,14 +51,21 @@ OFF_Y = 18.9               # row F(81) − 18.9 = 62.1
 
 # 四条跳线：首尾挂两个孔；折线点 = 中间拐点（绝对坐标）
 WIRES = [
-    ("pin56J", "pin56Z", [P(56, "J"), P(56, "Z")]),                       # LINK2 GND → Z 轨
-    # LINK2 DIO → `U1.SWIO`（39 列 **A–E** 那条铜片；39D 是脚，落 39B）
-    #   走法：57I →（45° 出孔）x=517.5 竖下 → y=139.5（row B 与 row A 之间，不压孔）→ 45° 进 39B
-    ("pin57I", "pin39B", [P(57, "I"), (517.5, 58.5), (517.5, 139.5), (355.5, 139.5), P(39, "B")]),
-    # LA1 CH0 → `U1.PD5`（43 列 A–E 那条；43D 是脚、43A 已占，落 43C）
-    #   走法：59H →（45° 出孔）x=535.5 竖下 → y=130.5（row C 与 row B 之间）→ 45° 进 43C
-    ("pin59H", "pin43C", [P(59, "H"), (535.5, 67.5), (535.5, 130.5), (391.5, 130.5), P(43, "C")]),
-    ("pin63J", "pin63Z", [P(63, "J"), P(63, "Z")]),                       # LA1 GND → Z 轨
+    # ★★ 2026-12-25 晚：`U1` 换 **TSSOP20**（`CH32V006F8P7`）⇒ SWIO / PD5 的落孔全变了：
+    #   `U1.PD1(SWIO)` = connector17 → 脚在 **42D** ⇒ 落 `pin42B`（42 列 A–E 那条；42A 空着）
+    #   `U1.PD5` = connector1 → 脚在 **43H** ⇒ 转接板本体盖住 row G…D ⇒ 同 bus **只有 row I/J 露在板子外面**
+    #     ⇒ LA1 CH0 改落 `pin43I`（走板子上沿那条走廊 y=49.5）
+    # ⚠ 顺带修：`pin56Z` / `pin63Z` **这两颗孔不存在**（RSR03MB102 的电源轨只到 col 61、而且每 6 列断一次：
+    #   col 8/14/20/26/32/38/44/50/56 都没有 Y/Z 孔）⇒ LINK2 的地改落 `pin57Z`、LA1 的地拉回 `pin61Z` ✓
+    ("pin56J", "pin57Z", [P(56, "J"), P(57, "Z")]),                       # LINK2 GND → Z 轨
+    # LINK2 DIO → `U1.SWIO`（42 列 **A–E** 那条铜片；42D 是脚，落 42B）
+    #   走法：57I →（45° 出孔）x=517.5 竖下 → y=139.5（row B 与 row A 之间，不压孔）→ 45° 进 42B
+    ("pin57I", "pin42B", [P(57, "I"), (517.5, 58.5), (517.5, 139.5), (382.5, 139.5), P(42, "B")]),
+    # LA1 CH0 → `U1.PD5`（43 列 **F–J** 那条；43H 是脚 ⇒ 落 43I）
+    #   走法：59H →（45° 出孔）x=535.5 竖上 → y=49.5（row J 45 ↔ row I 54 之间、没有孔）→ 45° 进 43I
+    #   ⚠ 这条横线与 `UB` 那根竖线（x=405）交 1 次
+    ("pin59H", "pin43I", [P(59, "H"), (535.5, 58.5), (535.5, 49.5), (391.5, 49.5), P(43, "I")]),
+    ("pin63J", "pin61Z", [P(63, "J"), P(61, "Z")]),                       # LA1 GND → Z 轨（col 63 没有轨孔）
 ]
 
 TMPL = '''<instance moduleIdRef="WireModuleID" modelIndex="%d" path=":/resources/parts/core/wire.fzp">

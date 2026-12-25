@@ -9657,12 +9657,35 @@ F2 换**普通 LED ＋ 串阻**做 A/B（看"能亮的最小距离"）⇒ F3 按
 
 **① 主控换 006**（用户：「把主控也换成 006，以免烧录时犯之前的芯片选错」）：
 
-- 主控 `U1` 从 `CH32V003F4U6` → **`CH32V006F8U7`**（QFN20，**逐脚 pin-compatible** ⇒ 转接板/接线不动）
+- 主控 `U1`：`CH32V003F4U6` → **`CH32V006F8P7`**（**TSSOP20**，2026-12-25 22:0x 用户更正：
+  手上是 **TSSOP** 那颗，不是 QFN20 的 `F8U7`）。转接板几何与 003/QFN **逐点相同** ⇒
+  孔位不动、**但 connector 号整体 +3 位** ⇒ 连到 `U1` 的 6 张网**落点全要重挑**：
+
+| 信号 | 旧（003/QFN） | 新（TSSOP20） | 落孔改成 |
+|---|---|---|---|
+| `VDD` | conn5 @39H | **conn8 @36H** | 5V 跳线 `36J ↔ 36Y` |
+| `VSS` | conn3 @41H | **conn6 @38H** | GND 跳线 `38J ↔ 39Z`（⚠ col 38 没有轨孔，见 §9j 末）|
+| `PD2`（`CHAIN_DATA`）| conn15 @40D | **conn18 @43D** | 链线终点 `40C` → `43C` |
+| `PD5`（`UB`/`LA1`）| conn18 @43D | **conn1 @43H** | 绕到上排：`UB`→`43I`、`LA1` CH0→`43J` |
+| `PD6`（`UA`）| conn19 @44D | **conn2 @42H** | 绕到上排 → `42I` |
+| `PD1`（`SWIO`）| conn14 @39D | **conn17 @42D** | LINK2 的 DIO → `42B` |
+
+  ★ `PD5`/`PD6` 在**上排 row H**，而转接板本体（x 306…400.5 / y 58.5…121.5）把 row G…D 盖住
+  ⇒ 同 bus 只有 **row I(54)/row J(45)** 露在外面 ⇒ 那两根从屏与 U1 之间的缝（`x=300.6`/`304.4`）
+  爬到板子上沿，走 `y=49.5` 落 `42I`、`y=56.5` 落 `43I`（**0 交叉**）✓
 - 固件：**`firmware/chain-iap/build/u1-master-006.hex`**（同一份 `master_uart.c`，只换 `-DCHIP_V006`
   ＋ `ld/ch32v006_node.ld`）⇒ **烧录只认 CH32V002/4/5/6/7 一档**（节点 / 主控 / 都不再选 CH32V003）✓
-- 图：`pixel-main-breadboard.fzz`（`build_main_bb.py` 的 `U1_MODULE`）/ `pixel-main1node-breadboard.fzz`
-  （用 `swap_master_u1_006.py` 就地换件，保留 `LINK2`/`LA1`/`W_CABLE` 那几手）都已换 ✓
+- 图：`pixel-main-breadboard.fzz`（`build_main_bb.py`：`U1_MODULE = "CH32V006F8P7"` ＋ 上面那张表落孔）／
+  `pixel-main1node-breadboard.fzz`（**就地改** `swap_006tssop_main1node.py`：`U1` ＋ 节点 `N_U1` 都换
+  TSSOP，节点那半直接搬 `pixel-breadboard118.fzz` 的面包板视图；保住用户手改的 `J1/J2/J3/LINK2` 摆位
+  与 `W_CABLE`）。⚠ 节点那半**只能是 118**（116 是 003/QFN 脚序）
 - 上机先验 `USART1` 位宽（`PD5`：应 ≈8.68 µs；若 2.9 µs ⇒ `BRR` 改 208）—— `chain-iap` §11.16
+
+⚠ **`RSR03MB102` 的电源轨是「每 6 列断一次」**：col **8/14/20/26/32/38/44/50/56** 的 X/W/Y/Z
+  孔**不在任何 `<bus>` 里**（孤儿孔，插上去不通 ✗）⇒ `U1.VSS` 落在 col 38 时不能 `38J→38Z`，
+  要**斜**拉到隔壁段的 `39Z` ✓（`build_main_bb.py` 的 `HOLE_WIRES` 里写着）。同一坑 12-21 也踩过：
+  `LINK2`/`LA1` 的 GND 原来写的是 `56Z`/`63Z`（这两颗孔**根本不存在**）⇒ 现在 `add_master_flash_la.py`
+  改成 `57Z`/`61Z` ✓
 
 **② 4 块剩下的 003 转接板 → 1010 电流测试台架**（图 `pixel-led-test-breadboard.fzz`｜预览
 `pixel-led-test-breadboard_preview.png`｜判据 `pixel_led_test_nets.py`｜生成器 `build_led_test_bb.py`）：

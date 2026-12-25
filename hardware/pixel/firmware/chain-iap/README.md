@@ -1537,7 +1537,7 @@ py -3.13 hardware\pixel\bench_decode.py cap.sr --proto chain --audit [--expect 1
 | **3 颗** | 多验**中间节点**（两头兼顾：收上游 + 转发下游 + 别人时隙里接力）；错峰累积（每跳 ~1.65 ms ⇒ 8 颗 42.5+1.65×7 = 54.4 ms < 60 ms 窗口）|
 
 **每加一颗要做的**
-1. 先**单独**烧固件：`build/chain-node.hex`（CH32V003）或 `build/chain-node-006.hex`（CH32V006F8U7，§11.13）
+1. 先**单独**烧固件：`build/chain-node.hex`（CH32V003）或 `build/chain-node-006.hex`（CH32V006F8P7 TSSOP20，§11.13）
 2. 接线：`VDD/GND` → 5 V/GND 轨；`PC1`（DATA_IN）← **上一颗的 `PD2` 经 100 Ω**，那条线 **10 kΩ 上拉 5 V**
 3. 有**线圈 + D1 桥 + R1/C1** 才有读数；没线圈也能验协议，只是那格恒「没场（暖白）」
 
@@ -1555,7 +1555,9 @@ py -3.13 hardware\pixel\bench_decode.py cap.sr --proto chain --audit [--expect 1
 
 ### 11.13 ★★ CH32V006 节点固件 `build/chain-node-006.hex`（2026-12-22 加）
 
-3 颗新节点 = `CH32V006F8U7`（62 K Flash / 8 K RAM，QFN20 与 `CH32V003F4U6` 逐脚 pin-compatible）。
+3 颗新节点 = **`CH32V006F8P7`**（62 K Flash / 8 K RAM，**TSSOP20** —— ★ 2026-12-25 22:0x 用户更正：
+手上焊的是 TSSOP 那颗；脚序比 003/QFN20 整体 +3 位，台架图 117/118 已按它重落，见
+`../ch32v006-migration.md` §9）。
 
 **同一份源码**（`node_boot.c` / `link.c` / `flashw.c` / `../min-bringup/src/ws2812_gpio.c` / `rc.c`），只换三处：
 
@@ -1634,21 +1636,24 @@ vs **≈60 mA**（普通 12–20 mA/通道，＝本仓那颗 `WS2812B-1010` 的�
 
 ### 11.16 ★ U1 主控固件 · **CH32V006 版** `build/u1-master-006.hex`（2026-12-25 加）
 
-**为什么**：用户把**主控也换成 006**（`CH32V006F8U7`，QFN20 与 `CH32V003F4U6` **逐脚 pin-compatible**，
-转接板不用换）⇒ 烧录时不用再分 003 / 006 两套目标，**全都认 CH32V002/4/5/6/7** ✓（免得选错 ✗）。
+**为什么**：用户把**主控也换成 006** ⇒ 烧录时不用再分 003 / 006 两套目标，
+**全都认 CH32V002/4/5/6/7** ✓（免得选错 ✗）。
 
 | 项 | 内容 |
 |---|---|
 | 源 | **同一份** [`src/master_uart.c`](src/master_uart.c)（只换编译开关，一行源码都没改）|
 | 编译 | `-DCHIP_V006 -Isrc006` ＋ `-T ld/ch32v006_node.ld`（同 `chain-node-006` 那套 ✓）|
 | 产物 | `build/u1-master-006.hex`（文本段 2588 B ／ hex 7332 B）|
-| 烧 | WCH-LinkUtility → 目标 **CH32V002/4/5/6/7**（HD 脚 `SWIO = U1.PD1` 在 `pin39D`，同 §11.11）|
-| 硬件 | `pixel-main-breadboard.fzz` / `pixel-main1node-breadboard.fzz` 的 `U1` 都换成 **`CH32V006F8U7`**（2026-12-25）|
+| 烧 | WCH-LinkUtility → 目标 **CH32V002/4/5/6/7**（SWIO = `U1.PD1`；★ TSSOP20 那颗落在 **`pin42D`**，不是老的 `pin39D`）|
+| 硬件 | `pixel-main-breadboard.fzz` / `pixel-main1node-breadboard.fzz` 的 `U1` 都换成 **`CH32V006F8P7`**（**TSSOP20**，2026-12-25 22:0x 更正）|
+
+★ **TSSOP20 与 003/QFN20 的脚序整体 +3 位**（VDD 5→8、VSS 3→6、PD2 15→18、PD5 18→1、PD6 19→2、PD1 14→17）
+⇒ 图上 `U1` 那 6 张网的落孔全换了（表在 `../../README.md` §9j）；固件本身不受影响（同一颗 006）✓。
 
 **上机先验 UART**（`master_uart.c` 里 `USART1_BRR = 8000000/115200 = 69`，按 003 的实测 HCLK=8 MHz）：
-示波器/LA 看 `U1.PD5`（USART1_TX，`pin43D`）的位宽应 **≈8.68 µs**；若量到 **≈2.9 µs**（= 24 MHz）
-⇒ 把 `USART1_BRR` 改成 `24000000/115200`（208）重编即可。SysTick 口径（`TICKS_PER_MS = 1000`）
-在 006 上 2026-12-24 已实测成立 ✓（链上位宽 4/16/26 µs 没走样）⇒ 链那边不用动。
+示波器/LA 看 `U1.PD5`（USART1_TX；TSSOP20 落在 **`pin43H`**，老 QFN 是 `pin43D`）的位宽应 **≈8.68 µs**；
+若量到 **≈2.9 µs**（= 24 MHz）⇒ 把 `USART1_BRR` 改成 `24000000/115200`（208）重编即可。
+SysTick 口径（`TICKS_PER_MS = 1000`）在 006 上 2026-12-24 已实测成立 ✓（链上位宽 4/16/26 µs 没走样）⇒ 链那边不用动。
 
 ### 11.17 1010 电流测试 **面包板**：`pixel-led-test-breadboard.fzz`（2026-12-25 加）
 

@@ -1,5 +1,13 @@
 # CH32V003 → CH32V006 迁移方案（2026-12-18 草案 ／ ★ 2026-12-21 已定型号 `CH32V006F8U7`）
 
+> ★★ **2026-12-25 22:0x 用户**：「`pixel-main1node-breadboard.fzz`，这个图不对，我用的是 **tssop 版本的 006**」
+> ⇒ 实际用的还是 **TSSOP20 `CH32V006F8P7`**（和 §9 的节点一样）。12-25 白天把**主控** `U1` 按 QFN20
+> 换的 `CH32V006F8U7` 是错的 ⇒ 已改回 TSSOP：
+> · `pixel-main-breadboard.fzz`：`build_main_bb.py` 的 `U1_MODULE = CH32V006F8P7` ＋ 6 张网重落；
+> · `pixel-main1node-breadboard.fzz`：`swap_006tssop_main1node.py`（`U1` ＋ 节点 `N_U1` 都换 TSSOP，
+>   节点半直接搬 `pixel-breadboard118.fzz`）✓
+> 落孔表 / 两个坑（**+3 位**、**电源轨每 6 列断一次**）见 `README.md` §9j。
+
 > ★★ **2026-12-20 用户明确**：「**这个无源功能是必须有的，换低压芯片就是要这个闪灯啊**」
 > ⇒ **无源闪灯（手机贴上 ≈0.7–1 cm 闪一下）＝ 硬需求**，不是副产品；
 > 换 CH32V006 的唯一目的就是它 ⇒ **W5 的验收以「无源下灯真的会闪」为准** ✓

@@ -43,8 +43,8 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
 
 | 谁 | 工具 / 目标 | hex |
 |---|---|---|
-| 主控 U1（**CH32V006F8U7**，2026-12-25 从 003 换过来的）| WCH-LinkUtility → **CH32V002/4/5/6/7** | `firmware/chain-iap/build/u1-master-006.hex` |
-| 节点（CH32V006F8U7）| WCH-LinkUtility → **CH32V002/4/5/6/7** | `firmware/chain-iap/build/chain-node-006.hex` |
+| 主控 U1（**CH32V006F8P7** TSSOP20，2026-12-25 从 003 换 006 ⇒ 手上是 TSSOP 那颗）| WCH-LinkUtility → **CH32V002/4/5/6/7** | `firmware/chain-iap/build/u1-master-006.hex` |
+| 节点（CH32V006F8P7 TSSOP20）| WCH-LinkUtility → **CH32V002/4/5/6/7** | `firmware/chain-iap/build/chain-node-006.hex` |
 | 屏 U2（CH32V203）| WCHISPTool → CH32V203 / **USB**（按 BOOT+RST）| `firmware/main-mcu/build/main-mcu.hex` |
 | 灯珠电流测试（临时）| 003 转接板 → **CH32V003**；006 板 → **CH32V002/4/5/6/7** | `led-test-003.hex` / `led-test-006.hex`（`build.bat led-test`）|
 | 老 003 主控（如果还在用）| WCH-LinkUtility → **CH32V003**（别选 002/4/5/6/7！）| `firmware/chain-iap/build/u1-master.hex` |
@@ -78,3 +78,11 @@ hardware/pixel/firmware/main-mcu/build.bat
   核对点：5 张网各 1 片、互不短接；`U1.connector20`（转接板多出来的 GND 脚）本来就并在 GND 网里 ✓。
 - `bb_route4` 换件后常会**长 1 处交叉**：本图给 builder 传 `PP_NORAIL=1`（禁用对侧轨 X/W）就变 0 交叉
   （代价总长 283 → 342 mm；判据里「交集优先于长度」）。
+- **`WS2812`/`CH32` 换封装 = 脚序整体挪位**：`CH32V006F8U7`（QFN20）↔ `CH32V006F8P7`（**TSSOP20**）转接板
+  几何逐点相同、但 **connector 号 +3 位**（VDD 5→8、VSS 3→6、PD2 15→18、PD5 18→1、PD6 19→2、PD1 14→17）
+  ⇒ 「孔位不动」≠「接线不动」✗，6 张网全要重落。**用户说过型号就按型号来**（别默认 QFN）。
+- `RSR03MB102` 的电源轨**每 6 列断一次**（col 8/14/20/26/32/**38**/44/50/56 的 X/W/Y/Z 孔不在任何
+  `<bus>` 里 = 孤儿孔）⇒ 落在那几列的脚不能直上轨，要斜拉到隔壁段（如 `38J→39Z`）；也能解释
+  「`56Z`/`63Z` 这种孔根本不存在」✗。
+- `pixel-main1node-breadboard.fzz` **只能就地改**（`swap_006tssop_main1node.py`）—— 上面有用户手改的
+  `J1/J2/J3/LINK2` 摆位 ＋ `W_CABLE`（3P 线元件的 6 个锚点位置是死的 ⇒ J3/N_J1 的位置不能动）。
