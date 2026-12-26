@@ -91,6 +91,19 @@ NETS["GND"] = NETS["GND"] + [("D9", "A")]
 EXPECT["BR+"] = EXPECT["BR+"] | {"D9.connector0"}
 EXPECT["GND"] = EXPECT["GND"] | {"D9.connector1"}
 
+# ── ★★ 图 121（2026-12-27）：加 `INA1` = **INA226-R100**（高边电流表，台架仪表）──────────────
+#   测**整块节点板 5V 供电总电流**：在外部进线与 `U2`（CH213 理想二极管）之间串分流：
+#   · `5V_IN`   = `J1.1` + `J2.1` + `INA1.IN+`（外部 5V 进线侧；原 `U2.VI+`/`D6.1` 移出）
+#   · `5V_IN_B` = `INA1.IN−` + `INA1.VBS` + `U2.VI+` + `D6.1`（进 CH213 的板侧）
+#   · `GND` += `INA1.GND`（仪表与 DUT 共地）；VCC/SDA/SCL/ALE 不接（由外部主机/ESP8266 供电读取）
+NETS["5V_IN"] = [p for p in NETS["5V_IN"] if p not in (("U2", "VI+"), ("D6", "2"))] \
+    + [("INA1", "IN+")]
+NETS["5V_IN_B"] = [("U2", "VI+"), ("D6", "2"), ("INA1", "IN-"), ("INA1", "VBS")]
+NETS["GND"] = NETS["GND"] + [("INA1", "GND")]
+EXPECT["5V_IN"] = (EXPECT["5V_IN"] - {"U2.connector2", "D6.connector1"}) | {"INA1.connector0"}
+EXPECT["5V_IN_B"] = {"U2.connector2", "D6.connector1", "INA1.connector1", "INA1.connector2"}
+EXPECT["GND"] = EXPECT["GND"] | {"INA1.connector6"}
+
 COLOR = _B.COLOR
 POWER = _B.POWER
 POWER_SPEC = _B.POWER_SPEC

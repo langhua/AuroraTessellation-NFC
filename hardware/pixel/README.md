@@ -9804,6 +9804,66 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard120.fzz pixel-breadboard1
 （`fritzing-parts-langhua` commit `6032350`；同一套 2 针 2.54 mm 排针载体，脚 `K`/`A` 同 `BZT52C5V6`）；
 到货后替换 `D9` 复测过压/重启能力。
 
+#### 9m. 台架 121 —— 加 `INA1` = INA226-R100（台架电流表，高边测整板 5V 进线）（2026-12-27）
+
+用户 2026-12-27：在 pixel 面包板里加上 INA226 板的使用；像 `LA0`（nanoDLA）/`LINK1` 一样按
+**台架仪表**示意（模块摆在面包板右侧飞线，不插孔）。
+
+**量哪些电流**：
+- ✅ **整块节点板 5V 输入总电流**（本图测这个）：外部进线 → `INA1.IN+` →（R100 0.1Ω 分流）→
+  `INA1.IN−` → `U2.VI+` → `CH213` → 板内 5V。`J1.1`/`J2.1` 留在分流前的 `5V_IN` ⇒
+  **只测本节点板**，`J2` 给后级的电流不混进来 ✓。
+  - 一颗 1010 全白 18 mA（5 mA 版）＋ MCU/前端 ⇒ 整板约 20 mA 量级；单色 6 mA / 待机更小。
+  - R100：LSB≈25 µA、满量程 ±819 mA；0.1 Ω × 20 mA ≈ 2 mV，压降可忽略 ✓。
+  - 固件让 LED 灭 / 单色 / 全白，可把「MCU＋前端静态」与「LED」分开；**LED 单测**已在
+    `pixel-led-test-breadboard.fzz` 的 `J2` 做过（红/绿/蓝 6 mA、白 18 mA）。
+- ❌ **线圈/13.56 MHz 场强电流**、µA 级无源回收电流：IG 是 AC / µA 级，INA226 不适用
+  （用示波器 / LA / 读 `RC`、`BR+` 电压）。
+- 想同时看母线电压：`VBS` 已并到 `IN−`，直接读 INA226 的 bus voltage ✓。
+
+**接法 / 改动**（生成器 `make_bench121.py`；网表 `pixel_bench_nets006.py` 16 → 17 张网）：
+
+| INA1 脚 | 网 | 落点 / 去向 |
+|---|---|---|
+| `IN+`（connector0）| `5V_IN` | `Wire90021824.connector0`（外部进线链；原最后一段 `Wire90021820` 删掉）|
+| `IN−`（connector1）| `5V_IN_B` | `pin60J`（col60 F–J = 进 U2 的板侧）|
+| `VBS`（connector2）| `5V_IN_B` | `pin60I`（同一 col60 F–J 总线，另一空孔）|
+| `GND`（connector6）| `GND` | `pin59G`（col59 F–J = GND）|
+| `ALE`/`SDA`/`SCL`/`VCC` | — | **不接**（仪表示意，像 `LA0`/`LINK1`；实际由外部 I2C 主机/ESP8266 用 3.3 V 供电和读取；**别从板内 5V 给 VCC**）|
+
+★ 板侧仍走 col60 F–J：`pin60F`=`U2.VI+`、`pin60H`=`D6.1` 不动；`5V_IN` 里的 `U2.VI+`/`D6.1`
+移进新网 `5V_IN_B`，`J1.1`/`J2.1` 留在 `5V_IN`；`IN+` 从 `Wire90021824` 接、`IN−`/`VBS` 分别落
+`pin60J`/`pin60I`、`GND` 落 `pin59G`。
+★ INA1 旋转 −90° 摆在板右外侧（本体 `566…633.6 × 29.94…105.06`，不盖孔、不压件）；
+4 根飞线颜色：分流侧品红 `#fa50e6`（沿用 `5V_IN`）、GND 黑 `#404040`。
+
+★ **2026-12-27 03:4x 用户手改版**（`pixel-breadboard121_byHand.fzz`，按仓规不入库）：
+把 5V 进线改走顶部直线（`Wire90021803`/`Wire90021735` 改接 `INA1.IN+`，删中间 5 段），
+`IN−`/`VBS` 改斜线，外观更干净 ✓。复核时发现 `IN−` 横段一度压到 **`pin61J`**
+（`U2.VO−` → `pin61Y` 的 5V 红线落点，`audit_layout` ② 13 → 14）：
+已由 `fix121_byHand.py` 把横段下绕到 `y=67.5`（行 J=63 / 行 I=72 中线，离两排孔各 4.5 单位；
+`Wire90029071…29073`）⇒ ② 回到 2、合计 **13 = 基线** ✓。
+再由 `finalize_byhand.py` 补回 Fritzing 存盘丢掉的库件（含 `INA226-R100`/`BZT52C5V6`/`SK-12D02VG3` 等；
+最终 79 个条目）并改名 ⇒ 交付件 `pixel-breadboard121.fzz`。
+
+**闸门（2026-12-27，手改后）**：`bb_probe` **✓ 17/17**（`5V_IN` 3 只：J1/J2/INA1.IN+；`5V_IN_B` 4 只：
+U2.VI+/D6.1/INA1.IN−/VBS；`GND` 20/21，TP3 不在本视图）｜
+`audit_layout` **13 处**（= 120 基线：②2 / ④3 / ⑥6 / ⑦2，**无新增**；INA1 不占孔、不压件）｜
+`bb_precheck` ①–⑩ ✓（⑦ 9 处接线 Δ=0.000；⑨ 本体不重叠；⑩ 0）、⑪ 156 = 基线 ✓｜
+`render_bb` 39 件 / 98 段 / 画布 680×285 ✓。
+```
+py -X utf8 make_bench121.py pixel-breadboard120.fzz pixel-breadboard121.fzz
+py -X utf8 fix121_byHand.py pixel-breadboard121_byHand.fzz _work\bb121_fixed.fzz
+py -X utf8 finalize_byhand.py _work\bb121_fixed.fzz pixel-breadboard121.fzz
+py -3.13 <库仓>\tools\bb_probe.py   pixel-breadboard121.fzz --nets=pixel_bench_nets006.py
+py -3.13 audit_layout.py           pixel-breadboard121.fzz --nets=pixel_bench_nets006.py
+py -3.13 <库仓>\tools\bb_precheck.py pixel-breadboard121.fzz --nets=pixel_bench_nets006.py
+py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard121.fzz pixel-breadboard121_preview.png 1800
+```
+
+交付件 `pixel-breadboard121.fzz`（预览 `pixel-breadboard121_preview.png` / `.svg`；内嵌 `INA226-R100` 等库件）。
+⚠ 120 及更早图拿新网表会少 INA1 ⇒ 历史版不再复跑。
+
 
 ---
 
