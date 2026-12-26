@@ -9759,35 +9759,37 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard119.fzz pixel-breadboard1
 #### 9l. 台架 120 —— 加 **`D9` = BZT52C5V6**（5.6 V 齐纳，`BR+` ↔ `GND` 钳位）（2026-12-26）
 
 到货：**BZT52C5V6 W9（SOD-123，5.6 V，C 档 ±5%，500 mW）**，50 颗（订单 3316613847055009372）。
-装法照 12-23 说好的：**SOD-123 焊到两根针/短硬线上**（"∏"形），两根腿掰进 `BR+` 与 `GND` 两个孔；
+装法：**SOD-123 焊在 2 针 2.54 mm 排针的针顶**（跨过去，像 `TVS-Ada2P` 那样；两针正好 100 mil ⇒ 直接跨相邻两孔）；
 **色环端 = 阴极（`K`）→ `BR+`，阳极（`A`）→ `GND`**。
 
-**① 库件**（`fritzing-parts-langhua`，commit `567b9d0`）：新增 `BZT52C5V6`
-（`svg/BZT52C5V6/gen_part.py` → 4 视图 ＋ `fzpz/BZT52C5V6.fzpz`）；
+**① 库件**（`fritzing-parts-langhua`：commit `567b9d0` 新增；`7cd3a67` 把面包板视图改成 2 针 2.54 mm 排针载体）：
+`BZT52C5V6`（`svg/BZT52C5V6/gen_part.py` → 4 视图 ＋ `fzpz/BZT52C5V6.fzpz`）；
 `connector0` = **`K`（阴极，色环端）**、`connector1` = **`A`（阳极）**；
-面包板视图是**可弯脚**（`legId`，像核心电阻那样把腿拉到需要的两个孔），本体 12×4 mm、画 1:1；
-PCB 是 SOD-123 焊盘（0.8×1.0 mm，中心距 3.24 mm）。已部署进本机 Fritzing（`tools/check_deploy.py BZT52C5V6 --fix`）。
+面包板视图 = 5.08 × 2.54 mm 黑塑体 + 两针（`100 mil`）+ 针顶横焊 SOD-123（`package` = `Zener on 2.54 mm 2-pad carrier`）；
+PCB 仍是裸 SOD-123 焊盘（0.8×1.0 mm，中心距 3.24 mm）。已部署进本机 Fritzing。
 库闸门：`py -3.13 tools\run_checks.py` ⇒ **7 过 / 0 不合格**；`README` 元件表 163→164、`.fzpz` 167→168 ✓。
 ★ 到货是 **C 档（±5% ⇒ 5.32–5.88 V）**：上板前先拿可调电源＋串 1 kΩ 量一下，**挑 Vz 在 5.4–5.6 V 的那颗**装 `D9`。
 
-**② 台架图 `pixel-breadboard120.fzz`**（生成器 **`make_bench120.py`**，从 119 加一件 D9）：
-`D9` 摆中间槽 y≈120、col 17–18（本体 x 147.25–156.75，`part_box.body_box` 143.99–160.01 / 117.17–122.84），
-两条腿直接伸到两个孔（`render_bb` 自检：按 sketch `<leg>` 画的腿 2 条，末端 Δ=0.00 ✓）：
+**② 台架图 `pixel-breadboard120.fzz`**（生成器 **`make_bench120.py`**，从 119 加一件 D9 + 1 根 GND 跳线）：
+D9 是固定 100 mil 双针件（不能掰腿）⇒ 必须插**相邻两列**；选 col 17–18 / row H
+（`loc=(130.5,76.5)`，本体框 130.68..148.32 × 76.68..85.32，Δ=0.00 ✓）：
 
 | 脚 | 网 | 落孔 | 为什么是这颗孔 |
 |---|---|---|---|
 | `D9.connector0` = **`K`**（阴极）| `BR+` | **`pin17H`** (135,81) | bus 17 F–J，经 `Wire90015715`（`pin16G↔pin17G`）桥到 bus 16 F–J（`R1.1`=`pin16H`）|
-| `D9.connector1` = **`A`**（阳极）| `GND` | **`pin17X`** (135,189) | X 轨 = GND（经 `Wire90016053` 链回 `bus38`）|
+| `D9.connector1` = **`A`**（阳极）| `GND` | **`pin18H`** (144,81) | bus 18 F–J 原为空网；跳线 `pin18G → pin20G`（长 5.08 mm，`Wire90029004`）把它接到 bus 20 F–J = `GND`（同 D8 第二脚在 col46 经跳线接地）|
 
-★ **没用 12-23 提的 `pin16I`**：`R1`（0603 横放）本体框 `(116.02,67.7)–(153.87,76.2)` 把 `pin16I`=(126,72)、
-`pin17I`=(135,72) **都框在里面** ⇒ `audit_layout` ④ 会多一条；`pin17H`/`pin17X` 都空、没被任何本体/线遮挡 ✓。
+★ 为什么只能是 row H：`BR+` 只在 col 16/17/34 的 F–J；col 17 旁唯一**空**的 F–J 列是 **col 18**
+（col 15 = `COIL_A`；col 34 两侧是 `5V`/`5V_IN`）；row I/F 会压 `R1`/`D3` 本体框，row G/J 的
+`pin17G`/`pin17J` 已被现有导线占用 ⇒ row H 两个孔都空、本体只贴 `R1` 下沿不重叠、不盖用孔 ✓；
+跳线 `pin18G→pin20G` 两端空、中段只跨过空孔 `pin19G` ✓。
 
 **③ 网表 `pixel_bench_nets006.py`**：`BR+` += `D9.K`、`GND` += `D9.A`（`EXPECT`：`BR+` += `D9.connector0`、`GND` += `D9.connector1`）；
 仍 **16 张网**（119 图拿新网表会少 D9 ⇒ 历史版不再复跑）。
 
 **闸门（2026-12-26）**：`bb_probe` **✓ 16/16**（`BR+` 6 只 / `GND` 19 只都在图上 ✓）｜
 `audit_layout` **13 处**（= 119 基线，**无新增**：② 2 / ④ 3 / ⑥ 6 / ⑦ 2 照旧）｜
-`bb_precheck` ①–⑩ ✓（⑩ 0）、⑪ 156 = 基线 ✓｜`render_bb` 39 件 / 93 段 ✓（D9 腿 2 条 Δ=0.00）。
+`bb_precheck` ①–⑩ ✓（⑩ 0）、⑪ 156 = 基线 ✓｜`render_bb` 38 件 / 94 段 ✓（D9 两个脚 Δ=0.00，无腿）。
 ```
 py -X utf8 make_bench120.py pixel-breadboard119.fzz pixel-breadboard120.fzz
 py -3.13 <库仓>\tools\bb_probe.py   pixel-breadboard120.fzz --nets=pixel_bench_nets006.py

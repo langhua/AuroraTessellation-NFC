@@ -1,24 +1,30 @@
 # -*- coding: utf-8 -*-
-r"""台架图 120：给 `BR+` ↔ `GND` 加 **D9 = BZT52C5V6**（5.6 V 齐纳，SOD-123，库件）
+r"""台架图 120：给 `BR+` ↔ `GND` 加 **D9 = BZT52C5V6**（5.6 V 齐纳，库件）
 
-用户 2026-12-26：BZT52C5V6（丝印 W9，SOD-123，5.6 V C 档 ±5%）到货。
-装法（与 2026-12-23 说好的「∏ 形焊两根针/短硬线」一致）：把 SOD-123 焊到两根针上，
-腿上掰到两个面包板孔里 ——
+用户 2026-12-26：BZT52C5V6（丝印 W9，SOD-123，5.6 V C 档 ±5%）到货；库件面包板视图按
+`TVS-Ada2P` 的实物做法画成 **2 针 2.54 mm 排针载体**（两针正好 100 mil ⇒ 直接跨相邻两孔）
+⇒ D9 不再有可弯脚长腿，要落在两个**相邻列**的孔上。
 
   · `connector0` = **K（阴极，色环端）** → **`BR+`**：`pin17H`（bus 17 F–J，经 `Wire90015715`
     桥到 bus 16 F–J；`R1.1` 在 `pin16H`）✓
-  · `connector1` = **A（阳极）** → **`GND`**：`pin17X`（X 轨 = GND，经 `Wire90016053` 链回 bus38）✓
+  · `connector1` = **A（阳极）** → **`GND`**：`pin18H`（bus 18 F–J 原为空网；跳线
+    `pin18G → pin20G` 把它接到 bus 20 F–J = GND ✓，同 D8 的做法：D8 第二脚在 col46 经跳线接地）
 
-★ 为什么不用 `pin16I`（bus 16 F–J，紧挨 `R1.1` 的 `pin16H`）：
-  `audit_layout` ④「用孔落在别的件本体框里」—— `R1`（0603 横放）本体框是
-  (116.02, 67.7)–(153.87, 76.2)，`pin16I`=(126,72)、`pin17I`=(135,72) **都框在里面** ⇒ 会多一条 ④ ✗。
-  `pin17H`=(135,81) / `pin17X`=(135,189) 都空、都没被遮挡，也不用跨任何本体 ✓。
+★ 为什么是 col 17–18 / row H：
+  · `BR+` 只在 col 16/17/34 的 F–J 上；col 17 旁边唯一**空着**的 F–J 列是 **col 18**
+    （col 16 旁边 col 15 = `COIL_A`；col 34 两侧是 `5V` / `5V_IN`）⇒ 只能跨 17↔18。
+  · 同一行还要两个孔都空：
+    - row I（y72）/ row F（y99）⇒ D9 本体压 `R1` / `D3` 的本体框 ✗；
+    - row G（y90）⇒ `pin17G` 已是 `Wire90015715` 的端点 ✗；row J（y63）⇒ `pin17J` 已是
+      BR+ 走线的端点 ✗；
+    ⇒ **row H（y81）**：`pin17H` / `pin18H` 都空，本体框 (130.68,76.68)–(148.32,85.32)
+    贴近 `R1` 下沿但不重叠（`bb_precheck` ⑨ ✓），也不盖任何用孔 ✓。
+  · GND 跳线选 `pin18G → pin20G`（同一行 y=90，长 5.08 mm）：两端都空；中段只从
+    `pin19G`（空孔）上方走过 ✓；`pin20G` 属 col 20 F–J = GND ✓。
+   （上一版把 D9 放 `pin17H`/`pin17X`；现在针距固定 100 mil，必须改成相邻列。）
 
-D9 本体（SOD-123 焊到两根针上，保持库件 12×4 mm 的 1:1 画法）：摆在中间槽 y≈120、col 17–18
-（x 147.25–156.75），两条腿直接伸到上/下两个孔：
-  · 腿1 (147.25,120) → `(135,81)` = `pin17H`
-  · 腿2 (156.75,120) → `(135,189)` = `pin17X`
-  · 本体框（`part_box.body_box`，含焊盘圆）x 143.99–160.01、y 117.17–122.84 ⇒ 不压任何用孔／别的本体 ✓
+D9 本体：库件 `BZT52C5V6` 面包板视图 5.08×2.54 mm，两针锚点 (4.5,4.5)/(13.5,4.5)；
+实例 `loc=(130.5, 76.5)`（无旋转）⇒ 两针正好落在 (135,81)=`pin17H` / (144,81)=`pin18H` ✓。
 
 用法：
     py -X utf8 make_bench120.py [<in.fzz> [<out.fzz>]]
@@ -47,35 +53,35 @@ PART = "BZT52C5V6"
 MI_D9 = 90029003                    # 高于 119 图里最大 modelIndex（90029002）✓
 BOARD_MI = "5785"
 
-# 库件面包板 svg 的实测锚点（`bb_precheck.anchors()` / `leg_tips()`，sketch 单位）
-D9_LOC = (130.7401575, 112.9133858)                 # 本体 (147.25–156.75, 117.17–122.84)
-D9_GEOM = {"connector0": (16.511811, 7.086614),     # K：腿根 (147.252, 120.000)
-           "connector1": (26.007874, 7.086614)}     # A：腿根 (156.748, 120.000)
+# 库件面包板 svg 的实测锚点（`bb_precheck.anchors()`，sketch 单位）
+D9_ANCHOR = {"connector0": (4.5, 4.5),              # K（阴极）
+             "connector1": (13.5, 4.5)}             # A（阳极）
 D9_HOLE = {"connector0": "pin17H",                  # BR+（bus 17 F–J）
-           "connector1": "pin17X"}                  # GND（X 轨）
+           "connector1": "pin18H"}                  # GND（bus 18 F–J + 跳线 pin18G→pin20G）
+GND_JUMP = ("pin18G", "pin20G")                     # 把空的 bus 18 F–J 接到 bus 20 F–J（GND）✓
+C_GND = "#404040"
 
 D9_XML = '''        <instance moduleIdRef="BZT52C5V6" modelIndex="%d" path="C:/Users/huaru/Documents/Fritzing/parts/user/BZT52C5V6.fzp">
             <property name="family" value="diode"/>
             <property name="type" value="Zener"/>
             <property name="part number" value="BZT52C5V6"/>
-            <property name="package" value="SOD-123"/>
+            <property name="package" value="Zener on 2.54 mm 2-pad carrier"/>
             <property name="zener voltage" value="5.6V"/>
             <property name="tolerance" value="±5%%"/>
             <property name="power" value="500mW"/>
             <property name="marking" value="W9"/>
+            <property name="silk" value="5V6"/>
             <title>D9</title>
             <views>
                 <breadboardView layer="breadboard">
                     <geometry z="2.50520" x="%s" y="%s"/>
                     <connectors>
                         <connector connectorId="connector0" layer="breadboard">
-                            <geometry x="%s" y="%s"/>
-                            <leg><point x="0" y="0"/><bezier/><point x="%s" y="%s"/><bezier/></leg>
+                            <geometry x="0" y="0"/>
                             <connects/>
                         </connector>
                         <connector connectorId="connector1" layer="breadboard">
-                            <geometry x="%s" y="%s"/>
-                            <leg><point x="0" y="0"/><bezier/><point x="%s" y="%s"/><bezier/></leg>
+                            <geometry x="0" y="0"/>
                             <connects/>
                         </connector>
                     </connectors>
@@ -86,26 +92,26 @@ D9_XML = '''        <instance moduleIdRef="BZT52C5V6" modelIndex="%d" path="C:/U
 
 
 def add_d9(d):
-    """D9 插 `pin17H`（K=BR+）/ `pin17X`（A=GND）—— 腿末点按「孔 − 腿根」算 ✓"""
-    val = {}
+    """D9 是固定 100 mil 双针件：loc = 孔 − svg 锚点（两根针都核对）✓"""
+    h0 = RW.hxy(D9_HOLE["connector0"])
+    loc = (h0[0] - D9_ANCHOR["connector0"][0], h0[1] - D9_ANCHOR["connector0"][1])
     for cid, hole in D9_HOLE.items():
         hx, hy = RW.hxy(hole)
-        sx = D9_LOC[0] + D9_GEOM[cid][0]
-        sy = D9_LOC[1] + D9_GEOM[cid][1]
-        val[cid] = (hx - sx, hy - sy)
-    xml = D9_XML % (
-        MI_D9, RW.fmt(D9_LOC[0]), RW.fmt(D9_LOC[1]),
-        RW.fmt(D9_GEOM["connector0"][0]), RW.fmt(D9_GEOM["connector0"][1]),
-        RW.fmt(val["connector0"][0]), RW.fmt(val["connector0"][1]),
-        RW.fmt(D9_GEOM["connector1"][0]), RW.fmt(D9_GEOM["connector1"][1]),
-        RW.fmt(val["connector1"][0]), RW.fmt(val["connector1"][1]))
+        ex = loc[0] + D9_ANCHOR[cid][0]
+        ey = loc[1] + D9_ANCHOR[cid][1]
+        if abs(hx - ex) > 1e-6 or abs(hy - ey) > 1e-6:
+            raise SystemExit("✗ D9.%s 针位 (%.4f,%.4f) ≠ 孔 %s (%.4f,%.4f) ⇒ 不是 100 mil 相邻孔 ✗"
+                             % (cid, ex, ey, hole, hx, hy))
+    xml = D9_XML % (MI_D9, RW.fmt(loc[0]), RW.fmt(loc[1]))
     inst = ET.fromstring(xml)
     d.host.append(inst)
     for cid, hole in D9_HOLE.items():
         d._add(d.conn(inst, cid), hole, BOARD_MI, "breadboardbreadboard")
         d._add(d.hole_el(hole), cid, str(MI_D9), "breadboard")
-        d.log.append("  D9.%s → 孔 %s（腿末点 %s,%s）"
-                     % (cid, hole, RW.fmt(val[cid][0]), RW.fmt(val[cid][1])))
+        d.log.append("  D9.%s → 孔 %s（loc %s,%s + 锚点 %s,%s）"
+                     % (cid, hole, RW.fmt(loc[0]), RW.fmt(loc[1]),
+                        RW.fmt(D9_ANCHOR[cid][0]), RW.fmt(D9_ANCHOR[cid][1])))
+    d.nxt = max(d.nxt, MI_D9 + 1)                # 新线别抢 D9 的 modelIndex ✓
     return inst
 
 
@@ -139,6 +145,8 @@ def main(argv):
     n0 = len(d.host)
 
     add_d9(d)
+    d.path([RW.hxy(GND_JUMP[0]), RW.hxy(GND_JUMP[1])], C_GND,
+           ("hole", GND_JUMP[0]), ("hole", GND_JUMP[1]))
 
     print("\n".join(d.log))
     bad = d.qc()
