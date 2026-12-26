@@ -83,6 +83,11 @@ hardware/pixel/firmware/main-mcu/build.bat
 - `hardware/pixel/ch32v006-migration.md` §10.x —— 每次抓包的结论（§10.8 nibble 根因、§10.12/13 多节点、§10.14 3 节点通、§10.16 稳定性）
 - `hardware/pixel/firmware/chain-iap/README.md` §11.12 / §11.14 —— 多节点判据与 2026-12-25 时序修
 - `hardware/pixel/firmware/main-mcu/README.md` —— 屏（标题带 / 自适应布局 / 年龄帧）
+- **节点板原理图 v200**（2026-12-26）：`hardware/pixel/README.md` 末节「节点板原理图 v200」＋
+  `pixel-node-sch-v200.fzz`（`make_node_sch.py` 摆位 → `wire_node_sch.py` 接线）＋ `pixel_node_nets.py`（网表）
+  ⚠ 三个坑：电容符号 **c0 在下 / c1 在上**（删 transform 后 PINS 会变，只有 `J1` 的 180° 要留）｜
+  网标签**两边都要挂**（判定器只按同名并）｜标签 `geometry` ≠ 它的脚 ⇒ 用 `sch_net.label_geom` 反解，
+  且 `direction="left"` 是「**脚在左边**」（与"文字朝哪边"相反）
 
 ## 6. 面包板图的坑（2026-12-25 踩到）
 

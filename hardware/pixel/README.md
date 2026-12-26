@@ -5026,7 +5026,7 @@ py -3.13 tools\net_group_check.py <板.fzz>        # 退出码 0 = 状态栏可�
 ```bat
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-sch.fzz _work\base.fzz        # 剥线：只剩器件 ✓
-py -3.13 %TOOLS%\render_sch.py _work\base.fzz _work\base.png --pins-out=_work\pins.py   # ★ out 给 .png ⇒ 尺子 svg 落在旁边 `_work\base.svg` ✓（探针用 ✓）
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\base.fzz _work\base.png --pins-out=_work\pins.py   # ★ out 给 .png ⇒ 尺子 svg 落在旁边 `_work\base.svg` ✓（探针用 ✓）
 py -3.13 gen_schematic_wires.py _work\base.fzz _work\base.svg _work\gen.fzz --nets=pixel_nets.py ^
     --orig _work\v76.4_byHand.pre-sch.fzz --ratio 1.0 --rails --islands=GND --vlanes=5V@29.778 --decoup --hardbody --corebox
 py -3.13 _work\merge_sch.py _work\v76.4_byHand.pre-sch.fzz _work\gen.fzz _work\v76.4_byHand.fzz
@@ -5130,7 +5130,7 @@ py -3.13 _work\_r50_accept.py _work\v76.4_byHand.pre-sch.fzz _work\v76.4_byHand.
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 copy _work\v76.4_byHand.fzz _work\v76.4_byHand.pre-dedupe.fzz                          # 先备份 ✓
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_r70_base.fzz   # 剥线：只剩器件 ✓
-py -3.13 %TOOLS%\render_sch.py _work\_r70_base.fzz _work\_r70_base.png --pins-out=_work\_r70_pins.py   # 尺子 ✓（out 给 .png ✓）
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_r70_base.fzz _work\_r70_base.png --pins-out=_work\_r70_pins.py   # 尺子 ✓（out 给 .png ✓）
 py -3.13 gen_schematic_wires.py _work\_r70_base.fzz _work\_r70_base.svg _work\_r70_gen.fzz --nets=pixel_nets.py ^
     --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND --vlanes=5V@29.778 --decoup ^
     --hardbody --corebox --dedupe-symbols                                               # ★ 新开关在这 ✓
@@ -5225,7 +5225,7 @@ py -3.13 _work\_r50_accept.py _work\v76.4_byHand.pre-dedupe.fzz _work\v76.4_byHa
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 copy _work\v76.4_byHand.fzz _work\v76.4_byHand.pre-island.fzz                              # 先备份 ✓
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_r71_base.fzz  # 与 §五十六 同一条链 ✓
-py -3.13 %TOOLS%\render_sch.py _work\_r71_base.fzz _work\_r71_base.png --pins-out=_work\_r71_pins.py
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_r71_base.fzz _work\_r71_base.png --pins-out=_work\_r71_pins.py
 py -3.13 gen_schematic_wires.py _work\_r71_base.fzz _work\_r71_base.svg _work\_r71_gen.fzz --nets=pixel_nets.py ^
     --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND --vlanes=5V@29.778 --decoup ^
     --hardbody --corebox --dedupe-symbols --complete-islands                              # ★ 新开关在这 ✓
@@ -5332,7 +5332,7 @@ py -3.13 _work\_island_probe.py _work\v76.4_byHand.fzz --nets=pixel_nets.py --pi
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 copy _work\v76.4_byHand.fzz _work\v76.4_byHand.pre-symmerge.fzz                          # 先备份 ✓
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_r72_base.fzz  # 与 §五十六/§五十七 同一条链 ✓
-py -3.13 %TOOLS%\render_sch.py _work\_r72_base.fzz _work\_r72_base.png --pins-out=_work\_r72_pins.py
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_r72_base.fzz _work\_r72_base.png --pins-out=_work\_r72_pins.py
 py -3.13 gen_schematic_wires.py _work\_r72_base.fzz _work\_r72_base.svg _work\_r72_gen_new.fzz --nets=pixel_nets.py ^
     --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND --vlanes=5V@29.778 --decoup ^
     --hardbody --corebox --dedupe-symbols --complete-islands --symmerge                        # ★ 新开关在这 ✓
@@ -5400,7 +5400,7 @@ py -3.13 _work\_r72_gnd.py _work\v76.4_byHand.fzz --nets=pixel_nets.py --pins=_w
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 copy _work\v76.4_byHand.fzz _work\v76.4_byHand.pre-mst.fzz                          # 先备份 ✓
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_r73_strip.fzz   # 与 §五十六～五十八 同一条链 ✓
-py -3.13 %TOOLS%\render_sch.py _work\_r73_strip.fzz _work\_r73_base.png --pins-out=_work\_r73_pins.py
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_r73_strip.fzz _work\_r73_base.png --pins-out=_work\_r73_pins.py
 py -3.13 gen_schematic_wires.py _work\_r73_strip.fzz _work\_r73_base.svg _work\_r73_gen_mst.fzz --nets=pixel_nets.py ^
     --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND --vlanes=5V@29.778 --decoup ^
     --hardbody --corebox --dedupe-symbols --complete-islands --symmerge --mst-merge     # ★ 新开关在这 ✓
@@ -6094,13 +6094,13 @@ py tools\diff_revs.py a.svg b.svg                    # 两个 svg 也行
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 copy _work\v76.4_byHand.fzz _work\v76.4_byHand.pre-bodyfix.fzz                              # 先备份 ✓
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_r73_strip.fzz  # 与 §五十六～五十九 同一条链 ✓
-py -3.13 %TOOLS%\render_sch.py _work\_r73_strip.fzz _work\_r73_base.png --pins-out=_work\_r73_pins.py
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_r73_strip.fzz _work\_r73_base.png --pins-out=_work\_r73_pins.py
 py -3.13 gen_schematic_wires.py _work\_r73_strip.fzz _work\_r73_base.svg _work\_r75_gen.fzz --nets=pixel_nets.py ^
     --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND --vlanes=5V@29.778 --decoup ^
     --hardbody --corebox --dedupe-symbols --complete-islands --symmerge --mst-merge --bodyoutline   # ★ 新开关在这 ✓
 py -3.13 _work\merge_sch.py _work\v76.4_byHand.pre-dedupe.fzz _work\_r75_gen.fzz _work\v76.4_byHand.fzz
 py -3.13 _work\_r75_accept.py _work\v76.4_byHand.pre-bodyfix.fzz _work\v76.4_byHand.fzz _work\_r75_accept.txt
-py -3.13 %TOOLS%\render_sch.py _work\v76.4_byHand.fzz _work\v76.4_byHand.sch.png             # 交付图 ✓
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\v76.4_byHand.fzz _work\v76.4_byHand.sch.png             # 交付图 ✓
 ```
 
 ★ **四道验收**（原始输出留档 `_work/_r75_accept.txt` ✓；**5/5** ✓）：
@@ -6180,7 +6180,7 @@ py -3.13 %TOOLS%\render_sch.py _work\v76.4_byHand.fzz _work\v76.4_byHand.sch.png
 ```bat
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_b0_strip.fzz
-py -3.13 %TOOLS%\render_sch.py _work\_b0_strip.fzz _work\_b0_base.png --pins-out=_work\_b0_pins.py
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_b0_strip.fzz _work\_b0_base.png --pins-out=_work\_b0_pins.py
 py -3.13 gen_schematic_wires.py _work\_b0_strip.fzz _work\_b0_base.svg _work\_b6_gen.fzz ^
     --nets=pixel_nets.py --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND ^
     --vlanes=5V@29.778 --decoup --hardbody --corebox --dedupe-symbols --complete-islands ^
@@ -6285,7 +6285,7 @@ py -3.13 _work\_r75_accept.py _work\v76.4_byHand.pre-shape.fzz pixel-pcb-v77.fzz
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 copy _work\v76.4_byHand.fzz _work\v76.4_byHand.pre-shape.fzz                                   # 先备份 ✓
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_b0_strip.fzz      # 与 §六十 同一条链 ✓
-py -3.13 %TOOLS%\render_sch.py _work\_b0_strip.fzz _work\_b0_base.png --pins-out=_work\_b0_pins.py
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_b0_strip.fzz _work\_b0_base.png --pins-out=_work\_b0_pins.py
 py -3.13 gen_schematic_wires.py _work\_b0_strip.fzz _work\_b0_base.svg _work\_b5_gen.fzz ^
     --nets=pixel_nets.py --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND ^
     --vlanes=5V@29.778 --decoup --hardbody --corebox --dedupe-symbols --complete-islands ^
@@ -6443,7 +6443,7 @@ py -3.13 _work\diag_arrows.py _work\v76.4_byHand.fzz --pins=_work\_b0_pins.py   
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 copy _work\v76.4_byHand.fzz _work\v76.4_byHand.pre-wiregap.fzz                              # 先备份 ✓
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_b0_strip.fzz   # 与 §六十～六十二 同一条链 ✓
-py -3.13 %TOOLS%\render_sch.py _work\_b0_strip.fzz _work\_b0_base.png --pins-out=_work\_b0_pins.py
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_b0_strip.fzz _work\_b0_base.png --pins-out=_work\_b0_pins.py
 py -3.13 gen_schematic_wires.py _work\_b0_strip.fzz _work\_b0_base.svg _work\_g9_gen.fzz ^
     --nets=pixel_nets.py --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND ^
     --vlanes=5V@29.778 --decoup --hardbody --corebox --dedupe-symbols --complete-islands ^
@@ -6451,7 +6451,7 @@ py -3.13 gen_schematic_wires.py _work\_b0_strip.fzz _work\_b0_base.svg _work\_g9
 py -3.13 %TOOLS%\merge_sch.py _work\v76.4_byHand.pre-dedupe.fzz _work\_g9_gen.fzz _work\_g9_out.fzz
 copy _work\_g9_out.fzz _work\v76.4_byHand.fzz                                    # 就地更新 ✓
 copy _work\_g9_out.fzz pixel-pcb-v78.fzz                                         # 交付件 ✓
-py -3.13 %TOOLS%\render_sch.py pixel-pcb-v78.fzz pixel-pcb-v78_sch.png          # 原理图预览 ✓（＋ `copy …v78_sch.png …v78_sch.svg` ✓ 照 §六十一 惯例 ✓）
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py pixel-pcb-v78.fzz pixel-pcb-v78_sch.png          # 原理图预览 ✓（＋ `copy …v78_sch.png …v78_sch.svg` ✓ 照 §六十一 惯例 ✓）
 py -3.13 %TOOLS%\render_pcb.py pixel-pcb-v78.fzz pixel-pcb-v78_preview.svg --png  # PCB 预览 ✓（PCB 没动 ⇒ 与 v77 的预览**逐字节相同** ✓）
 py -3.13 _work\_r78_accept.py _work\v76.4_byHand.pre-wiregap.fzz pixel-pcb-v78.fzz _work\_r78_accept.txt
 ```
@@ -6677,7 +6677,7 @@ py -3.13 _work\_r79_accept.py _work\v76.4_byHand.pre-xreduce.fzz pixel-pcb-v79.f
 set TOOLS=F:\git\fritzing-parts-langhua\tools
 copy _work\v76.4_byHand.fzz _work\v76.4_byHand.pre-xreduce.fzz                              # 先备份 ✓
 py -3.13 %TOOLS%\sch_strip_wires.py _work\v76.4_byHand.pre-dedupe.fzz _work\_r0_strip.fzz    # 与 §六十～六十三 同一条链 ✓
-py -3.13 %TOOLS%\render_sch.py _work\_r0_strip.fzz _work\_r0_base.png --pins-out=_work\_r0_pins.py
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_r0_strip.fzz _work\_r0_base.png --pins-out=_work\_r0_pins.py
 py -3.13 gen_schematic_wires.py _work\_r0_strip.fzz _work\_r0_base.svg _work\_v79_gen.fzz ^
     --nets=pixel_nets.py --orig _work\v76.4_byHand.pre-dedupe.fzz --ratio 1.0 --rails --islands=GND ^
     --vlanes=5V@29.778 --decoup --hardbody --corebox --dedupe-symbols --complete-islands ^
@@ -6685,7 +6685,7 @@ py -3.13 gen_schematic_wires.py _work\_r0_strip.fzz _work\_r0_base.svg _work\_v7
 py -3.13 %TOOLS%\merge_sch.py _work\v76.4_byHand.pre-dedupe.fzz _work\_v79_gen.fzz _work\_v79_out.fzz
 copy _work\_v79_out.fzz _work\v76.4_byHand.fzz                                               # 就地更新 ✓
 copy _work\_v79_out.fzz pixel-pcb-v79.fzz                                                    # 交付件 ✓
-py -3.13 %TOOLS%\render_sch.py pixel-pcb-v79.fzz pixel-pcb-v79_sch.png                       # 原理图预览 ✓
+py -3.13 F:\git\fritzing-parts-langhua\tools\render_sch.py pixel-pcb-v79.fzz pixel-pcb-v79_sch.png                       # 原理图预览 ✓
 py -3.13 %TOOLS%\render_pcb.py pixel-pcb-v79.fzz pixel-pcb-v79_preview.svg --png
 py -3.13 _work\_r79_accept.py _work\v76.4_byHand.pre-xreduce.fzz pixel-pcb-v79.fzz _work\_r79_accept.txt
 ```
@@ -7007,7 +7007,7 @@ py -3.13 -X utf8 %TOOLS%\merge_sch.py _work\v76.4_byHand.pre-bb.fzz _work\_bb1_r
 copy _work\_v81_out.fzz _work\v76.4_byHand.fzz                                             # 就地更新 ✓
 copy _work\_v81_out.fzz pixel-pcb-v81.fzz                                                  # 交付件 ✓
 py -3.13 -X utf8 %TOOLS%\render_pcb.py pixel-pcb-v81.fzz pixel-pcb-v81_preview.svg --px 12 --png
-py -3.13 -X utf8 %TOOLS%\render_sch.py pixel-pcb-v81.fzz pixel-pcb-v81_sch.png 2200
+py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\render_sch.py pixel-pcb-v81.fzz pixel-pcb-v81_sch.png 2200
 py -3.13 -X utf8 %TOOLS%\render_bb.py  pixel-pcb-v81.fzz pixel-pcb-v81_bb.png  2200        # ★ 面包板预览 ✓
 py -3.13 -X utf8 tools\bb_probe.py pixel-pcb-v81.fzz                                       # 探针 ✓
 ```
@@ -7172,7 +7172,7 @@ py -3.13 -X utf8 tools\bb_probe.py        pixel-pcb-v82.fzz                     
 py -3.13 -X utf8 _work\sch_probe.py       pixel-pcb-v82.fzz                          rem ④ exit 0
 py -3.13 -X utf8 tests\run_all.py --with-lib                                         rem ⑤ 两个 runner ✓
 py -3.13 -X utf8 %TOOLS%\render_pcb.py pixel-pcb-v82.fzz pixel-pcb-v82_preview.svg --px 12 --png
-py -3.13 -X utf8 %TOOLS%\render_sch.py pixel-pcb-v82.fzz pixel-pcb-v82_sch.png 2200
+py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\render_sch.py pixel-pcb-v82.fzz pixel-pcb-v82_sch.png 2200
 py -3.13 -X utf8 %TOOLS%\render_bb.py  pixel-pcb-v82.fzz pixel-pcb-v82_bb.png  2200
 ```
 
@@ -7336,7 +7336,7 @@ py -3.13 -X utf8 tools\pcb_status.py pixel-pcb-v83.fzz                          
 py -3.13 -X utf8 tools\pcb_status.py pixel-pcb-v83.fzz --sens                              rem ⑨ 灵敏度 ✓（新 ✓）
 py -3.13 -X utf8 _work\view_bytes_diff.py pixel-pcb-v82.fzz pixel-pcb-v83.fzz pcbView breadboardView schematicView
 py -3.13 -X utf8 %TOOLS%\render_pcb.py pixel-pcb-v83.fzz pixel-pcb-v83_preview.svg --px 12 --png
-py -3.13 -X utf8 %TOOLS%\render_sch.py pixel-pcb-v83.fzz pixel-pcb-v83_sch.png 2200
+py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\render_sch.py pixel-pcb-v83.fzz pixel-pcb-v83_sch.png 2200
 py -3.13 -X utf8 %TOOLS%\render_bb.py  pixel-pcb-v83.fzz pixel-pcb-v83_bb.png  2200
 ```
 
@@ -9717,3 +9717,64 @@ F2 换**普通 LED ＋ 串阻**做 A/B（看"能亮的最小距离"）⇒ F3 按
 ⇒ 顺带看出通道接反 ✓。★ **2026-12-25 22:1x 实测：红/绿/蓝各 6.0 mA、全白 18.0 mA（= 3×6）⇒ 确认到货的是 5 mA 版** ✓
 （记账用 **18 mA/颗**，不是普通档的 60 mA）。⚠ **5 V 只能一个来源**（`USB1` 的 VCC 与 `LINK1.5V0` 都并到 Y 轨 ⇒ 插一个）。
 闸门：`bb_probe` ✓（5/5 网）｜`bb_precheck` ✓（0 交叉，9 links / 12 段 / 341.8 mm）。细节：`firmware/chain-iap/README.md` §11.15–§11.17。
+
+
+---
+
+## ★ 节点板原理图 v200（2026-12-26 新画，Fritzing）
+
+台架稳跑 10 小时之后用户定「可以画原理图了」⇒ **节点板（8×8 用的那块 NFC 场强节点）**、**Fritzing**、**新画一张干净的**。
+
+| 文件 | 是什么 |
+|---|---|
+| `pixel-node-sch-v200.fzz` | 交付件（只带 `schematicView`：24 件 + 81 根线 + 40 个网标签）|
+| `pixel-node-sch-v200_sch.png` / `.svg` | 预览（`render_sch.py` 出的）|
+| `pixel_node_nets.py` | **本板的网表**（`NETS` / `EXPECT` / `COLOR` / `POWER`）＝ 与台架网表的差别都在这里 |
+| `make_node_sch.py` | 第一手：从 `pixel-breadboard118.fzz` 抠件 → 只留 `schematicView` → 按 `POS` 摆位（产出 `_work/_v200_canvas.fzz`）|
+| `wire_node_sch.py` | 第二手：按 `LINES` / `LABELS` 画线 + 挂网标签（产出交付件）|
+
+### 与台架（图 118）的三处不同（用户 2026-12-26 定 ✓）
+
+| 处 | 台架 | **v200** |
+|---|---|---|
+| ESD | `D5..D8` = `PESD5V0S1BA` ×4（分立、各自对地）| **`D5` = `TPD4E05U06DQAR`**（4 路共地阵列：CH1=`5V`／CH2=`5V_IN`／CH3=`SWIO`／CH4=`SWIO_L`；GND = 脚 3/8）|
+| 理想二极管 | `U2` = `CH213D`（0.5 A）| **`U2` = `CH213E`**（1 A，SOT23-3 同脚：1=GND／2=VO−／3=VI+；用户手上没有 D 档）|
+| 谐振电容 | `C4` = 190 pF 转接板 | **`C4 ∥ C5` 两颗并联电容**（190 pF 只是面包板上试出来的值，PCB 要能配 ✓ 值暂写 `TBD`）|
+
+★ **台架专用件不进图**：`LINK1`(WCH-LinkE)、`LA0`(nanoDLA) 丢掉（`SWIO_L` 只剩 `R7` + `D5.CH4`）；
+`SWIO` 仍只留 `TP1` 焊盘。15 张网（`COIL_A/B`、`BR+`、`RC`、`GND`、`5V`、`5V_IN`、`DATA_IN(_C)`、
+`DATA_OUT(_C)`、`SWIO(_L)`、`LED_DIN(_L)`）✓。
+
+### 怎么画的（管线，下一手要改图就照这条）
+
+```bat
+py -3.13 -X utf8 make_node_sch.py                                    :: ① 摆位 → _work/_v200_canvas.fzz
+py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_v200_canvas.fzz _work\_v200_base.png --pins-out=_work\_v200_pins.py
+py -3.13 -X utf8 wire_node_sch.py                                    :: ② 接线 → pixel-node-sch-v200.fzz
+py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\render_sch.py pixel-node-sch-v200.fzz _work\_v200_sch.png      :: 闸门（A/B/C + 交叉/穿体/擦身）
+py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\check_netlist.py pixel-node-sch-v200.fzz --nets=pixel_node_nets.py
+```
+
+**闸门（2026-12-26：全绿 ✓）**：`(A)=0`／`(B)=0`／`(C)=0`｜十字交叉 **0**｜穿本体 **0 段**｜几乎压在一起 **0 对**｜
+贴近不相连引脚 **0 处**｜跨网假接头 **0**｜跨网擦身 **0**｜文字净距 **0 对**｜悬空导线端 **0**｜
+`check_netlist` **15/15 网全对** ✓（总长 570 mm，画布 224.5×111.9 mm）。
+
+### 三个坑（都踩了，记着）
+
+1. **电容符号 `c0` 在下、`c1` 在上**（平放的 0603 电容件）。台架图里 `C1`/`C2` 带 180° 的 `<transform>` ⇒
+   我在生成器里"一律回默认朝向"之后 `PINS` 变了 ⇒ 头一版 `C1`/`C2` 上下脚接反（`check_netlist` 报
+   `GND`/`5V`/`RC` 被拆）⇒ 改 `EXPECT` 才对上。**只有 `J1` 的 180° 要留着**（它的脚朝右、面向 U1）。
+2. **网标签 = 抽象连接，判定器只按「同名」并** ⇒ 一张网只要被标签切开，**两边都必须有标签** ✗ 只挂一边
+   （例如只给远端的 `D5.CH3` 挂 `SWIO`）⇒ `check_netlist` 报「网被拆成 2 段」。三条因此补的标签：
+   `BR+`（R1 侧）、`RC`（主干侧）、`SWIO`（TP1 那根竖线上）。
+3. **网标签的 `geometry` 不是它的脚**（`sch_net.label_pin` 有 `flag_len` 那么长的偏移）⇒ 必须用
+   `sch_net.label_geom(pin_pt, 网名, None, go_left)` **反解**；`direction` 是 Fritzing 口径：
+   `"left"` = **脚在左边**（旗标往右长）⇒ 与"文字朝哪边"**相反** ✗（照直觉写全偏一格，`(A)` 报一片）。
+
+### 库仓顺带改的一处（2026-12-26）
+
+`svg/CH213/svg.schematic.CH213_schematic.svg` 是 Inkscape 存的、带 `sodipodi:`/`inkscape:` 属性 ⇒
+`render_sch.py` 把这些件拼进一张 svg 时丢了 `xmlns` 声明 ⇒ cairosvg 报 `unbound prefix` ✗
+（`CH213` 是第一个踩到的件）。已把**编辑器私有属性/命名空间**剔掉（cairosvg 出的 PNG 逐字节相同 ✓ 观感不变）、
+重打 `fzpz/CH213.fzpz`、`check_deploy.py CH213 --fix` 重新部署；库仓 `run_checks.py` **7 过 / 0 不合格** ✓。
+⚠ 同类带 Inkscape 属性的原理图 svg 全库还有 **31** 个（要用到哪个再按同一手法清）。
