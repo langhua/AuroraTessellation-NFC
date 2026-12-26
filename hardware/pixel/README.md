@@ -9756,6 +9756,49 @@ py -3.13 <库仓>\tools\bb_precheck.py pixel-breadboard119.fzz --nets=pixel_benc
 py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard119.fzz pixel-breadboard119_preview.png 1800
 ```
 
+#### 9l. 台架 120 —— 加 **`D9` = BZT52C5V6**（5.6 V 齐纳，`BR+` ↔ `GND` 钳位）（2026-12-26）
+
+到货：**BZT52C5V6 W9（SOD-123，5.6 V，C 档 ±5%，500 mW）**，50 颗（订单 3316613847055009372）。
+装法照 12-23 说好的：**SOD-123 焊到两根针/短硬线上**（"∏"形），两根腿掰进 `BR+` 与 `GND` 两个孔；
+**色环端 = 阴极（`K`）→ `BR+`，阳极（`A`）→ `GND`**。
+
+**① 库件**（`fritzing-parts-langhua`，commit `567b9d0`）：新增 `BZT52C5V6`
+（`svg/BZT52C5V6/gen_part.py` → 4 视图 ＋ `fzpz/BZT52C5V6.fzpz`）；
+`connector0` = **`K`（阴极，色环端）**、`connector1` = **`A`（阳极）**；
+面包板视图是**可弯脚**（`legId`，像核心电阻那样把腿拉到需要的两个孔），本体 12×4 mm、画 1:1；
+PCB 是 SOD-123 焊盘（0.8×1.0 mm，中心距 3.24 mm）。已部署进本机 Fritzing（`tools/check_deploy.py BZT52C5V6 --fix`）。
+库闸门：`py -3.13 tools\run_checks.py` ⇒ **7 过 / 0 不合格**；`README` 元件表 163→164、`.fzpz` 167→168 ✓。
+★ 到货是 **C 档（±5% ⇒ 5.32–5.88 V）**：上板前先拿可调电源＋串 1 kΩ 量一下，**挑 Vz 在 5.4–5.6 V 的那颗**装 `D9`。
+
+**② 台架图 `pixel-breadboard120.fzz`**（生成器 **`make_bench120.py`**，从 119 加一件 D9）：
+`D9` 摆中间槽 y≈120、col 17–18（本体 x 147.25–156.75，`part_box.body_box` 143.99–160.01 / 117.17–122.84），
+两条腿直接伸到两个孔（`render_bb` 自检：按 sketch `<leg>` 画的腿 2 条，末端 Δ=0.00 ✓）：
+
+| 脚 | 网 | 落孔 | 为什么是这颗孔 |
+|---|---|---|---|
+| `D9.connector0` = **`K`**（阴极）| `BR+` | **`pin17H`** (135,81) | bus 17 F–J，经 `Wire90015715`（`pin16G↔pin17G`）桥到 bus 16 F–J（`R1.1`=`pin16H`）|
+| `D9.connector1` = **`A`**（阳极）| `GND` | **`pin17X`** (135,189) | X 轨 = GND（经 `Wire90016053` 链回 `bus38`）|
+
+★ **没用 12-23 提的 `pin16I`**：`R1`（0603 横放）本体框 `(116.02,67.7)–(153.87,76.2)` 把 `pin16I`=(126,72)、
+`pin17I`=(135,72) **都框在里面** ⇒ `audit_layout` ④ 会多一条；`pin17H`/`pin17X` 都空、没被任何本体/线遮挡 ✓。
+
+**③ 网表 `pixel_bench_nets006.py`**：`BR+` += `D9.K`、`GND` += `D9.A`（`EXPECT`：`BR+` += `D9.connector0`、`GND` += `D9.connector1`）；
+仍 **16 张网**（119 图拿新网表会少 D9 ⇒ 历史版不再复跑）。
+
+**闸门（2026-12-26）**：`bb_probe` **✓ 16/16**（`BR+` 6 只 / `GND` 19 只都在图上 ✓）｜
+`audit_layout` **13 处**（= 119 基线，**无新增**：② 2 / ④ 3 / ⑥ 6 / ⑦ 2 照旧）｜
+`bb_precheck` ①–⑩ ✓（⑩ 0）、⑪ 156 = 基线 ✓｜`render_bb` 39 件 / 93 段 ✓（D9 腿 2 条 Δ=0.00）。
+```
+py -X utf8 make_bench120.py pixel-breadboard119.fzz pixel-breadboard120.fzz
+py -3.13 <库仓>\tools\bb_probe.py   pixel-breadboard120.fzz --nets=pixel_bench_nets006.py
+py -3.13 audit_layout.py           pixel-breadboard120.fzz --nets=pixel_bench_nets006.py
+py -3.13 <库仓>\tools\bb_precheck.py pixel-breadboard120.fzz --nets=pixel_bench_nets006.py
+py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard120.fzz pixel-breadboard120_preview.png 1800
+```
+
+交付件 `pixel-breadboard120.fzz`（预览 `pixel-breadboard120_preview.png` / `.svg`；内嵌 `BZT52C5V6` 库件）。
+⚠ 另一个 5.1 V（BZT52B5V1，B 档 ±2%，12-28 到）到货前先别换；装好 D9 后实测「手机贴线圈」时 5 V 轨 Vmax ≤ 5.5 V ✓。
+
 
 ---
 

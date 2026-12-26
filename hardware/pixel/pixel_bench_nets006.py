@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-r"""台架网表 · **CH32V006F8P7（TSSOP20）那一版**（台架图 117/118/119 用）
+r"""台架网表 · **CH32V006F8P7（TSSOP20）那一版**（台架图 117/118/119/120 用）
 
 ★ 与 `pixel_bench_nets.py` 只有**两处**不同 ✓（`NETS` 按**脚名**，不用改 ✓；改的是 `EXPECT` 里的**连接器号**）：
 
@@ -81,6 +81,15 @@ EXPECT["SWIO_FLASH"] = {"SW1.connector2", "R7.connector0"}
 EXPECT["TX_ALT"] = {"SW1.connector0", "R8.connector0"}
 EXPECT["GND"] = EXPECT["GND"] | {"SW1.connector3", "SW1.connector4"}
 EXPECT.pop("SWIO_L", None)
+
+# ── ★★ 图 120（2026-12-26）：加 `D9` = **BZT52C5V6**（5.6 V 齐纳，SOD-123，库件）──────────
+#   `BR+` ↔ `GND` 反并一只 5.6 V 齐纳（手机贴死时 5V 轨被抬到 6.39 V 实测 ⇒ 钳住）：
+#   · `D9.K`（`connector0`，色环/阴极）→ `BR+`（`pin17H`，bus 17 F–J）
+#   · `D9.A`（`connector1`，阳极）→ `GND`（`pin17X`，X 轨）
+NETS["BR+"] = NETS["BR+"] + [("D9", "K")]
+NETS["GND"] = NETS["GND"] + [("D9", "A")]
+EXPECT["BR+"] = EXPECT["BR+"] | {"D9.connector0"}
+EXPECT["GND"] = EXPECT["GND"] | {"D9.connector1"}
 
 COLOR = _B.COLOR
 POWER = _B.POWER
