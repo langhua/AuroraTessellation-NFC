@@ -9718,6 +9718,44 @@ F2 换**普通 LED ＋ 串阻**做 A/B（看"能亮的最小距离"）⇒ F3 按
 （记账用 **18 mA/颗**，不是普通档的 60 mA）。⚠ **5 V 只能一个来源**（`USB1` 的 VCC 与 `LINK1.5V0` 都并到 Y 轨 ⇒ 插一个）。
 闸门：`bb_probe` ✓（5/5 网）｜`bb_precheck` ✓（0 交叉，9 links / 12 段 / 341.8 mm）。细节：`firmware/chain-iap/README.md` §11.15–§11.17。
 
+#### 9k. 台架 119 —— 跟节点板 v200 同步：加 **`SW1`（SK-12D02VG3，飞线版）＋ `R8`（100 Ω）**、删 **`LINK1`**（2026-12-26）
+
+交付件 `pixel-breadboard119.fzz`（预览 `pixel-breadboard119_preview.png` / `.svg`）｜生成器 **`make_bench119.py`**｜
+网表 `pixel_bench_nets006.py`（改 **16 张网**）。节点板原理图 v200 仍从 `118` 抠件（`make_node_sch.py` 不动）；
+这次只把**台架**补到与 v200 同一套。
+
+★ **台架上的开关是「飞线版」**：`SW1` = AKEYS `SK-12D02VG3`，脚距 **2.0 mm ⇒ 插不上面包板**（PCB 上是真焊盘 2.0 mm 间距），
+所以当飞线件摆在板外（`x 300…334 / y 215…241`，板体到 `y=207`），3 根杜邦线落孔、2 只固定脚各一根到 GND。
+★ **烧录口从台架的 `LINK1` 换成 `J1` 的 SH1.0 适配线**（LinkE → SH1.0 转 2.54 杜邦母 → SH1.0 3P 公头 → 插 `J1`），和节点板一致。
+
+| 连接 | 落孔 / 去向 |
+|---|---|
+| `SW1.2`（公共）| `pin28A`（bus 28 A–E = `SWIO`：`U1.PD1`=`pin28C`、`D7.1`=`pin28B`）|
+| `SW1.3`（出厂烧录）| `pin42A`（bus 42 A–E = `SWIO_FLASH`：`R7.0`=`pin42D`）|
+| `SW1.1`（链路信号线）| `pin45B`（bus 45 A–E = `TX_ALT`，和 `R8.0` 同 bus）|
+| `SW1.4` / `SW1.5`（固定脚）| `pin41X` / `pin34X`（**X 轨** = GND，经 `Wire90016053` 链回 `bus38`）|
+| `R8` 0603（100 Ω，照 `R7` 竖放跨中缝）| `connector0` = `pin45D`（`TX_ALT`）／`connector1` = `pin45F`（bus 45 F–J）|
+| 跳线 1 | `pin45G → pin37E`：把 `R8.1` 接到 **`DATA_OUT_C`**（bus 37 A–E）|
+| 跳线 2 | `pin42I → pin31I`：把 `R7.1`（`pin42F`）＋ `D8.0`（`pin47I`，bus 47 F–J 已由 `Wire90016361` 桥着）并进 **`DATA_IN_C`**（bus 31 F–J）|
+
+**删掉的**：`LINK1`（WCH-LinkE-V）＋它的 5V0 线 `Wire90016372`（`pin45Y → pin44J`）＋旧 `SWIO → R7.0` 链
+`Wire90016360 / 90021743 / 90021742 / 90016362`（`pin28A → pin42B`）。
+⚠ `Wire90016351`（`pin46Z ↔ pin46J`）**留着** —— 它现在给 `D8.1`（`pin46I`）接地。
+顺手清掉 9 条指向已删实例的悬空 `<connect>`（否则 `bb_precheck` ⑧ 报板件孔声明对不上）。
+
+**网表（15 → 16 张）**：`SWIO` 去掉 `R7.0`、加 `SW1.2`；新增 `SWIO_FLASH`={`SW1.3`,`R7.0`}、`TX_ALT`={`SW1.1`,`R8.0`}；
+`DATA_IN_C` 并入 `R7.1`+`D8.0`（**`SWIO_L` 网消失**）；`DATA_OUT_C` 并入 `R8.1`；`GND` 并入 `SW1.4/5`；`LINK1.6` 随 `LINK1` 删掉。
+
+**闸门（2026-12-26）**：`bb_probe` **✓ 16/16**（无短接）｜`audit_layout` **13 处**（118 基线 15：② 3→2、⑦ 3→2，**无新增**；④ 3 / ⑥ 6 照旧）｜
+`bb_precheck` ①–⑩ ✓（⑩ 1→0）、⑪ 156 = 118 基线｜`render_bb` 37 件 / 93 段 / 画布 623×285 ✓。
+```
+py -X utf8 make_bench119.py pixel-breadboard118.fzz pixel-breadboard119.fzz
+py -3.13 <库仓>\tools\bb_probe.py   pixel-breadboard119.fzz --nets=pixel_bench_nets006.py
+py -3.13 audit_layout.py           pixel-breadboard119.fzz --nets=pixel_bench_nets006.py
+py -3.13 <库仓>\tools\bb_precheck.py pixel-breadboard119.fzz --nets=pixel_bench_nets006.py
+py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard119.fzz pixel-breadboard119_preview.png 1800
+```
+
 
 ---
 

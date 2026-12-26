@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-r"""台架网表 · **CH32V006F8P7（TSSOP20）那一版**（台架图 117 用）
+r"""台架网表 · **CH32V006F8P7（TSSOP20）那一版**（台架图 117/118/119 用）
 
 ★ 与 `pixel_bench_nets.py` 只有**两处**不同 ✓（`NETS` 按**脚名**，不用改 ✓；改的是 `EXPECT` 里的**连接器号**）：
 
@@ -60,6 +60,27 @@ EXPECT = {k: {y for y in (_remap(x) for x in v) if y} for k, v in _B.EXPECT.item
 #     col27 上半只剩 RST，再拉一根 `pin27J → pin27Y`（Y 轨 = 5V）✓
 #   ⇒ 从这一版起 `5V` 网**多一个成员** `U1.connector3`（RST）✓ —— 117 那份没有它（旧账）
 EXPECT["5V"] = EXPECT["5V"] | {"U1.connector3"}
+
+# ── ★★ 图 119（2026-12-26）：台架跟节点板 v200 同步 —— 加 `SW1`（SK-12D02VG3，飞线）＋ `R8`（100 Ω），删 `LINK1` ──
+#   · `SW1.2`（公共）→ `SWIO`（bus 28 A–E，`pin28A`）；`SW1.3`（出厂烧录）→ `R7.0`（`SWIO_FLASH`，bus 42 A–E）
+#   · `SW1.1`（链路信号线）→ `R8.0`（`TX_ALT`，bus 45 A–E）；`R8.1` → `DATA_OUT_C`（bus 37 A–E，经跳线 `pin45G→pin37E`）
+#   · `R7.1`（bus 42 F–J）＋ `D8.0`（bus 47 F–J）**并进 `DATA_IN_C`**（跳线 `pin42I→pin31I`）⇒ **`SWIO_L` 网消失**
+#   · `SW1.4/5`（固定脚）→ `GND`（X 轨）；`LINK1`（含 `SWIO_L` 里的 `LINK1.connector6`）删掉
+NETS["SWIO"] = [p for p in NETS["SWIO"] if p != ("R7", "1")] + [("SW1", "2")]
+NETS["DATA_IN_C"] = NETS["DATA_IN_C"] + [("R7", "2"), ("D8", "1")]
+NETS["DATA_OUT_C"] = NETS["DATA_OUT_C"] + [("R8", "2")]
+NETS["SWIO_FLASH"] = [("SW1", "3"), ("R7", "1")]
+NETS["TX_ALT"] = [("SW1", "1"), ("R8", "1")]
+NETS["GND"] = NETS["GND"] + [("SW1", "4"), ("SW1", "5")]
+NETS.pop("SWIO_L", None)
+
+EXPECT["SWIO"] = (EXPECT["SWIO"] - {"R7.connector0"}) | {"SW1.connector1"}
+EXPECT["DATA_IN_C"] = EXPECT["DATA_IN_C"] | {"R7.connector1", "D8.connector0"}
+EXPECT["DATA_OUT_C"] = EXPECT["DATA_OUT_C"] | {"R8.connector1"}
+EXPECT["SWIO_FLASH"] = {"SW1.connector2", "R7.connector0"}
+EXPECT["TX_ALT"] = {"SW1.connector0", "R8.connector0"}
+EXPECT["GND"] = EXPECT["GND"] | {"SW1.connector3", "SW1.connector4"}
+EXPECT.pop("SWIO_L", None)
 
 COLOR = _B.COLOR
 POWER = _B.POWER
