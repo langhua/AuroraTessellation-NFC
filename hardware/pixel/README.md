@@ -9799,7 +9799,10 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard120.fzz pixel-breadboard1
 ```
 
 交付件 `pixel-breadboard120.fzz`（预览 `pixel-breadboard120_preview.png` / `.svg`；内嵌 `BZT52C5V6` 库件）。
-⚠ 另一个 5.1 V（BZT52B5V1，B 档 ±2%，12-28 到）到货前先别换；装好 D9 后实测「手机贴线圈」时 5 V 轨 Vmax ≤ 5.5 V ✓。
+⚠ **2026-12-26 21:4x 实测：`D9 = BZT52C5V6`（5.6 V）仍压不住过压，006 照样重启 ✗**（装齐纳后仍要复测「手机贴线圈」时 5 V 轨 Vmax ≤ 5.5 V）。
+⇒ 下一颗候选 **`BZT52B5V1`**（5.1 V，丝印 **2W8**，SOD-123，350 mW，B 档 ±2%，12-28 到）已加库
+（`fritzing-parts-langhua` commit `6032350`；同一套 2 针 2.54 mm 排针载体，脚 `K`/`A` 同 `BZT52C5V6`）；
+到货后替换 `D9` 复测过压/重启能力。
 
 
 ---

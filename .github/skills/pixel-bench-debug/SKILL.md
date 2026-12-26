@@ -51,7 +51,8 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
 - **手机贴死会挂片**（2026-12-25 实测挂一颗 006：能连能烧但灯不亮/ADC 异常 ⇒ 引脚级损伤）：
   贴死时 `5V` 轨 **6.39 V**（12-23 实测），而 006 与 1010 都是 **5.5 V 档**、`D4` 只转嫁能量不吸能。
   装 5.6 V 齐纳（`BR+`↔`GND`）之前：**手机 ≥ 2 cm，别贴死**。台架 120 起 `D9` = **BZT52C5V6**（库件，
-  2 针 2.54 mm 排针载体；`K`→`pin17H`=`BR+`、`A`→`pin18H`，col18 经 `pin18G→pin20G` 接 `GND`，见 `hardware/pixel/README.md` §9l）——焊上之前仍按旧规矩。判坏先分「灯坏 or 006 坏」：
+  2 针 2.54 mm 排针载体；`K`→`pin17H`=`BR+`、`A`→`pin18H`，col18 经 `pin18G→pin20G` 接 `GND`，见 `hardware/pixel/README.md` §9l）——焊上之前仍按旧规矩。
+  ★ 2026-12-26 实测：5.6 V `BZT52C5V6` **仍压不住**、006 照样重启 ⇒ 待换 5.1 V `BZT52B5V1`（2W8，已入库 commit `6032350`）复测。判坏先分「灯坏 or 006 坏」：
   LA 看 `PC6`(LED_DIN) 有无脉冲、示波器看 `RC` 节点随场动不动（判 `PD6`/`PD5`）
 
 ## 4. 烧写与编译
