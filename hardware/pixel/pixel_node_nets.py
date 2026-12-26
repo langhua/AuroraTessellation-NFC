@@ -68,7 +68,7 @@ EXPECT = {
 COLOR = {
     "5V":        "#cc1414",   # red
     "GND":       "#404040",   # black
-    "5V_IN":     "#cc1414",   # red（同一路电源、只隔 CH213）
+    "5V_IN":     "#a37911",   # ochre（与 5V 的 red 区分 ✓）
     "BR+":       "#a37911",   # ochre
     "RC":        "#418dd9",   # blue
     "COIL_A":    "#ab58a2",   # purple

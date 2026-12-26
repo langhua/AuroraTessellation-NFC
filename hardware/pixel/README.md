@@ -9750,7 +9750,7 @@ F2 换**普通 LED ＋ 串阻**做 A/B（看"能亮的最小距离"）⇒ F3 按
 ```bat
 py -3.13 -X utf8 make_node_sch.py                                    :: ① 摆位 → _work/_v200_canvas.fzz
 py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\render_sch.py _work\_v200_canvas.fzz _work\_v200_base.png --pins-out=_work\_v200_pins.py
-py -3.13 -X utf8 wire_node_sch.py                                    :: ② 接线 → pixel-node-sch-v200.fzz
+py -3.13 -X utf8 wire_node_sch2.py                                   :: ② 接线 → pixel-node-sch-v200.fzz
 py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\render_sch.py pixel-node-sch-v200.fzz _work\_v200_sch.png      :: 闸门（A/B/C + 交叉/穿体/擦身）
 py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\check_netlist.py pixel-node-sch-v200.fzz --nets=pixel_node_nets.py
 ```
@@ -9778,3 +9778,36 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\check_netlist.py pixel-node
 （`CH213` 是第一个踩到的件）。已把**编辑器私有属性/命名空间**剔掉（cairosvg 出的 PNG 逐字节相同 ✓ 观感不变）、
 重打 `fzpz/CH213.fzpz`、`check_deploy.py CH213 --fix` 重新部署；库仓 `run_checks.py` **7 过 / 0 不合格** ✓。
 ⚠ 同类带 Inkscape 属性的原理图 svg 全库还有 **31** 个（要用到哪个再按同一手法清）。
+
+### 风格返工：照 `pixel-schematic-v40.fzz` 重画（2026-12-26，用户口径）
+
+用户否掉了第一版（网标签 + 分区散摆："太零散"）⇒ 照 v40 的**母线风格**重画：
+
+| v40 的特点 | 这版怎么落 |
+|---|---|
+| 三条**母线**（GND / 5V / 5V_IN）横贯顶部 ＋ 一堆短支路 | `RAIL_GND=-128` / `RAIL_5V=-100` / `RAIL_5IN=-72`；支路一律 竖→母线 ✓ |
+| **不用网标签**（v40 只有 RC×2 一个网名） | 0 个网标签 ✓ 全靠走线；15 个网全靠"一条条接到脚上" ✓ |
+| **接地符号** 代替满图的 GND 走线 | 4 个 `GroundModuleID`（顶母线 1 个 ＋ D5 两个 ＋ LED2 一个）✓ |
+| 每个件标**位号 + 值**（`titleGeometry`） | 24 个位号块 ✓；`displayKey` **按件类挑** ✓（见坑 4） |
+| 一根绕着外围走的**长线**（v40 的绿线） | `DATA_IN_C` 绕左＋底＋右一圈（`x=24 / y=352 / x=596`）✓ |
+
+**闸门（2026-12-26 最终）**：`(A)=0` ✓｜`(B)=0` ✓｜`(C)=0` ✓｜悬空导线端 **0** ｜贴近不相连引脚 **0** ｜
+跨网假接头 **0** ｜穿本体 **0** 段 ｜几乎压在一起 **0** 对 ｜**十字交叉 30**（v40 是 7 ⇒ 还能再梳）｜
+跨网擦身 **10**（都在左侧 J1/L1 那个窄通道）｜文字净距 **34 对** ｜`check_netlist` **15/15 网全对** ✓。
+
+**这版新踩的四个坑**：
+
+1. **接地符号的脚必须真的是"线的端点"** ✗ 只是线从它身上穿过去不行 ⇒ `(B)` 报"线身穿过 Ground1.connector0"。
+   做法：把接地符号的落点也塞进 `cuts`（`if net == "GND": cuts.add(ground pt)`）⇒ 母线在那儿被切开、
+   两段端点 ＋ 符号脚同一坐标 ⇒ 自动 `<connect>` ✓。
+2. **母线两头必须落在支路上**（或者就结束在支路那根竖线上）✗ 留个"平白无故"的线头 ⇒ 悬空导线端 ++。
+   本轮把 GND 母线右端 690→682（= J2 那根竖线）、5V 母线左端 46→96.44（= R2 那根竖线）。
+3. **左侧窄通道的间距**：`x=32`（GND 竖）对 L1 的脚（40.45）要 ≥7.2 ⇒ 原来 `x=34` 只差 6.45 ✗ 会"贴近不相连引脚"；
+   改 32 之后顺带把 12 处擦身消到 10 ✓。**2 位小数**照旧（`snap()`）。
+4. **位号行的属性按件类挑** ✗ 全显示会出垃圾：面包板件里 **R 也被写过 `capacitance`/`voltage`** ⇒
+   `R1` 会标成"R1 ±5% 16V 100 nF 10k"。`title_keys()`：R → 位号+误差+阻值；C → 位号+耐压+容值；
+   C4/C5 → 位号+容值；TP → 只位号；其余 → 位号+料号。
+5. **`check_netlist.py` 的默认项目数据是 `pixel_nets.py`（面包板那张网表！）** ⇒ 必须
+   `--nets=pixel_node_nets.py`（**等号**形式 ✓，空格形式 `--nets x.py` 不会被 `strip_argv` 摘掉 ⇒
+   它会默默拿面包板网表来比，报"10 个网对不上"，一看全是 U1 的脚号差了几个 —— 别被它骗了 ✓）。
+
