@@ -9829,13 +9829,15 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard120.fzz pixel-breadboard1
 | `IN−`（connector1）| `5V_IN_B` | `pin60J`（col60 F–J = 进 U2 的板侧）|
 | `VBS`（connector2）| `5V_IN_B` | `pin60I`（同一 col60 F–J 总线，另一空孔）|
 | `GND`（connector6）| `GND` | `pin59G`（col59 F–J = GND）|
-| `ALE`/`SDA`/`SCL`/`VCC` | — | **不接**（仪表示意，像 `LA0`/`LINK1`；实际由外部 I2C 主机/ESP8266 用 3.3 V 供电和读取；**别从板内 5V 给 VCC**）|
+| `ALE`/`SCL`/`SDA`/`VCC` | — | **不接**（仪表示意，像 `LA0`/`LINK1`；实际由外部 I2C 主机/ESP8266 用 3.3 V 供电和读取；**别从板内 5V 给 VCC**）|
 
 ★ 板侧仍走 col60 F–J：`pin60F`=`U2.VI+`、`pin60H`=`D6.1` 不动；`5V_IN` 里的 `U2.VI+`/`D6.1`
 移进新网 `5V_IN_B`，`J1.1`/`J2.1` 留在 `5V_IN`；`IN+` 从 `Wire90021824` 接、`IN−`/`VBS` 分别落
 `pin60J`/`pin60I`、`GND` 落 `pin59G`。
 ★ INA1 旋转 −90° 摆在板右外侧（本体 `566…633.6 × 29.94…105.06`，不盖孔、不压件）；
 4 根飞线颜色：分流侧品红 `#fa50e6`（沿用 `5V_IN`）、GND 黑 `#404040`。
+★ 库件/本图内嵌件 2026-12-27 按实物改过脚序：header **pin5=SCL、pin6=SDA**（丝印
+`IN+ IN- VBS ALE SCL SDA GND VCC`）；8 针焊盘/孔均为圆形（VCC 不是方盘），中间两个可焊大孔正面补标 `IN+`/`IN-`（分别与对应排针同 bus，面包板四孔透明挖空）；本图 SDA/SCL 未接线，电气不变，只刷新了模块丝印。
 
 ★ **2026-12-27 03:4x 用户手改版**（`pixel-breadboard121_byHand.fzz`，按仓规不入库）：
 把 5V 进线改走顶部直线（`Wire90021803`/`Wire90021735` 改接 `INA1.IN+`，删中间 5 段），
