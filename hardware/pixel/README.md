@@ -9887,8 +9887,9 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard121.fzz pixel-breadboard1
   ⚠ `EXTEN_CTR.LKUPRST` **粘滞直到断电** ⇒ 测前先断电重上电再数红灯。
 
 **根因 / 处理**：过压压住后剩下的是 RF/地回流扰动 CPU（有时 lockup 复位、有时 trap 死循环）。
-用户把 **`C2`（100 nF）从顶部电源轨挪到 `U1` 的 9 脚（VDD）/ 7 脚（VSS）脚根**（短脚就近焊/插）⇒
-**手机贴 L1 不再重启** ✓；原位置离 U1 远，去耦/地回流不够。
+先只把 **`C2`（100 nF）从顶部电源轨挪到 `U1` 的 9 脚（VDD）/ 7 脚（VSS）脚根**（短脚就近焊/插）⇒
+重启明显改善；**2026-12-28 复测补充：`C3`（10 µF 电解）也必须一起接到 U1.9/U1.7 脚根，才能彻底防止重启** ⇒
+最终脚根去耦是 **`C2` ∥ `C3` 都贴 U1 pin9/pin7**；原顶部电源轨位置离 U1 远，去耦/地回流不够。
 
 **面包板图同步**（`pixel-breadboard121.fzz` / `pixel-breadboard121_byHand.fzz`）：
 `C2` 从 `pin29Y`(5V)/`pin28Z`(GND) 挪到 **`pin22I`/`pin24I`** —— col 22/24 的 F–J 五孔铜片，
@@ -9896,6 +9897,11 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard121.fzz pixel-breadboard1
 （避开行 H 的 RC 横线）；去掉 C2 原来的 180° 翻转（与 `C1` 同向）、`<leg>` 拉到新孔；
 网表不变（`C2.connector0=5V`、`C2.connector1=GND`）。`byHand` 同步改后照旧
 `fix121_byHand.py` → `finalize_byhand.py` 重建并重出预览。
+★ **C3 面包板图不动**（2026-12-28 用户定「只更新文档」）：C3 是 10 µF 电解、本体约 63×28 单位，
+面包板 121 的 U1 附近没有空间按实物落孔；电气网上 C3 本来就在 `5V`/`GND`（与 U1 VDD/VSS 同网），
+这里只记录**实物 C3 也要并到 U1.9/U1.7 脚根**，`pixel-breadboard121.fzz` 的 C3 仍留在顶部电源轨原位。
+★ **节点板原理图 v200 的 C3 已换贴片**（2026-12-28）：符号改成无极性 SMD 多层陶瓷电容，
+`package=1206 [SMD, multilayer]`、`10 µF / 25 V / X5R`（为 PCB 改贴片 MLCC 做准备；接线/网表不变）。
 **闸门（2026-12-27）**：`bb_probe` **17/17 ✓**；`audit_layout` 仍为改前基线（②2 / ④3 / ⑥8 / ⑦2，无新增）；
 `bb_precheck` ①–⑩ ✓（C2 两脚落孔 Δ=0.00、一孔一脚 ✓）、⑪ 156 基线；`render_bb` 39 件 / 98 段 / 画布 680×285 ✓。
 
@@ -9924,6 +9930,9 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard121.fzz pixel-breadboard1
 ★ **台架专用件不进图**：`LINK1`(WCH-LinkE)、`LA0`(nanoDLA) 丢掉（`SWIO_L` 只剩 `R7` + `D5.CH4`）；
 `SWIO` 仍只留 `TP1` 焊盘。15 张网（`COIL_A/B`、`BR+`、`RC`、`GND`、`5V`、`5V_IN`、`DATA_IN(_C)`、
 `DATA_OUT(_C)`、`SWIO(_L)`、`LED_DIN(_L)`）✓。
+
+★ **2026-12-28：`C3` 原理图符号已换成贴片 SMD 非极性电容**（`1206 [SMD, multilayer]`、`10 µF / 25 V / X5R`），
+为 PCB 改贴片 MLCC 替代 10 µF 电解做准备；`C3` 两脚仍是 `connector0=GND`、`connector1=5V`，连线与网表不变（`check_netlist` 16/16 ✓）。
 
 ### 怎么画的（管线，下一手要改图就照这条）
 

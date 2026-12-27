@@ -56,7 +56,8 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
   ★ 2026-12-26 实测：5.6 V `BZT52C5V6` **仍压不住**、006 照样重启 ⇒ 换 5.1 V `BZT52B5V1`（2W8，已入库 commit `6032350`）。
   ★ 2026-12-27 实测：`BZT52B5V1` 已压住过压（`BR+` max 5.0 V、`5V` 轨 4.81–4.93 V、`U1` VDD 4.9 V），
   但手机贴 `L1` 仍会 **LOCKUP 复位（红灯 6 下）或 `trap: j trap` 高亮白灯常亮** ⇒ 根因是 **U1 局部去耦/地回流**：
-  `C2`（100 nF）必须挪到 **U1 pin9(VDD)=`pin22G` / pin7(VSS)=`pin24G` 脚根**（短脚就近焊/插）才稳，放顶部电源轨不够。
+  `C2`（100 nF）**和 C3（10 µF 电解）都必须挪到 U1 pin9(VDD)=`pin22G` / pin7(VSS)=`pin24G` 脚根**
+  （短脚就近焊/插）才彻底不重启，放顶部电源轨不够。
   判坏先分「灯坏 or 006 坏」：LA 看 `PC6`(LED_DIN) 有无脉冲、示波器看 `RC` 节点随场动不动（判 `PD6`/`PD5`）
 
 ## 4. 烧写与编译

@@ -7,6 +7,7 @@ r"""`pixel-node-sch-v200.fzz` —— **节点板原理图**生成器（2026-12-2
   · 4 颗 `TVS-Ada2P`（`PESD5V0S1BA` ×4 = D5..D8）⇒ **1 颗 `TPD4E05U06DQAR`**（D5，4 路共地阵列）
   · `U2` = **`CH213E`**（原来台架上是 `CH213D`；SOT23-3 同脚：1=GND / 2=VO- / 3=VI+）
   · `C4`（190 pF 转接板）⇒ **两颗并联电容 `C4` ＋ `C5`**（190 pF 是面包板上试出来的，PCB 要能配值）
+  · `C3`（10 µF 电解）⇒ **PCB 改贴片 MLCC 1206（10 µF/25 V X5R）**（2026-12-28 用户定）；原理图符号同步换无极性 SMD 电容
   · `SWIO` 只留 `TP1` 焊盘（同现在）
   · 位号沿用台架：U1/U2/D3/D4/D5/LED2/L1/C1..C5/R1..R7/J1/J2/TP1..TP3
 
@@ -41,6 +42,19 @@ NEW = {
            {"resistance": "100", "tolerance": "±1%"}),
 }
 PROP_OVERRIDE = {"U2": {"part number": "CH213E"}}
+
+# 2026-12-28：`C3` 在 PCB 改用贴片 MLCC（1206 10 µF/25 V）；原理图符号同步换成
+# Fritzing core 的 SMD 多层陶瓷电容（无极性；原理图 svg 与 C0603 同形，pin 仍 c0=GND / c1=5V）。
+SWAP = {
+    "C3": ("1e1cbd15-a784-4e41-a3e7-fd0ce4380a2cCapacitorModuleID",
+           "F:/Program Files/Fritzing/fritzing-parts/core/SMD_multilayer-capacitor_1206.fzp",
+           {"family": "Capacitor [bidirectional]",
+            "package": "1206 [SMD, multilayer]",
+            "capacitance": "10 µF",
+            "voltage": "25V",
+            "dielectric": "X5R",
+            "tolerance": "±20%"}),
+}
 
 # 摆位（sketch 单位；原理图 1 单位 = 1/72 in，网格 7.2 = 0.1 in ✓）
 #   主链（y≈0）：`J1` → `U1` → （`R5`/`LED2`）＋ `J2`
@@ -177,6 +191,17 @@ def main():
             ET.SubElement(inst, "views")
         else:
             inst = copy.deepcopy(src_insts[ref])
+        sw = SWAP.get(ref)
+        if sw:
+            mod, path, props = sw
+            inst.set("moduleIdRef", mod)
+            inst.set("path", path)
+            for p in list(inst.findall("property")):
+                inst.remove(p)
+            at = list(inst).index(inst.find("title"))
+            for k, val in props.items():
+                inst.insert(at, ET.Element("property", {"name": k, "value": val}))
+                at += 1
         # 只留 schematicView
         v = inst.find("views")
         for child in list(v):
