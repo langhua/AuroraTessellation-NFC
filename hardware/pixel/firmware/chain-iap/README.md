@@ -1389,6 +1389,11 @@ py -3.13 hardware\pixel\bench_decode.py cap.sr --proto chain --audit [--expect 1
   **白闪之后「闪红灯 N 下」**：`1 = NRST 脚｜2 = 上电/掉电 POR/PDR｜3 = 软件｜**4 = 看门狗 IWDG**｜
   5 = 窗口看门狗｜9 = 一个标志都没置`；读完写 `RMVF` 清掉。`chain-node.hex` 6088 → **6200 B**
 - ⏳ 下一步：重烧 `chain-node.hex` → 数红灯闪几下 ⇒ 就知道是看门狗还是掉电（或别的）
+- **★ 2026-12-27（CH32V006 增补）**：`node_boot.c` 在 `CHIP_V006` 下再读 `EXTEN_CTR`（`0x40023800`）·
+  红灯原因扩为 **`6 = CPU LOCKUP`（`EXTEN_CTR.LKUPRST`，`RSTSCKR` 不会置位）｜`7 = ADC 复位`（`RCC_ADCRSTF`）｜
+  `8 = OPA/CMP 复位`（`RCC_OPCMRSTF`）**；`chain-node-006.hex` **17089 B**。
+  ⚠ `EXTEN_CTR.LKUPRST` **粘滞直到断电** ⇒ 测前先断电重上电再数；
+  `startup.S` 的 `trap: j trap` 挂死时是灯保持最后颜色（如高亮白常亮）、不闪红，也不复位
 
 ★★ **2026-12-22 00:1x —— 两件事：（a）复位环的锅 = **供电**；（b）**chain 模式「一帧都听不见」的真凶 = `bg_sample` 打断时起始位被量短** ⇒ 改成打断点就地量完（`rx_pre_w`）
 

@@ -4380,7 +4380,7 @@
       <circle cx="10.70" cy="0" r="0.30" fill="#1d1d1d"/>
     </g>
   </g>
-</g><g transform="matrix(-0.899998 0.000000 0.000000 -0.899998 246.933400 58.347600)"><g xmlns:svg="http://www.w3.org/2000/svg">
+</g><g transform="matrix(0.899998 0.000000 0.000000 0.899998 180.520000 42.000000)"><g xmlns:svg="http://www.w3.org/2000/svg">
 	
 <g id="breadboard">
 	<rect id="connector0pin" x="2.919" y="14.826" fill="none" width="3" height="1"/>
@@ -4422,7 +4422,7 @@
 			c-0.25,0.097-0.354,0.417-0.604,0.417C12.253,1.632,12.107,1.465,12.107,1.257z"/>
 	</g>
 </g>
-</g></g><g transform="matrix(-1.000000 0.000000 0.000000 -1.000000 246.933400 58.347600)"><polyline data-pd-leg="1" points="3.9690,22.3443 3.9336,22.3476" fill="none" stroke="#8C8C8C" stroke-width="2.7000" stroke-linecap="round"/><polyline data-pd-leg="1" points="12.9897,22.3443 12.9504,31.3457" fill="none" stroke="#8C8C8C" stroke-width="2.7000" stroke-linecap="round"/></g><g transform="matrix(0.899998 0.000000 0.000000 0.899998 149.030000 37.069700)"><g xmlns:svg="http://www.w3.org/2000/svg">
+</g></g><g transform="matrix(1.000000 0.000000 0.000000 1.000000 180.520000 42.000000)"><polyline data-pd-leg="1" points="3.9690,22.3443 -0.5200,30.0000" fill="none" stroke="#8C8C8C" stroke-width="2.7000" stroke-linecap="round"/><polyline data-pd-leg="1" points="12.9897,22.3443 17.4800,30.0000" fill="none" stroke="#8C8C8C" stroke-width="2.7000" stroke-linecap="round"/></g><g transform="matrix(0.899998 0.000000 0.000000 0.899998 149.030000 37.069700)"><g xmlns:svg="http://www.w3.org/2000/svg">
 	
 <g id="breadboard">
 	<rect id="connector0pin" x="2.919" y="14.826" fill="none" width="3" height="1"/>

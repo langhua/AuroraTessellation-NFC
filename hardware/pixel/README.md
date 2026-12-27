@@ -9866,6 +9866,38 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard121.fzz pixel-breadboard1
 交付件 `pixel-breadboard121.fzz`（预览 `pixel-breadboard121_preview.png` / `.svg`；内嵌 `INA226-R100` 等库件）。
 ⚠ 120 及更早图拿新网表会少 INA1 ⇒ 历史版不再复跑。
 
+#### 9n. 手机贴 L1 仍重启 → 复位原因诊断 → `C2` 挪到 U1.9/U1.7 脚根（2026-12-27）
+
+**现象**：`D9` 换装 `BZT52B5V1`（5.1 V B 档，丝印 2W8）后，手机 NFC 贴近 `L1` 仍会让 `U1`（CH32V006）重启：
+有时白闪后闪红灯再启动，有时高亮白灯常亮、拿开手机也不恢复、只能断电。
+先排掉过压：实测 `BR+` Vmax=5.0 V（Vmin=0.06 V）、`5V` 轨 Vmax=4.93 V / Vmin=4.81 V、`RC` 峰值 4.8 V、
+`U1` VDD 直测 4.9 V ⇒ 齐纳在正确钳位，**这次不是过压**（§9i/§9l 的 6.39 V 已压住）。
+
+**录像数红灯**（手机 NFC 约 1.15 s 一包，复位会打断「白闪 0.6 s → 红 N 下」序列，要找完整轮次才数得准）：
+- 一轮完整：白闪 0.63 s → **红灯正好 6 下** → 暗蓝约 2.7 s ⇒ 新诊断判为 **CPU LOCKUP 复位**；
+- 较早一段：白闪 0.6 s → 红灯 9 下（旧标志全 0、原因不明）；
+- 之后出现**高亮白灯常亮、拿开手机也不恢复** ⇒ `startup.S` 的 `trap: j trap` 死循环（CPU trap/非法指令不是复位，
+  WS2812 保持最后的白色）⇒ 只能断电重上电。
+
+**固件诊断**（`firmware/chain-iap`，已重编 `build/chain-node-006.hex` **17089 B**；003 的 `chain-node.hex` 未变）：
+- `src006/regs_v006.h`：补 `RCC_RSTSCKR_ADCRSTF`（bit23）、`RCC_RSTSCKR_OPCMRSTF`（bit25）、
+  `EXTEN_BASE=0x40023800`、`EXTEN_CTR`、`EXTEN_LOCKUP_EN`（bit6）、`EXTEN_LOCKUP_RSTF`（bit7）；
+- `src/node_boot.c`（仅 `CHIP_V006`）：开机再读 `EXTEN_CTR`；红灯原因新增
+  **`6 = LOCKUP`、`7 = ADC 复位`、`8 = OPA/CMP 复位`**（1–5/9 同旧表）。`RSTSCKR` 读后写 `RMVF` 清；
+  ⚠ `EXTEN_CTR.LKUPRST` **粘滞直到断电** ⇒ 测前先断电重上电再数红灯。
+
+**根因 / 处理**：过压压住后剩下的是 RF/地回流扰动 CPU（有时 lockup 复位、有时 trap 死循环）。
+用户把 **`C2`（100 nF）从顶部电源轨挪到 `U1` 的 9 脚（VDD）/ 7 脚（VSS）脚根**（短脚就近焊/插）⇒
+**手机贴 L1 不再重启** ✓；原位置离 U1 远，去耦/地回流不够。
+
+**面包板图同步**（`pixel-breadboard121.fzz` / `pixel-breadboard121_byHand.fzz`）：
+`C2` 从 `pin29Y`(5V)/`pin28Z`(GND) 挪到 **`pin22I`/`pin24I`** —— col 22/24 的 F–J 五孔铜片，
+与 `U1.connector8`=pin9 VDD@`pin22G`、`U1.connector6`=pin7 VSS@`pin24G` **同 bus**、紧贴 U1 上方
+（避开行 H 的 RC 横线）；去掉 C2 原来的 180° 翻转（与 `C1` 同向）、`<leg>` 拉到新孔；
+网表不变（`C2.connector0=5V`、`C2.connector1=GND`）。`byHand` 同步改后照旧
+`fix121_byHand.py` → `finalize_byhand.py` 重建并重出预览。
+**闸门（2026-12-27）**：`bb_probe` **17/17 ✓**；`audit_layout` 仍为改前基线（②2 / ④3 / ⑥8 / ⑦2，无新增）；
+`bb_precheck` ①–⑩ ✓（C2 两脚落孔 Δ=0.00、一孔一脚 ✓）、⑪ 156 基线；`render_bb` 39 件 / 98 段 / 画布 680×285 ✓。
 
 ---
 
