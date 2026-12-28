@@ -1743,7 +1743,16 @@ def write(base, out, xml, edits=()):
     m = list(re.finditer(r"[ \t]*</instances>", text))
     if len(m) != 1:
         raise SystemExit("✗ 找不到唯一的 `</instances>`（找到 %d 个 ✗）⇒ 不写文件 ✗" % len(m))
-    text2 = text[:m[0].start()] + xml + text[m[0].start():]
+    # ★★ 2026-12-28 修 ✗：`</instances>` 前面那一段**可能没有换行**（底图最后是孔实例，ET 打成一整行 ✓）
+    #   ⇒ 插进去的第一条走线会**粘在孔那一行后面** ✗ ⇒ `pcb_wire.blocks()`（按「同缩进成对」切
+    #   `<instance>` ✓）就把「孔 ＋ 这条走线」当成**一块**、而且因为第一个 moduleIdRef 是 `HoleModuleID`
+    #   整块被 `pcb_check` 跳过 ✗ ⇒ 那条走线**在校验器眼里不存在** ✗
+    #   （实测：节点板 v201 的 `U1.VDD` 那根 5V 线就这么"丢"了 ⇒ ⑤ 报 5V 断、① 报悬空 ✗；
+    #    v200 也丢过 1 根 —— 只是一根 0.075 mm 的碎头，所以当时没露馅 ⚠）
+    _head = text[:m[0].start()]
+    if not _head.endswith("\n"):
+        _head += "\n"
+    text2 = _head + xml + text[m[0].start():]
     # ★★ 回指（两侧都写 ✓）—— 照 Fritzing 自己的文件 ✓；见 `add_backrefs` ✓
     text2, n_back, n_miss, why, n_built = add_backrefs(text2, edits)
     if edits:

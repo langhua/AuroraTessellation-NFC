@@ -10124,3 +10124,61 @@ py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_pcb.py pixel-node-
 ⚠ 另一个**同层**的金属是 `LED2`（WS2812-1010，摆在线圈中心、顶面）：4 个焊盘在 `copper1`、外面就是线圈内圈
 （r 3.3 mm）—— 这一项比背面细线更"近场"，下一版若还要更干净，先动它（挪到圈外）比动背面走线更值。
 
+## ★ 节点板 v201（2026-12-28，用户定：U1 换 **QFN20** ＋ LED2 换 **WS2812C-2020**）
+
+| 项 | v200 | **v201** |
+|---|---|---|
+| `U1` | `CH32V006F8P7`（TSSOP20）| **`CH32V006F8U7`**（QFN20 3×3 mm / 0.4 mm 脚距 / `EPAD`=VSS；库件已有）|
+| `LED2` | `WS2812B-1010` | **`WS2812B-2020`**（库件 `WS2812B_2020_1`；用户新买的 WS2812C-2020-V6；脚名不变 DO/GND/DI/VDD）|
+
+★ `pixel_node_nets.py` 的 `EXPECT` 已经改成 **QFN 的 connector 号**（PD7 0 / VSS 3 / VDD 5 / PC1 7 /
+PC6 12 / PD1 14 / PD2 15 / PD5 18 / PD6 19，多出 `EPAD` = 20）；v200 那份 TSSOP 脚号在 git 历史里。
+
+| 文件 | 是什么 |
+|---|---|
+| `pixel-node-sch-v201.fzz`（+`_sch.png/.svg`）| 原理图（27 件；`U1` 换成 4 边 21 脚的 QFN 符号 ⇒ U1 周边走线全重排）|
+| `pixel-node-pcb-v201.fzz`（+`_pcb.png/.svg`）| **交付件**：36×32 R3 ｜99 焊盘 ｜237 走线 ｜48 过孔 ｜4 孔 |
+| `make_node_sch.py` / `wire_node_sch2.py` / `make_node_pcb.py` | 都改成出 v201（`VER = "v201"`）|
+
+### 管线（下一手照这条）
+
+```bat
+py -3.13 -X utf8 make_node_sch.py
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_sch.py _work\_v201_canvas.fzz _work\_v201_base.png --pins-out=_work\_v201_pins.py
+py -3.13 -X utf8 wire_node_sch2.py
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_sch.py pixel-node-sch-v201.fzz pixel-node-sch-v201_sch.png
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\check_netlist.py pixel-node-sch-v201.fzz --nets=pixel_node_nets.py
+py -3.13 -X utf8 make_node_pcb.py
+py -3.13 -X utf8 gen_routes.py _work\_v201_pcb_base.fzz pixel-node-pcb-v201.fzz --nets=pixel_node_nets.py --mil=8 --mil-power=8 --tries=6 --no-lock --first=GND --blockers=16 --passes=8 --reblock=0.2032 --cell=0.1 --via-at-pad --escape-cost=0.5 --escape-r=0.9 --escape-protect
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\pcb_check.py pixel-node-pcb-v201.fzz --nets=pixel_node_nets.py
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_pcb.py pixel-node-pcb-v201.fzz pixel-node-pcb-v201_pcb.svg --px 12 --png
+```
+
+**闸门（2026-12-28，全绿 ✓）**：`check_netlist` **16/16** ✓｜原理图 (A)(B)(C)=0、悬空 0、穿本体 0、跨网假接头 0、
+贴近不相连引脚 0（**十字交叉 29**、**擦身 10**＝左侧老通道、文字净距 45 对）｜`pcb_check` **✓ 全过**（0 问题）｜
+连通 **16/16**、线长 630.3 mm、走线 237 条、过孔 48、悬空端点 0。
+
+### 这一版踩的坑（QFN20 的扇出是硬骨头）
+
+1. **0.4 mm 脚距在 0.15 mm 栅格上扇不出来**：合法出线带只有 ±0.0968 mm
+   （= 脚距/2 − 半盘宽 0.1 − `--reblock` 0.2032）≈ **1.29 格** ⇒ 同一条边 5 只脚最多 2 只有可走排/列
+   （按 f₀ 穷举验证过）。⇒ 改 **`--cell=0.1`**，并把 `U1` 中心放在 **(29.725, 11.625)**
+   （让脚的偏格落在 0.25/0.75 格）⇒ 每只脚**正好 1 排/列**可出。
+2. **`EPAD` 要单独接地**：`CH32V006F8U7` 的 `.fzp` 里 GND `<bus>` 原来含 `VSS`(connector3) + `EPAD`(20)
+   + 9 根热过孔（21..29）⇒ `contract_same_bus` 折成一个节点 ⇒ VSS 与 EPAD 只会布到一只。
+   ⇒ 库仓把 **connector3 从该 bus 去掉**（只留 EPAD ＋ 9 根热过孔 = 同一块铜 ✓）；网表里把 9 根
+   `EPAD_VIA1..9` 也列进 `GND`（**当本网**、不当障碍）；`pcb_route` 里"挖完自己的盘再挡回别人的盘"
+   那段改成跳过**本网全部脚**（含被折叠的）—— 否则正压 EPAD 盘心的 `EPAD_VIA5` 会把起点格堵死。
+3. **`--via-at-pad`**：EPAD 被 0.4 mm 脚环围住，`copper0` 上出不来；要允许在 EPAD 上打孔换到 `copper1`
+   （`copper1` 上那块 EPAD 件铜被"包围的盘同网"判成 GND ⇒ 能出去）。
+4. **写回器的新行 bug**（`gen_routes.write`）：`</instances>` 前那一行**没有换行**（底图最后是孔实例，ET
+   打成一整行）⇒ 插入的第一条走线**粘在孔那一行** ⇒ `pcb_wire.blocks()` 把「孔＋走线」当成一块、
+   第一个 moduleIdRef 是 `HoleModuleID` ⇒ `pcb_check` 整块跳过 ⇒ 那条线**在校验器眼里不存在**
+   （实测：`U1.VDD` 的 5V 线就这么"丢"了 ⇒ 报 5V 断 ＋ ① 悬空）。已在 `write()` 里补换行。
+   ⚠ v200 也丢过 1 根（只是 0.075 mm 碎头，没露馅）。
+5. **选次序**：`--tries=6` 让引擎试 6 种排序再挑最好 —— 这轮 **《周长↑》16/16**
+   （《短网先》15/16、《脚数↑》14/16、《长网先》15/16、《多脚先》15/16、《周长↓》15/16）。
+   另：`SEED_MM` 给 `LED_DIN`（U1 左脚 PC6）留了 1.2 mm 向西的出口道（不留就被 DATA_OUT 的竖线压死起点格）。
+6. **LED2=2020 的焊盘 0.7×0.7 仍在线圈内圈里**（r≈1.0 < 内匝 3.3）✓，但**铜面积是 1010 的 ~2.4 倍**
+   ⇒ 线圈中心那块同层金属比 v200 多（这一版没再量；要更干净还是把 LED 挪出圈外）。
+

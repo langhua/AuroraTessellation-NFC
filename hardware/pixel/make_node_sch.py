@@ -22,7 +22,8 @@ import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "pixel-breadboard118.fzz")
-OUT = os.path.join(HERE, "pixel-node-sch-v200.fzz")
+VER = "v201"
+OUT = os.path.join(HERE, "pixel-node-sch-%s.fzz" % VER)
 
 KEEP = ["U1", "U2", "D3", "D4", "L1", "LED2", "C1", "C2", "C3",
         "R1", "R2", "R3", "R4", "R5", "R6", "R7", "J1", "J2", "TP1", "TP2", "TP3"]
@@ -55,6 +56,17 @@ SWAP = {
             "voltage": "25V",
             "dielectric": "X5R",
             "tolerance": "±20%"}),
+    # ★★ 2026-12-28 v201（用户定）：
+    #   U1 换 **QFN20**（`CH32V006F8U7`，3x3 mm / 0.4 mm 脚距 / EPAD=VSS）
+    #   LED2 换 **WS2812C-2020**（库件 `WS2812B_2020_1`，2.0x2.0 mm；脚名与 1010 版相同 DO/GND/DI/VDD）
+    "U1": ("CH32V006F8U7",
+           "C:/Users/huaru/Documents/Fritzing/parts/user/CH32V006F8U7.fzp",
+           {"family": "WCH RISC-V MCU", "chip": "CH32V006", "pins": "20",
+            "part number": "CH32V006F8U7", "package": "QFN20"}),
+    "LED2": ("WS2812B_2020_1",
+             "C:/Users/huaru/Documents/Fritzing/parts/user/WS2812B_2020_1.fzp",
+             {"family": "LED", "package": "WS2812B-2020 (2.0x2.0mm)",
+              "part number": "WS2812B-2020"}),
 }
 
 # 摆位（sketch 单位；原理图 1 单位 = 1/72 in，网格 7.2 = 0.1 in ✓）
@@ -249,11 +261,11 @@ def main():
     # ── 打包：嵌入用到的 fzp + 原理图 svg ✓ ──
     ET.indent(new_root, space="    ")
     body = ET.tostring(new_root, encoding="unicode")
-    out = os.path.join(os.path.dirname(OUT), "_work", "_v200_canvas.fzz")
+    out = os.path.join(os.path.dirname(OUT), "_work", "_%s_canvas.fzz" % VER)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     seen = set()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
-        zo.writestr("v200_canvas.fz", '<?xml version="1.0" encoding="UTF-8"?>\n' + body)
+        zo.writestr("%s_canvas.fz" % VER, '<?xml version="1.0" encoding="UTF-8"?>\n' + body)
         for mod in used_mods:
             if mod in seen:
                 continue

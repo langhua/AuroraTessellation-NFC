@@ -20,8 +20,9 @@ import xml.etree.ElementTree as ET
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = r"F:\git\fritzing-parts-langhua\svg"
 CORE = r"F:\Program Files\Fritzing\fritzing-parts"
-SRC = os.path.join(HERE, "pixel-node-sch-v200.fzz")
-OUT = os.path.join(HERE, "_work", "_v200_pcb_base.fzz")
+VER = "v201"
+SRC = os.path.join(HERE, "pixel-node-sch-%s.fzz" % VER)
+OUT = os.path.join(HERE, "_work", "_%s_pcb_base.fzz" % VER)
 
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "..",
                                 "fritzing-parts-langhua", "tools"))
@@ -42,7 +43,11 @@ PLACE = {
     "LED2": ("top",    0, "center", 14.0, 14.0),
     "J1":   ("bottom", 0, "tl",      1.2,  1.2),
     "J2":   ("bottom", 90, "tl",    30.45, 25.46),
-    "U1":   ("bottom", 270, "tl",   26.5,  8.0),
+    # ★ v201：`U1` 换 QFN20（`CH32V006F8U7`，3x3 mm 本体、4.1 mm 焊盘框）→ 按**中心**摆
+    #   ★ 坐标 29.725 / 11.625 是**对着 0.10 mm 栅格**挑的：0.4 mm 脚距在 0.15 栅格上量化不出
+    #     可走行（±0.0968 mm 的合法带只有 1.29 格 ⇒ 5 只脚最多 2 只能出）；0.10 栅格 + 中心
+    #     落在 0.25/0.75 格 ⇒ 每只脚正好留 1 排/列（实测 `_work/probe_v201.py`）。
+    "U1":   ("bottom", 0, "center", 29.725, 11.625),
     "U2":   ("bottom", 90, "tl",     7.0,  0.5),
     "D3":   ("bottom", 0, "center", 16.2, 26.5),
     "D4":   ("bottom", 0, "tl",     27.9,  0.6),
