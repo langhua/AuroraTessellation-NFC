@@ -21,6 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = r"F:\git\fritzing-parts-langhua\svg"
 CORE = r"F:\Program Files\Fritzing\fritzing-parts"
 VER = "v201"
+if len(sys.argv) > 1 and sys.argv[1] in ("v200", "v201"):
+    VER = sys.argv.pop(1)
 SRC = os.path.join(HERE, "pixel-node-sch-%s.fzz" % VER)
 OUT = os.path.join(HERE, "_work", "_%s_pcb_base.fzz" % VER)
 
@@ -67,10 +69,18 @@ PLACE = {
     "R7":   ("bottom", 0, "center", 26.4, 22.8),
     "R8":   ("bottom", 0, "center", 28.9, 22.8),
     "SW1":  ("bottom", 0, "tl",     26.5, 16.0),
-    "TP1":  ("bottom", 0, "center", 34.2, 23.2),
-    "TP2":  ("bottom", 0, "center", 12.8, 29.8),
-    "TP3":  ("bottom", 0, "center",  6.4, 30.2),
+    # ★ 2026-12-28 用户要求：三个 TP 排成一排、间距 **2.54 mm**（人工 / 探针治具都好下针）
+    #   ★ 选**底边中段**（x 12.9…18.0）：`TP1`（`SWIO`）的另三只脚都在右侧（U1.`PD1` / `SW1` / `D5`），
+    #     摆在 x=8 那一版 `SWIO` 要横穿整块板 ⇒ 右半的 `D5` 簇布不通（实测 15/16 卡在 `D5.connector3`）；
+    #     再往东到 x=20 又会贴上 `D5` 左列焊盘的 0.55 mm 禁落圈（`--why`：`D5.connector0` 口袋被
+    #     `盘:TP1.connector0` 封住）⇒ 折中到 x=18。
+    "TP1":  ("bottom", 0, "center", 13.08, 30.20),
+    "TP2":  ("bottom", 0, "center", 10.54, 30.20),
+    "TP3":  ("bottom", 0, "center",  8.00, 30.20),
 }
+if VER == "v200":
+    # v200 是 TSSOP20（`CH32V006F8P7`）⇒ 沿用老摆位（左上角定位、rot 270）
+    PLACE["U1"] = ("bottom", 270, "tl", 26.5, 8.0)
 HOLES = {
     "H1": (33.0, 3.0, "2.2mm,0.0mm"),
     "H2": (3.0, 29.0, "2.2mm,0.0mm"),

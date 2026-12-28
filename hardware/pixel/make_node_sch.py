@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "pixel-breadboard118.fzz")
-VER = "v201"
+VER = sys.argv[1] if len(sys.argv) > 1 else "v201"     # `py make_node_sch.py v200` ⇒ 出 v200
 OUT = os.path.join(HERE, "pixel-node-sch-%s.fzz" % VER)
 
 KEEP = ["U1", "U2", "D3", "D4", "L1", "LED2", "C1", "C2", "C3",
@@ -68,6 +68,10 @@ SWAP = {
              {"family": "LED", "package": "WS2812B-2020 (2.0x2.0mm)",
               "part number": "WS2812B-2020"}),
 }
+# ★ v200（TSSOP20 `CH32V006F8P7` + LED2 1010）⇒ 不换 U1/LED2（沿用面包板 118 那两颗）
+if VER != "v201":
+    SWAP.pop("U1", None)
+    SWAP.pop("LED2", None)
 
 # 摆位（sketch 单位；原理图 1 单位 = 1/72 in，网格 7.2 = 0.1 in ✓）
 #   主链（y≈0）：`J1` → `U1` → （`R5`/`LED2`）＋ `J2`

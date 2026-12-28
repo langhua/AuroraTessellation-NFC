@@ -214,7 +214,12 @@ def merge_collinear(wires, keep):
                 #   ✗ 我第一版把判据写成 `start1 != end2` ✗ ⇒ 一条都没并成 ✗（实测 v37 == v35 ✓）。
                 for s1, e1, s2, e2 in ((ai, bi, aj, bj), (ai, bi, bj, aj),
                                        (bi, ai, aj, bj), (bi, ai, bj, aj)):
-                    if e1 != s2 or e1 in keep:      # 接不上或撞连接点 ⇒ 不并 ✓
+                    # ★★ 2026-12-28 修 ✗：`keep` 里存的是 `key()` **取整后的**坐标 ✓，
+                    #   而这里原来拿**原始浮点** `e1 in keep` 去比 ✗ ⇒ 几乎永不命中 ✗
+                    #   ⇒ 会跨过焊盘/过孔把两段并成一条 ✓，Fritzing 只认**端↔端** ⇒ 那个脚就丢了 ✗
+                    #   （节点板 v201 实测：`DATA_IN` 的 `PC2` 被 `PC1→PC3` 一条线跨过去 ⇒
+                    #     `pcb_check` ⑤ 报「4 个脚散在 2 块铜里」，而布线器自报 16/16 ✗）。
+                    if e1 != s2 or key(e1[0], e1[1]) in keep:   # 接不上或撞连接点 ⇒ 不并 ✓
                         continue
                     if sum(1 for (n2, l2, a2, b2, _m2) in out
                            if l2 == li and (a2 == e1 or b2 == e1)) != 2:
@@ -297,6 +302,29 @@ def merge_close_vias(wires, vias, model, max_mm=0.70):
     def hit(p, q):
         return abs(p[0] - q[0]) <= tol and abs(p[1] - q[1]) <= tol
 
+    def conn(net, lay, p, q):
+        """同网**同一层**的铜能不能从 `p` 走到 `q`（顶点 = 导线端点）"""
+        if hit(p, q):
+            return True
+        kf = lambda x: (round(x[0] / tol), round(x[1] / tol))
+        seen, stack = {kf(p)}, [p]
+        while stack:
+            cur = stack.pop()
+            for (n2, l2, a, b, _m) in wires:
+                if n2 != net or l2 != lay:
+                    continue
+                nxt = b if hit(a, cur) else (a if hit(b, cur) else None)
+                if nxt is None:
+                    continue
+                if hit(nxt, q):
+                    return True
+                k = kf(nxt)
+                if k in seen:
+                    continue
+                seen.add(k)
+                stack.append(nxt)
+        return False
+
     mer = []
     changed = True
     while changed:
@@ -309,6 +337,13 @@ def merge_close_vias(wires, vias, model, max_mm=0.70):
                     continue
                 d = math.hypot(p1[0] - p2[0], p1[1] - p2[1]) * SK
                 if d > max_mm:
+                    continue
+                # ★★ 2026-12-28：**只有真的「空回路」才并** ✓ —— 两层上**各自**都要有一条同网的
+                #   铜能从 p1 走到 p2 ✓（正合头注那条理由："它们之间还并着两根线" ✓）。
+                #   ✗ 不加这条的后果（节点板 v201 实测 ✓）：并掉 5 颗孔同时把**拓扑改了** ⇒
+                #     `DATA_IN` 断开（⑤ 报 4 脚散 2 块）＋ 2 处净距违规（④b/⑦b）✗，
+                #     而布线器自己的 16/16 是好的 ✓ ⇒ 是**这一步**弄坏的 ✓。
+                if not (conn(n1, "copper0", p1, p2) and conn(n1, "copper1", p1, p2)):
                     continue
                 out = []
                 for (net, lay, a, b, mil) in wires:

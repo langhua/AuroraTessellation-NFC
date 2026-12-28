@@ -10182,3 +10182,83 @@ py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_pcb.py pixel-node-
 6. **LED2=2020 的焊盘 0.7×0.7 仍在线圈内圈里**（r≈1.0 < 内匝 3.3）✓，但**铜面积是 1010 的 ~2.4 倍**
    ⇒ 线圈中心那块同层金属比 v200 多（这一版没再量；要更干净还是把 LED 挪出圈外）。
 
+
+## ★ 节点板 v200 / v201 三项修改（2026-12-28 用户定，**两块板都改**）
+
+用户提的三条（原话：「有几个对两个版本都适用的问题」）：
+
+| # | 要求 | 落法 |
+|---|---|---|
+| 1 | 三个 TP 聚在一起、间距 2.54 mm（人工 / 自动化都好下针）| `TP1`=`SWIO` @**(13.08, 30.20)**、`TP2`=`LED_DIN` @**(10.54, 30.20)**、`TP3`=`GND` @**(8.00, 30.20)** —— 底边左段一排，中心距**正好 2.54 mm** |
+| 2 | 面包板上把相邻 PC 脚并起来那招，PCB 也要 | **`PC1/PC2/PC3` 三脚并成一张网 `DATA_IN`**（原理图补线 ＋ 网表两处同步）|
+| 3 | 走线 / 过孔与安装孔的安全距离（我定值）| **1.0 mm**（`pcb_route.HOLE_CLEAR_MM` 与 `pcb_check.HOLE_CLEAR_MM` 两处**同值**改）|
+
+### 口径细节（下一手要改先看这三条）
+
+- **TP 为什么在底边左段、且 `TP1` 必须在最右**：
+  ① 线圈 keepout（离环心 ≥10.2 mm）把板中间挖掉；右下又被 `D5`(x 21.9…23.6) 与 `J2`(x≥30.4) 占了；
+  ② 试过 x=15…20.1、x=12.9…18 两处 —— 都会让右半 `D5` 簇布不通（`--why` 抓到
+  `D5.connector0` 的可达区被 `盘:TP1.connector0` 的 0.55 mm 禁落圈封死 ✗）；
+  ③ `SWIO` 的另三只脚（`U1.PD1` / `SW1` / `D5`）全在右半 ⇒ `TP1` 摆到 x=8 就得横穿整块板 ✗
+  （实测 15/16 卡在 `D5.connector3`）。
+  ⚠ 只挪了 **PCB**；原理图里 TP 位置没动。
+- **`PC1/PC2/PC3` 并一起**（依据 `ch32v006-migration.md` §10.19：面包板上把候选 RX 脚并到 `DATA_IN` 秒启动）：
+  v200 单独一份网表 **`pixel_node_nets_v200.py`**（TSSOP：connector10/11/12），v201 在 `pixel_node_nets.py`
+  （QFN：connector7/8/9）。⚠ 这三只在封装上就是**相邻脚**（0.4 / 0.65 mm 脚距）⇒ 直接并会漏进隔壁焊盘的
+  0.55 mm 禁落圈 ⇒ 两版都加了一条 `SEED_MM["DATA_IN"]` 小方框，把脚下那块留给它自己合。
+  原理图上：v201 三根短线直接落到 `DATA_IN` 竖线；v200 因** pin 列到 SWIO 竖线的 14 单位装不下 2×7.2**
+  ⇒ 改成「从脚先右出、越过 SWIO 竖线（十字交叉）、再下折回 `DATA_IN` 横线」。
+- **1.0 mm 只对真安装孔（Ø ≥ 1.5 mm）**：SW1 的 **Ø0.9 定位柱仍按旧值 0.25 mm**
+  （`HOLE_CLEAR_SMALL_MM`，两边同口径）。
+  ✗ 一律 1.0 会把 TSSOP 底边那排脚（`U1.connector13/14/15`）的出线口袋封死
+  （`--why` 实测：起点可达区只剩 **63 格**，边界是 `安装孔(Ø0.9)` ＋ 两侧焊盘）⇒ v200 布不通。
+
+### 管线（两版共用脚本，`VER` 走 argv）
+
+```bat
+:: 原理图（v200 / v201 各跑一遍）
+py -3.13 -X utf8 make_node_sch.py v200
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_sch.py _work\_v200_canvas.fzz _work\_v200_base.png --pins-out=_work\_v200_pins.py
+py -3.13 -X utf8 wire_node_sch2.py v200
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_sch.py pixel-node-sch-v200.fzz pixel-node-sch-v200_sch.png
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\check_netlist.py pixel-node-sch-v200.fzz --nets=pixel_node_nets_v200.py
+
+:: PCB 底图
+py -3.13 -X utf8 make_node_pcb.py v200          :: ⇒ _work\_v200_pcb_base.fzz
+py -3.13 -X utf8 make_node_pcb.py v201          :: ⇒ _work\_v201_pcb_base.fzz
+
+:: 布线（逐字可复现；两版只差 --nets 与 v200 原先的 cell）
+py -3.13 -X utf8 gen_routes.py _work\_v200_pcb_base.fzz pixel-node-pcb-v200.fzz --nets=pixel_node_nets_v200.py --mil=8 --mil-power=8 --tries=1 --no-lock --first=GND --blockers=16 --passes=8 --reblock=0.2032 --cell=0.1 --via-at-pad --escape-cost=0.5 --escape-r=0.9 --escape-protect
+py -3.13 -X utf8 gen_routes.py _work\_v201_pcb_base.fzz pixel-node-pcb-v201.fzz --nets=pixel_node_nets.py --mil=8 --mil-power=8 --tries=1 --no-lock --first=GND --blockers=16 --passes=8 --reblock=0.2032 --cell=0.1 --via-at-pad --escape-cost=0.5 --escape-r=0.9 --escape-protect
+```
+
+**闸门（2026-12-28 复跑，全绿 ✓）**：
+
+| | 原理图 `check_netlist` | 原理图美学闸门 | `pcb_check` | 连通 | 走线 / 过孔 / 线长 |
+|---|---|---|---|---|---|
+| **v200** | ✓ 16/16 | (A)(B)(C)=0、贴近引脚 0、穿本体 0、假接头 0（交叉 34、擦身 10）| ✓ 全过（0 问题）| **16/16** | 215 / 45 / 620.6 mm |
+| **v201** | ✓ 16/16 | 同上全过 | ✓ 全过（0 问题）| **16/16** | 250 / 55 / 700.6 mm |
+
+### 这轮踩的坑（工具链四处真 bug，都修了）
+
+1. **`merge_collinear` 的 `keep` 比对口径错**（`gen_routes.py`）：`keep` 里存的是 `key()` **取整后**的坐标，
+   判据却拿**原始浮点** `e1 in keep` ⇒ 几乎永不命中 ⇒ 会**跨过焊盘**把两段并成一条，
+   而 Fritzing 只认**端↔端** ⇒ 被跨过的那只脚**丢了**（实测 v201：`DATA_IN` 的 `PC2` 被 `PC1→PC3`
+   一条线跨过 ⇒ 布线器自报 16/16、`pcb_check` ⑤ 报「4 个脚散在 2 块铜里」✗）。改成 `key(e1…) in keep` ✓。
+2. **`merge_close_vias` 只该并「真空回路」**：原来只要同网两颗孔中心距 ≤0.70 mm 就并，
+   实测把 A 的端点搬到 B 会**改拓扑**（v201 那轮：并掉 5 颗孔 ⇒ `DATA_IN` 断开 ＋ 2 处净距违规 ✗）。
+   现在要求「**两层上各自**都有一条同网铜从 A 走到 B」才并 ✓。
+3. **`pcb_route` 的「压盘」闸门没跳过本网被折叠的脚**：`GND` 的 `U1.VSS→EPAD` 一进 `EPAD` 就撞上同网的
+   `EPAD_VIA27` 被判「压盘」（9 根热过孔同 bus ⇒ 被 `contract_same_bus` 折掉了）⇒ 闸门改用
+   `mykeys or _own_raw` ✓（与前面「挖盘后再挡回别人的盘」那段同口径）。
+4. **`HOLE_CLEAR_MM` 要按孔径分档**（见上）：1.0 mm 只给 Ø≥1.5 mm 的**真安装孔**。
+
+### 新加的 `SEED_MM`（都是实测「不加就布不通」才留的）
+
+- **D5 右列五条同排道**（两版都有）：`D5`=TPD4E05U06 右列 0.5 mm 脚距、5 张网各一只脚
+  （5V / 5V_IN / GND / SWIO / DATA_IN_C）⇒ 每网留一条 `y=27.92…29.92`、**从 x=23.06 一路到 27.20** 的道
+  （不延长的话，先布的网会在道口横切 ⇒ 后布的脚被关在只有十几格的口袋里 ✗）。
+- **v201**：`SWIO` 在 U1 左脚（`PD1` @(27.975,10.825)）向西 1.2 mm 的出口道（`DATA_IN` 多两只脚后这条被挤没了）。
+- **v201**：`5V` 在右上角 `C2↔C3` 的道（`H1` 按 1.0 mm 挡之后绕不过去：x=31.275 下去、y=6.60 横到
+  x=34.50、再上到 `C3` 下盘 —— 全程在孔净距圈**外**）。
+- **v200**：`DATA_IN_C` 在 `R3` 左盘 (28.175,24.65) 向南 1.4 mm 的出口道。
