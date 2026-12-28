@@ -20,12 +20,15 @@ r"""**节点板（8×8 用的那块 NFC 场强节点）原理图/PCB 的网表**
 NETS = {
     "COIL_A":   [("L1", "inner"), ("D3", "AC1"), ("C4", "#2"), ("C5", "#2")],
     "COIL_B":   [("L1", "outer"), ("D3", "AC2"), ("C4", "#1"), ("C5", "#1")],
-    "BR+":      [("D3", "C1"), ("D3", "C2"), ("R1", "#1"), ("R6", "#1"), ("D4", "2")],
+    "BR+":      [("D3", "C1"), ("D3", "C2"), ("R1", "#1"), ("R6", "#1"), ("D4", "2"),
+                 ("D9", "K")],
     "RC":       [("R1", "#2"), ("C1", "#2"), ("D4", "1"), ("U1", "PD5"), ("U1", "PD6")],
-    "GND":      [("D3", "A1"), ("D3", "A2"), ("C1", "#1"), ("U1", "VSS"), ("C2", "#1"),
-                 ("C3", "#1"), ("LED2", "GND"), ("J1", "#2"), ("J2", "#2"), ("TP3", "PAD"),
-                 ("R6", "#2"), ("U2", "GND"), ("D5", "#3"), ("D5", "#8"),
-                 ("SW1", "4"), ("SW1", "5")],
+    # NOTE: GND 的脚**顺序**是给布线器用的 —— 它建生成树时从第 1 只脚起步、每次挑最近的一对，
+    # 所以把细间距 D5 的两个 GND 脚放最前（先占好它那两条 0.15 mm 单格出线道），后面再并大部队。
+    "GND":      [("D5", "#3"), ("D5", "#8"), ("D3", "A1"), ("D3", "A2"), ("C1", "#1"),
+                 ("U1", "VSS"), ("C2", "#1"), ("C3", "#1"), ("LED2", "GND"), ("J1", "#2"),
+                 ("J2", "#2"), ("TP3", "PAD"), ("R6", "#2"), ("U2", "GND"),
+                 ("SW1", "4"), ("D9", "A")],
     "5V":       [("U1", "VDD"), ("U1", "PD7"), ("C2", "#2"), ("C3", "#2"), ("LED2", "VDD"),
                  ("D4", "3"), ("R2", "#2"), ("U2", "VO-"), ("D5", "#1")],
     "5V_IN":    [("J1", "#1"), ("J2", "#1"), ("U2", "VI+"), ("D5", "#2")],
@@ -45,13 +48,14 @@ EXPECT = {
     "COIL_A":    {"L1.connector0", "D3.connector5", "C4.connector1", "C5.connector1"},
     "COIL_B":    {"L1.connector1", "D3.connector2", "C4.connector0", "C5.connector0"},
     "BR+":       {"D3.connector3", "D3.connector4", "R1.connector0", "R6.connector0",
-                  "D4.connector1"},
+                  "D4.connector1", "D9.connector0"},
     "RC":        {"R1.connector1", "C1.connector1", "D4.connector0", "U1.connector1",
                   "U1.connector2"},
     "GND":       {"D3.connector0", "D3.connector1", "C1.connector0", "U1.connector6",
                   "C2.connector0", "C3.connector0", "LED2.connector1", "J1.connector1",
                   "J2.connector1", "TP3.connector0", "R6.connector1", "U2.connector0",
-                  "D5.connector2", "D5.connector7", "SW1.connector3", "SW1.connector4"},
+                  "D5.connector2", "D5.connector7", "SW1.connector3",
+                  "D9.connector1"},
     "5V":        {"U1.connector8", "U1.connector3", "C2.connector1", "C3.connector1",
                   "LED2.connector3", "D4.connector2", "R2.connector1", "U2.connector1",
                   "D5.connector0"},
@@ -89,4 +93,20 @@ COLOR = {
 }
 
 POWER = ("5V", "GND")
+
+# ── 细间距扇出保留道（mm；只作布线期占位，不写进输出）──────────────────────────
+# SWIO 的 U1.PD1 ↔ SW1 公共脚留一条短通道。
+SEED_MM = {
+    "SWIO": [
+        ("copper0", 31.35, 14.55, 31.35, 18.00),
+        ("copper1", 31.35, 18.00, 31.35, 18.45),
+        ("copper0", 31.35, 18.45, 31.35, 19.35),
+        ("copper0", 31.35, 19.35, 31.50, 19.35),
+        # D5 右列第 4 只脚（SWIO）的出线道：向**右**（y=29.42 那排）
+        ("copper0", 23.06, 29.42, 24.90, 29.42),
+    ],
+    # D5 右列其余脚：各占一条**同排**的水平出线道（0.5 mm 脚距 ⇒ 不能上下叠）
+    "5V": [("copper0", 23.06, 27.92, 24.90, 27.92)],
+    "DATA_IN_C": [("copper0", 23.06, 29.92, 24.90, 29.92)],
+}
 POWER_FIRST = ("GND", "5V")

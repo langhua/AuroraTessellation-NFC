@@ -35,11 +35,12 @@ NEW = {
     "C5": _NEWCAP,
     "D5": ("TPD4E05U06", "TPD4E05U06.fzp",
            {"part number": "TPD4E05U06DQAR", "package": "USON-10 2.5x1.0 mm"}),
-    "SW1": ("SK-12D02VG3", "SK-12D02VG3.fzp",
-            {"part number": "SK-12D02VG3", "package": "DIP3+2PIN 8.6x4.4x4.7 mm"}),
+    "SW1": ("MSK12C02", "MSK12C02.fzp",
+            {"part number": "MSK12C02", "package": "SMD 8.0x2.85x1.4 mm"}),
     "R8": ("R0603_36137a0f26fc46e91e48eb74468f61a7_1-5BandResistorModuleID",
            "R0603_36137a0f26fc46e91e48eb74468f61a7_1-5BandResistorModuleID.fzp",
            {"resistance": "100", "tolerance": "±1%"}),
+    "D9": ("BZT52B5V1", "BZT52B5V1.fzp", {}),
 }
 PROP_OVERRIDE = {"U2": {"part number": "CH213E"}}
 
@@ -81,6 +82,7 @@ POS = {
     "R4":   (540.0, 30.13),
     "R7":   (524.56, 190.0),
     "R8":   (470.56, 190.0),
+    "D9":   (315.0, 250.0),
     "SW1":  (484.5, 207.21),
     "R5":   (540.0, 78.13),
     "R3":   (540.0, 158.13),

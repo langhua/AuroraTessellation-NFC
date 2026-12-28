@@ -9913,7 +9913,7 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard121.fzz pixel-breadboard1
 
 | 文件 | 是什么 |
 |---|---|
-| `pixel-node-sch-v200.fzz` | 交付件（只带 `schematicView`：24 件 + 81 根线 + 40 个网标签）|
+| `pixel-node-sch-v200.fzz` | 交付件（只带 `schematicView`：27 件 + 132 根线 + 4 个接地符号）|
 | `pixel-node-sch-v200_sch.png` / `.svg` | 预览（`render_sch.py` 出的）|
 | `pixel_node_nets.py` | **本板的网表**（`NETS` / `EXPECT` / `COLOR` / `POWER`）＝ 与台架网表的差别都在这里 |
 | `make_node_sch.py` | 第一手：从 `pixel-breadboard118.fzz` 抠件 → 只留 `schematicView` → 按 `POS` 摆位（产出 `_work/_v200_canvas.fzz`）|
@@ -9933,6 +9933,16 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard121.fzz pixel-breadboard1
 
 ★ **2026-12-28：`C3` 原理图符号已换成贴片 SMD 非极性电容**（`1206 [SMD, multilayer]`、`10 µF / 25 V / X5R`），
 为 PCB 改贴片 MLCC 替代 10 µF 电解做准备；`C3` 两脚仍是 `connector0=GND`、`connector1=5V`，连线与网表不变（`check_netlist` 16/16 ✓）。
+
+★ **2026-12-28（转 PCB 时）：补 `D9` = `BZT52B5V1`**（5.1 V 齐纳，`K`=`BR+`、`A`=`GND`）——
+台架 121 实测它压过压必需，节点板 v200 原来漏了；`pixel_node_nets.py` 的 `BR+`/`GND` 随之加入 `D9`，
+仍是 **16 张网**（`check_netlist` 16/16 ✓）。同轮节点板的 `SW1` 换成 **`MSK12C02`**（首韩 1P2T 贴片滑动开关，
+8.0×2.85×1.4 mm、7 焊盘 = 3 信号 + 4 壳脚；`1`=TX_ALT、`2`=SWIO 公共、`3`=SWIO_FLASH、`4`=壳脚→GND；
+2 个 Ø0.85 定位柱 ⇒ 板级 Ø0.9 孔 H3/H4）；台架 119 仍用 SK-12D02VG3。
+
+**闸门（2026-12-28：补 D9 + SW1 换 MSK12C02）**：`check_netlist` **16/16 网全对** ✓｜悬空导线端 **0** ✓｜
+跨网假接头 **0** ✓｜穿本体 0 段｜几乎压在一起 0 对｜十字交叉 31｜跨网擦身 10｜文字净距 41 对｜
+画布 224.5×158.2 mm｜27 件 + 132 根线 + 4 个接地符号。
 
 ### 怎么画的（管线，下一手要改图就照这条）
 
@@ -10028,6 +10038,10 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\check_netlist.py pixel-node
 | `SW1` | **AKEYS SK-12D02VG3**（1P2T 卧式 3 脚 + 2 固定脚，DIP5，0.3 A/24 V，库里已有）| **2 = 公共** → `U1.PD1`（SWIO，TP1 也在这一网）｜**3 = 出厂烧录** → `R7 220 Ω` → `DATA_IN_C`(=`J1.2`)｜**1 = 链路信号线** → `R8 100 Ω` → `DATA_OUT_C`(=`R4.1`/`J2.2`)｜**4/5 固定脚 → GND** |
 | `R8` | 100 Ω 0603（跟 `R3`/`R4` 同规格）| `SW1.1` ↔ `DATA_OUT_C` —— PD1 当**备用 TX**（多脚并驱）| 
 
+★ **2026-12-28：节点板 PCB 的 `SW1` 改为 `MSK12C02`**（贴片 1P2T，8.0×2.85×1.4 mm，7 焊盘 = 3 信号 + 4 壳脚；
+`1`=TX_ALT、`2`=SWIO 公共、`3`=SWIO_FLASH、`4`=壳脚→GND；库件 `fritzing-parts-langhua` `fzpz/MSK12C02.fzpz`）。
+台架（119/121）仍用 `SK-12D02VG3`（飞线版）。
+
 **为什么信号线选 TX 侧（`DATA_OUT_C`）**：TSSOP20 里 `PD1`=**pin18**、`PD2`=**pin19** 挨着 ⇒ 开关+串阻就堆在 R4 那一角；
 固件 `link_tx_mask()` 本来就支持"多只 PD 脚并驱同一根线"（只开 PD2）⇒ 把 bit1 加进去即可，**RX 侧要改 `pick_rx_pin()`**。
 
@@ -10047,4 +10061,46 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\check_netlist.py pixel-node
    改走 455 → 240 → 612 → 67.11 绕开。
 4. `TP1` 原来挂在 PD1 那根横线下面（`x=520`），被新的 `SWIO` 竖线（x=516）**蹭到 4.0 单位** ✗ ⇒
    把 `TP1` 挪到 `D5.CH3` 那根横线（y=14）下面（`x=545`，`TP1` POS `(544.65,20)`）✓。
+
+## ★ 节点板 PCB v200（2026-12-28，Fritzing 双面板）
+
+| 文件 | 是什么 |
+|---|---|
+| `pixel-node-pcb-v200.fzz` | **交付件**（底图 + 自动布线）：36×32 mm 圆角 R3.0 ｜89 焊盘 ｜222 走线 ｜44 过孔 ｜4 孔 |
+| `pixel-node-pcb-v200_pcb.png` / `.svg` | 预览（`render_pcb.py --px 12 --png` 出的）|
+| `make_node_pcb.py` | 第一手：从 `pixel-node-sch-v200.fzz` 出 PCB 底图（摆位/外形/孔/内嵌 fzp+svg）→ `_work/_v200_pcb_base.fzz` |
+| `pixel_node_nets.py` 的 `SEED_MM` | 细间距扇出的**保留道**（布线期占位，**不写进输出**）|
+| `gen_routes.py`（`--reblock=`）| 第二手：自动布线 + 写回 |
+
+### 板子长什么样（摆位口径）
+
+- 板 **36×32 mm**、圆角 R3.0；线圈心 (14,14) mm；**顶面只放 `L1` + `LED2`**，其余 25 件全在**背面**
+- 孔 4 颗：`H1`（右上）/`H2`（左下）= **Ø2.2** 安装孔（孔心离两边 3.0 mm）；`H3`/`H4` = **Ø0.9**（`SW1` 两个 Ø0.85 定位柱）
+- `D5` = `TPD4E05U06`（USON-10，0.5 mm 脚距）**rot270**、ink tl=(21.94, 27.60) ⇒ 5 只连通脚朝**右**进空地
+- `SW1` = `MSK12C02`（贴片 1P2T，8.0×2.85 mm）右下；`C3` = 1206 MLCC（`alt` 贴片件）
+- 线宽**全程 8 mil**（电源同档）、过孔 0.3/0.15 mm、线↔盘净距门限 0.1016 mm（4 mil，`pcb_check` 口径）
+
+### 怎么出的（管线，下一手要重布照这条）
+
+```bat
+py -3.13 -X utf8 make_node_pcb.py pixel-node-sch-v200.fzz        :: ① 底图 → _work\_v200_pcb_base.fzz
+py -3.13 -X utf8 gen_routes.py _work\_v200_pcb_base.fzz pixel-node-pcb-v200.fzz --nets=pixel_node_nets.py --mil=8 --mil-power=8 --tries=1 --no-lock --first=GND --blockers=16 --passes=8 --reblock=0.2032
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\pcb_check.py pixel-node-pcb-v200.fzz --nets=pixel_node_nets.py
+py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_pcb.py pixel-node-pcb-v200.fzz pixel-node-pcb-v200_pcb.svg --px 12 --png
+```
+
+**闸门（2026-12-28，全绿 ✓）**：`check_netlist` **16/16 网全对** ✓｜`pcb_check` **✓ 全过**（0 问题：
+④同层净距／⑤网表连通／⑦过孔与孔净距／⑩ `<connect>` 451 条不合格 0／⑫悬空声明 0／⑬ 44 颗过孔全在换层）｜
+连通 **16/16**、线长 726.6 mm、走线 222 条（合并前 226）、过孔 44、悬空端点 0、叠 0 对。
+⚠ 日志里「回指…补不上 99 处」是件内 `<connector>` 没带 pcbView 的**老现象**（Fritzing 自己也 108 处），不是缺铜。
+
+### 这轮踩的坑（下一手改摆位/布线先看这七条）
+
+1. **0.5 mm 脚距的 5 只连通脚不能"同排向上出"**：`D5` rot0/rot180 都是 5 脚一字排开、贪心布线任何早布网在排上横过就封死邻居（试过短/长 seed 也没用，只是把失败搬到别网）⇒ **rot270 + 下移/左移**（脚朝右、迎面是空地）才通。
+2. **`TPD4E05U06` 的 `.fzp` 里那对 GND 脚别声明成 `<bus>`**：`contract_same_bus` 会把 connector2/7 并成一只、另一只留成障碍 ⇒ 删掉那个 `<bus>`（库仓 fzpz 重打包 + `check_deploy.py --fix` 部署），两只 GND 脚都要**物理铜连通**。
+3. **背面件的"件铜"要跟着 x 镜像**：`pcb_route.obstacles()` 原来只换层不镜像 ⇒ `SW1` 的 3 块无 id 壳铜放错位，其中一块正压 `connector3` 焊盘、把 GND 壳脚封在 99 格口袋里 ⇒ 改用唯一实现 `PP.part_shapes(p)`。
+4. **`REBLOCK_OTHERS_MM=0` 会让线从 0.5 mm 脚缝里钻**：`carve_pads` 按本网外扩 0.2516 mm 放开后，别网只剩"盘框本身"挡着 ⇒ `D5` 的 GND 从 connector2 出来走 y=28.65，离 connector1 铜只有 **0.0284 mm** ✗ ⇒ 加 `--reblock=0.2032`（线半宽 + 4 mil）把别网盘按净空挡回 ⇒ 缝堵掉、盘外仍留合法出线排。
+5. **`SEED_MM`（保留道）是细间距扇出的正经杠杆**：只占位不写进输出。本轮给 `5V` / `SWIO` / `DATA_IN_C` 在 D5 右列各留一条**同排 1.8 mm 水平道**（＋ `SWIO` 的 U1→SW1 4.8 mm 短通道）才做到 16/16；**删任一条就掉一条网**（`--reblock=0.2516` 更狠：掉到 14/16）。
+6. **别拿 `--keep` 在已布好的 fzz 上打补丁**：写回会"清掉旧 PCB 声明"重建 ⇒ 旧走线全失去 `<connect>`（报 16 网断、71 pad 未归网）⇒ 必须从 bare 底图重布。
+7. **次序**：`--first=GND`（GND 先）→ 15/16，只差 `SWIO` 的 `TP1→D5.connector3`；`route_ripup` 第 1 轮（拆 GND、重布 SWIO）即并到 16/16。`--first=GND,5V` 那种"5V 先"的顺序反而会在 D5 上出 ④b / 少一根 5V。
 

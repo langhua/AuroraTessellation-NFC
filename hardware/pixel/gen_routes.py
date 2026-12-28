@@ -1923,6 +1923,16 @@ def main(argv):
     #     （那三处的注释写着同一件事 ✓，2026-10-01 定的 ✓）。
     #   ⇒ 口径：`TRACE_MM` 只跟**最细的**那一档走 ✓，✗ 它**不再**代表"全板最粗" ✗。
     RT.TRACE_MM = min(mil_sig, mil_pow) * RT.MIL_MM
+    # ★★ `--reblock=<mm>` ✓（2026-12-27 加 ✓）：`carve_pads` 把本网自己的盘外扩
+    #   `neck_grow` 放开后，**别人的盘**要按多少净空挡回去 ✓（库默认 0 = 只挡盘框本身 ✗）。
+    #   病（本板实测 ✓）：`D5`（0.5 mm 脚距）的 `GND` 线从 `connector2` 出来时，
+    #   栅格在两只盘中间还留着一排（y=28.65），离 `connector1` 的铜只有 **0.0284 mm** ✗
+    #   ⇒ 抬到 `线半宽 + CLEAR_MM`（= 0.2516 ✓）⇒ 盘缝里那排被挡掉 ✓、本网仍可从自己盘外侧出 ✓。
+    _rb = next((a.split("=", 1)[1] for a in argv if a.startswith("--reblock=")), None)
+    if _rb is not None:
+        RT.REBLOCK_OTHERS_MM = float(_rb)
+        print("   [盘框重挡] 挖完自己的盘后，别人的盘按 **%.4f mm** 挡回 ✓"
+              % RT.REBLOCK_OTHERS_MM)
     # ★ 两项代价旋钮（2026-09-30 用户要"图能看懂能改" ✓）—— **可以分别调** ✓，
     #   因为实测它们各管一头 ✓：
     #     `--turn`     拐弯代价 ✓ ⇒ 路径直 ✓、**走线对象变少**（130 → 99 ✓）⇒ 好读好改 ✓；
@@ -1985,6 +1995,25 @@ def main(argv):
     model["net_pads"] = net_pads
     if unresolved:
         print("✗ 脚名解析不了：%s" % ", ".join(unresolved))
+    seed = {}
+    for _net, _boxes in (getattr(data, "SEED_MM", None) or {}).items():
+        if _net not in net_pads:
+            continue
+        _gr = RT.U(width_of(_net) / 2.0 + 0.05)
+        for _bx in _boxes:
+            if len(_bx) == 5:
+                _lay, _x0, _y0, _x1, _y1 = _bx
+            else:
+                _lay = "both"
+                _x0, _y0, _x1, _y1 = _bx
+            seed.setdefault(_net, []).append(
+                (_lay, (RT.U(min(_x0, _x1)), RT.U(min(_y0, _y1)),
+                        RT.U(max(_x0, _x1)), RT.U(max(_y0, _y1))),
+                 _gr, "种子:" + _net))
+    if seed:
+        print("   [扇出种子] %d 张网 / %d 条保留道（只挡别的网 ✓、不写进输出 ✓）"
+              % (len(seed), sum(len(v) for v in seed.values())))
+    seed = seed or None
     # ★ 把**路由器眼里的映射**打出来 ✓（2026-10-01 ✓）：核对「`U1` 的哪些脚算进了哪张网」✓
     #   起因：实测有一根线把 `PA2`（DATA_IN）与 `VSS`（GND）连起来 ✗，
     #   而 `pixel_nets.py` 的 `NETS` / `EXPECT` 两边**都是对的** ✓ ⇒ 查路由器这边 ✓。
@@ -2106,7 +2135,7 @@ def main(argv):
         _one = RT.route(items, r, {prio: net_pads[prio]}, pads, cell, via_cost,
                         verbose=False, tries=tries, width_of=width_of,
                         copper_keep=[b for _l, b in copper_keep], pre=locked,
-                        labels=_labels)
+                        labels=_labels, seed=seed)
         if _one.get(prio, {}).get("ok"):
             locked[prio] = _one[prio]
             print("   [留走廊] `%s` 先单独布好并**钉住** ✓（段 %d ｜过孔 %d ✓）"
@@ -2126,7 +2155,13 @@ def main(argv):
                          blockers=blockers,
                          width_of=width_of, first=_first, last=_last, mid_keep=mid_keep_nets,
                          copper_keep=[b for _l, b in copper_keep], pre=locked,
-                         labels=_labels)
+                         labels=_labels, seed=seed)
+    _bad0 = [(n, d) for n, d in sorted(res.items()) if not d.get("ok")]
+    if _bad0:
+        print("   [未通] %d 张：%s"
+              % (len(_bad0), "；".join("%s（%d 段｜%s）" % (n, d.get("miss", 0),
+                                                         d.get("note") or "")
+                                       for n, d in _bad0)))
 
     # ★★ 成对过孔回收 ✓（2026-09-30 用户选 1 ✓，起因：用户点名 `Via11`/`Via12` 硌眼 ✗）：
     #   实测那两颗是**一对** ✓ —— "从 `copper1` 钻下去 ✓、走约 2 mm ✓、再钻回来" ✓
@@ -2331,7 +2366,7 @@ def main(argv):
                                passes=passes, width_of=width_of, first=_first, last=_last,
                                mid_keep=mid_keep_nets, ban_via=cand, pre=locked,
                                copper_keep=[b for _l, b in copper_keep], verbose=False,
-                               labels=_labels)
+                               labels=_labels, seed=seed)
         s2 = _score(trial)
         print("   [去白钻对] 第 %d 轮：网 `%s` 的一对相隔 %.2f mm ✓（中间畅通 ✓）"
               "｜禁 %d 格 ⇒ 连通 %d/%d ✓｜过孔 %d ⇒ %d ✓"
