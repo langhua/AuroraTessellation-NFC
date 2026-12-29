@@ -10332,3 +10332,22 @@ py -3.13 -X utf8 gen_routes.py _work\_v201_pcb_base.fzz pixel-node-pcb-v201.fzz 
 **还没上机验**（等 PCB 的这三天里做）：3 颗烧 `chain-node-006.hex` → `SW1` 拨 B → 主控烧
 `chain-master-006.hex` → 期望**三颗洋红常亮**（768 B = 3 页镜像串过整条链）；拔掉主控重启一颗 ⇒ 亮绿
 （META 的 magic/len/CRC16 对得上）；再换回 `u1-master-006.hex` 验 B 档链路上 3 颗照常答 `READV`。
+
+## ★ 2026-12-29 实测：`WS2812C-2020` 在 **3.3 V** 下能亮
+
+**要问的**：v201 的 `LED2` 是 `WS2812C-2020-V6`（手册写 VDD 3.3–5.5 V，§9h）；手上这颗到底能不能
+**3.3 V 供电 ＋ 3.3 V 数据**地干活？
+
+| | |
+|---|---|
+| 怎么试的 | ESP32-S3 开发板（原 COM16，16 MB flash）**烧 MicroPython**（`ESP32_GENERIC_S3-20260824-v1.29.0.bin`）→ 板上跑 `neopixel.NeoPixel(machine.Pin(15), 1)` ⇒ **DI = GPIO15**、VDD = 开发板 3.3 V、共地 |
+| 灯序 | 每 2 s 换一档：白 100% → 红 → 绿 → 蓝 → 白 20% → 白 5% → 灭（循环）|
+| **结果**（用户看灯）| **白 / 红 / 绿 / 蓝 都正常亮** ✓ |
+| 结论 | 这颗 2020 **3.3 V 供电能工作**，3.3 V 的逻辑电平也够（VIH ≈ 0.7×VDD 也过）⇒ LED 那路将来要省一级电平时有依据 |
+| 没测 | 3.3 V 下的**电流**（5 V 时是 6 mA/路、全白 18 mA，见 §9j）、20%/5% 这两档的观感、长时间稳定性 |
+
+★ 为什么用 MicroPython：这台机器只装了 `esp8266` 的 Arduino 核，`esp32` 核要从 GitHub releases
+下 xtensa 工具链（~250 MB）——**这边连 GitHub 超时**（curl 也 28）。`micropython.org` 和 pypi 是通的
+⇒ esptool 5.7.0（pip）＋ MicroPython 一路通。
+⚠ 开发板**原固件被 erase-flash 擦掉了**；烧完 USB 口重新枚举：**COM16（303A:1001 USB-JTAG）→ COM17（303A:4001 CDC）**。
+测试脚本留在 `_work/ws2812_3v3_test/run_test.py`（连 COM17 跑一次就重新起循环）。
