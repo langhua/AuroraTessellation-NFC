@@ -24,8 +24,7 @@ void flash_unlock(void);
 void flash_lock(void);
 void flash_page_erase_program(uint32_t addr, const uint32_t *words);
 
-/* 元数据页（app 区最后那一页，避开 bootloader 与 app 本体）*/
-#define META_ADDR   0x00003FC0u
+/* 元数据页（app 区最后那一页，避开 bootloader 与 app 本体）—— 地址按芯片分档，见 chain.h */
 #define META_MAGIC  0x49415031u        /* "IAP1" */
 
 static uint8_t pagebuf[CH_PAGE] __attribute__((aligned(4)));
@@ -49,17 +48,13 @@ static int flash_equals(uint32_t addr, const uint8_t *want)
     return 1;
 }
 
-static int write_page(uint32_t addr, const uint8_t *data)
+/* 把 `pagebuf`（已经攒满一页 = CH_PAGE 字节）写进 `addr` 并读回核对 */
+static int flash_write_page(uint32_t addr)
 {
-    uint32_t i;
-
-    for (i = 0u; i < CH_PAGE; i++) {
-        pagebuf[i] = data[i];
-    }
     flash_unlock();
     flash_page_erase_program(addr, (const uint32_t *)pagebuf);
     flash_lock();
-    return flash_equals(addr, data);
+    return flash_equals(addr, pagebuf);
 }
 
 /* 元数据页：magic(4) ＋ len(2, 低 16 位) ＋ crc16(2, 高 16 位) ＋ 其余 0xFF */
@@ -677,7 +672,8 @@ void main(void)
 {
     uint8_t payload[CH_MAX_PAYLOAD];
     uint16_t img_len = 0u, got = 0u, crc = 0xFFFFu;
-    uint8_t expect_page = 0u;
+    uint16_t expect_chunk = 0u;        /* 链上 64 B 一块（`CH_CHUNK`）；V006 四块一页 */
+    uint8_t iap_err = 0u;              /* 有哪一页写失败过（⇒ END 时不许写 META）*/
     uint8_t cmd, plen, have = 0u;
     uint8_t my_index = 0xFFu;          /* 位置枚举给的位置（§4.2；0xFF = 还没枚举过）*/
     uint8_t iap_ok = 0u;               /* 这一次 IAP 成没成（回读时要不要应答 ✓）*/
@@ -917,30 +913,44 @@ void main(void)
                 img_len = (uint16_t)(payload[0] | ((uint16_t)payload[1] << 8));
                 got = 0u;
                 crc = 0xFFFFu;
-                expect_page = 0u;
+                expect_chunk = 0u;
+                iap_err = 0u;
                 led(0u, 0u, 200u);               /* 蓝 = BEGIN 收到 */
             } else {
                 led(200u, 0u, 0u);
             }
         } else if (cmd == CH_CMD_DATA) {
-            if (plen == CH_MAX_PAYLOAD && payload[0] == expect_page) {
-                uint32_t addr = APP_BASE + (uint32_t)expect_page * CH_PAGE;
-                led(120u, 0u, 120u);             /* 紫 = 开始写这一页 */
-                if (write_page(addr, &payload[1])) {
-                    crc = crc16_bytes(crc, &payload[1], CH_PAGE);
-                    got = (uint16_t)(got + CH_PAGE);
-                    expect_page++;
-                    led(0u, 200u, 0u);           /* 绿闪 = 这一页写完（留 12 ms 看得见）*/
-                    delay_ms(12u);
-                    led(0u, 0u, 200u);
-                } else {
-                    led(200u, 0u, 0u);           /* 红 = 读回校验不过 */
+            /* ★ 2026-12-29：**链上按 `CH_CHUNK`(64 B) 分块、节点攒满一页（`CH_PAGE`）才写**
+             *   V003：1 块 = 1 页（和以前完全一样 ✓）｜V006：4 块 = 256 B 一页 ✓
+             *   （帧的 LEN 是 1 字节 ⇒ 一帧装不下 256 B，所以分块这一层必须有）*/
+            if (plen == CH_MAX_PAYLOAD && payload[0] == (uint8_t)expect_chunk) {
+                uint32_t slot = (uint32_t)expect_chunk % CH_CHUNKS_PER_PAGE;
+                uint32_t i;
+
+                for (i = 0u; i < CH_CHUNK; i++) {
+                    pagebuf[slot * CH_CHUNK + i] = payload[1u + i];
+                }
+                crc = crc16_bytes(crc, &payload[1], CH_CHUNK);
+                got = (uint16_t)(got + CH_CHUNK);
+                expect_chunk++;
+                if (slot + 1u == CH_CHUNKS_PER_PAGE) {     /* 这一页攒满了 ⇒ 擦写 */
+                    uint32_t addr = APP_BASE
+                                  + (uint32_t)(expect_chunk / CH_CHUNKS_PER_PAGE - 1u) * CH_PAGE;
+                    led(120u, 0u, 120u);         /* 紫 = 开始写这一页 */
+                    if (flash_write_page(addr)) {
+                        led(0u, 200u, 0u);       /* 绿闪 = 这一页写完（留 12 ms 看得见）*/
+                        delay_ms(12u);
+                        led(0u, 0u, 200u);
+                    } else {
+                        iap_err = 1u;            /* 这一页读回不过 ⇒ END 时不许写 META */
+                        led(200u, 0u, 0u);       /* 红 = 读回校验不过 */
+                    }
                 }
             }
         } else if (cmd == CH_CMD_END) {
             if (plen >= 2u) {
                 uint16_t want = (uint16_t)(payload[0] | ((uint16_t)payload[1] << 8));
-                if (want == crc && got == img_len && got != 0u) {
+                if (want == crc && got == img_len && got != 0u && iap_err == 0u) {
                     if (write_meta(got, crc)) {
                         /* ★ 2026-12-17 晚：不再立刻跳 —— 先等主控**回读**（QUERY/REPORT）
                          *   确认；确认到 ⇒ 跳 app（洋红）；没人确认 ⇒ 红、停住 ✓ */

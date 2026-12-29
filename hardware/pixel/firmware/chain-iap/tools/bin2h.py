@@ -4,12 +4,15 @@
 
 用法::
 
-    python tools/bin2h.py build/chain-app.bin build/app_img.h
+    python tools/bin2h.py build/chain-app.bin build/app_img.h          # 003（补到 64 B 整数倍）
+    python tools/bin2h.py build/chain-app-006.bin build/app_img_006.h 256   # ★ 006：256 B 页
 
 ★ 为什么要它：主控要「自己家里就有一幅镜像」才能在台架上把链上 IAP 演完
   （否则还得再挂一台主机 —— 那验的是主机、不是协议）。
-★ 长度补到 **64 B 整数倍**（补 0xFF = Flash 擦除态）：`IAP_DATA` 是 64 B 一页整页写，
-  不补齐的话最后一页里那截垃圾字节会跟着写进去（CRC 也不对 ✗）。
+★ 长度补到**芯片 Flash 页的整数倍**（补 0xFF = Flash 擦除态）：
+  V003 = 64 B、V006 = 256 B（`CH_PAGE`，见 `src/chain.h`）—— 节点是「攒满一页才擦写」，
+  而且 `app_valid()` 要求 `len % CH_PAGE == 0`，不补齐最后一页的垃圾字节会跟着写进去
+  （CRC 也对不上 ✗）。第 3 个参数就是页大小，不传 = 64。
 """
 import sys
 from pathlib import Path
@@ -18,11 +21,12 @@ PAGE = 64
 
 
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) not in (3, 4):
         raise SystemExit(__doc__)
     src, dst = Path(argv[1]), Path(argv[2])
+    page = int(argv[3]) if len(argv) == 4 else PAGE
     data = src.read_bytes()
-    pad = (-len(data)) % PAGE
+    pad = (-len(data)) % page
     if pad:
         data += b"\xFF" * pad
 

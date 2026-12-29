@@ -18,27 +18,19 @@
 #include "regs.h"
 #include "chain.h"
 
-#ifdef CHIP_V006
-/* ★★ 2026-12-22：**CH32V006 不做 IAP**（这一版）
- *   CH32V006 的 Flash 页是 **256 B**（DS：`tprog_page 页（256 字节）`），CH32V003 是 64 B
- *   ⇒ `chain.h` 那套 `CH_PAGE 64` 的「64 B 一页擦+写」在 V006 上不成立（擦一页会带走 256 B）。
- *   ⇒ 三个函数变空壳：节点**照常收帧/转发/答 READV/采样**，只是真收到 `BEGIN/DATA/END`
- *     会走失败分支（灯红）—— 台架（`u1-master` 只发 ENUM/READV）永远碰不到 ✓
- *   要真做 V006 的 IAP：按 256 B 页重写（寄存器偏移 `FLASH_TypeDef` 与 V003 相同）。*/
-void flash_unlock(void)
-{
-}
-
-void flash_lock(void)
-{
-}
-
-void flash_page_erase_program(uint32_t addr, const uint32_t *words)
-{
-    (void)addr;
-    (void)words;
-}
-#else
+/* ★★ 2026-12-29：**CH32V006 也能写了**（原来这里是空壳，见 git 历史）
+ *   两份芯片的 Flash 控制器**寄存器偏移与位全同**（`FLASH_R_BASE 0x40022000`：KEYR 0x04 /
+ *   STATR 0x0C / CTLR 0x10 / ADDR 0x14 / MODEKEYR 0x24；PAGE_PG 1<<16 / PAGE_ER 1<<17 /
+ *   BUF_LOAD 1<<18 / BUF_RST 1<<19 / STRT 1<<6），**只有页大小不同**：
+ *     · CH32V003 = **64 B** 一页 ⇒ 页缓冲 16 个字
+ *     · CH32V006 = **256 B** 一页 ⇒ 页缓冲 **64 个字**（`CH_PAGE` 见 `chain.h`，按芯片分档）
+ *   依据（逐条核过，2026-12-29 抄自 WCH `ch32v006` EVT）：
+ *     `EVT/EXAM/SRC/Peripheral/src/ch32v00X_flash.c` —— `FLASH_Unlock_Fast()`（KEYR×2 ＋ MODEKEYR×2）、
+ *     `FLASH_ErasePage_Fast()`（"1page = 256Byte"）、`FLASH_BufReset()` / `FLASH_BufLoad()`、
+ *     `FLASH_ProgramPage_Fast()`（"1page = 256Byte"）、`FLASH_ROM_WRITE()`（`size = 64` 个字一轮）；
+ *     以及 `EVT/EXAM/FLASH/FLASH_Program/User/main.c`（`Fsize = (256>>2)`）。
+ *   ⇒ 代码**只有一处**（不再分 003/006 两套），差的就是 `CH_PAGE/4` 这个字数。
+ * ⚠ V006 的 256 B 页 = 擦一页会带走 256 B ⇒ 链上按 64 B 分块、节点攒满一页才写（见 chain.h 的 CH_CHUNK）。*/
 
 #define F_KEYR      REG32(FLASH_R_BASE + 0x04u)
 #define F_STATR     REG32(FLASH_R_BASE + 0x0Cu)
@@ -81,7 +73,7 @@ void flash_lock(void)
     F_CTLR |= F_CTLR_LOCK;
 }
 
-/* 擦掉一页（64 B）＋ 写进 16 个字 ＋ 等忙完。
+/* 擦掉一页（`CH_PAGE`：V003 64 B / V006 256 B）＋ 写进 `CH_PAGE/4` 个字 ＋ 等忙完。
  * ★ 必须在 RAM 里跑（`.ramfunc`，见文件头）⇒ 这里**不调用任何函数**（只写寄存器）*/
 __attribute__((section(".ramfunc"), noinline))
 void flash_page_erase_program(uint32_t addr, const uint32_t *words)
@@ -90,7 +82,9 @@ void flash_page_erase_program(uint32_t addr, const uint32_t *words)
     volatile uint32_t *dst = (volatile uint32_t *)a;
     uint32_t i;
 
-    F_CTLR |= F_CTLR_PAGE_ER;      /* ① 擦 64 B 页 */
+    F_CTLR &= ~(F_CTLR_PAGE_ER | F_CTLR_PAGE_PG);   /* 先把可能残留的模式位清掉（照 WCH 库）*/
+
+    F_CTLR |= F_CTLR_PAGE_ER;      /* ① 擦一页 */
     F_ADDR = a;
     F_CTLR |= F_CTLR_STRT;
     while ((F_STATR & F_BSY) != 0u) {
@@ -102,7 +96,7 @@ void flash_page_erase_program(uint32_t addr, const uint32_t *words)
     while ((F_STATR & F_BSY) != 0u) {
     }
 
-    for (i = 0u; i < 16u; i++) {   /* ③ 装 16 个字（64 B）*/
+    for (i = 0u; i < (CH_PAGE / 4u); i++) {   /* ③ 装 CH_PAGE/4 个字（16 / 64 个）*/
         dst[i] = words[i];
         F_CTLR |= F_CTLR_BUF_LOAD;
         while ((F_STATR & F_BSY) != 0u) {
@@ -115,5 +109,3 @@ void flash_page_erase_program(uint32_t addr, const uint32_t *words)
     }
     F_CTLR &= ~F_CTLR_PAGE_PG;
 }
-
-#endif /* CHIP_V006 */

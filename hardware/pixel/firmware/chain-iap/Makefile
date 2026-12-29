@@ -9,8 +9,13 @@
 #   chain-node.hex     bootloader，链接在 0x0000（限 2 KB）—— 用 WCH-LinkUtility 烧
 #   chain-master.hex   主控，链接在 0x0000 —— 用 WCH-LinkUtility 烧（内嵌 app 镜像）
 #   u1-master.hex      ★ U1 主板固件（读数版）：链主控 ＋ USART1 给 U2 推 64 字节读数
-#   chain-app.hex      应用，链接在 APP_BASE(0x1800) —— **不用烧**：它在 master 里，由 IAP 写进节点
+#   chain-app.hex      应用，链接在 APP_BASE(0x2000) —— **不用烧**：它在 master 里，由 IAP 写进节点
 #   chain-app.bin      上一条的二进制（tools/bin2h.py 拿它生成 build/app_img.h）
+#   ★ 006 那一套（2026-12-29 加，和 003 同构、页大小不同）：
+#   chain-node-006.hex 节点 bootloader（**16 KB**，`ld/ch32v006_boot.ld`）—— 用 WCH-LinkUtility 烧
+#   chain-app-006.hex  006 的 app（链接在 0x4000，`ld/ch32v006_app.ld`）—— 不用烧，由 IAP 写进节点
+#   chain-master-006.hex  006 主控（内嵌 app_img_006.h）—— 台架刷机版
+#   u1-master-006.hex  主板 U1 固件（读数版，**不含 IAP**，62 K 全给自己 ⇒ `ld/ch32v006_node.ld`）
 #   led-test-006.hex   1010 灯珠电流测试（白/红/绿/蓝 各 2 s 满亮循环）—— 只有 `make led-test` 才编
 
 BUILD  := build
@@ -42,7 +47,8 @@ LDFLAGS := $(ARCH) -nostartfiles -nostdlib -Wl,--gc-sections
 MB := ../min-bringup/src
 WS := $(MB)/ws2812_gpio.c
 
-all: $(BUILD)/chain-node.hex $(BUILD)/chain-app.hex $(BUILD)/chain-master.hex $(BUILD)/u1-master.hex $(BUILD)/chain-node-006.hex
+all: $(BUILD)/chain-node.hex $(BUILD)/chain-app.hex $(BUILD)/chain-master.hex $(BUILD)/u1-master.hex \
+     $(BUILD)/chain-node-006.hex $(BUILD)/chain-app-006.hex $(BUILD)/chain-master-006.hex
 
 # ── ① 节点 bootloader（0x0000，4 KB）──
 # ★ 2026-12-20：加了 rc.c（读数的 ADC 采样：PD5 放电 / PD6 = A6）
@@ -85,18 +91,37 @@ $(BUILD)/u1-master.hex: src/startup.S src/master_uart.c src/link.c src/chain.h l
 clean:
 	$(RMDIR)
 
-# ── ⑤ 节点固件 · **CH32V006F8U7**（★ 2026-12-22 加）──
-#   和 ① 是同一份源码（node_boot.c / link.c / ws2812_gpio.c / rc.c），只换：
+# ── ⑤ 节点固件 · **CH32V006**（2026-12-22 加；★ 2026-12-29 起 **能 IAP 了**）──
+#   和 ① 是同一份源码（node_boot.c / link.c / flashw.c / ws2812_gpio.c / rc.c），只换：
 #     · `-DCHIP_V006` ⇒ `min-bringup/src/regs.h` 转去 `src006/regs_v006.h`（寄存器几乎全同）
-#     · 链接脚本 `ld/ch32v006_node.ld`（62 K Flash / 8 K RAM）
-#     · **不做 IAP**（V006 的 Flash 页 256 B）⇒ `flashw.c` 走空壳
+#     · 链接脚本 `ld/ch32v006_boot.ld`（**16 K** bootloader / 8 K RAM）
+#     · Flash 页 **256 B**（V003 是 64 B）⇒ `CH_PAGE` 按芯片分档；链上仍按 64 B 一块、节点攒 4 块一页
 #   ⚠ `TICKS_PER_MS` 还没在 V006 上实测（先照 V003 的 1000）——上机先量链上位宽（4/16/26 µs）
-$(BUILD)/chain-node-006.hex: src/startup.S src/node_boot.c src/link.c src/flashw.c src/chain.h src006/regs_v006.h $(WS) $(MB)/rc.c $(MB)/rc.h ld/ch32v006_node.ld
+$(BUILD)/chain-node-006.hex: src/startup.S src/node_boot.c src/link.c src/flashw.c src/chain.h src006/regs_v006.h $(WS) $(MB)/rc.c $(MB)/rc.h ld/ch32v006_boot.ld
 	$(MKDIR)
-	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_node.ld -Wl,-Map=$(BUILD)/chain-node-006.map -o $(BUILD)/chain-node-006.elf src/startup.S src/node_boot.c src/link.c src/flashw.c $(WS) $(MB)/rc.c -lgcc
+	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_boot.ld -Wl,-Map=$(BUILD)/chain-node-006.map -o $(BUILD)/chain-node-006.elf src/startup.S src/node_boot.c src/link.c src/flashw.c $(WS) $(MB)/rc.c -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/chain-node-006.elf $(BUILD)/chain-node-006.hex
 	"$(OBJCOPY)" -O binary $(BUILD)/chain-node-006.elf $(BUILD)/chain-node-006.bin
 	@"$(SIZE)" $(BUILD)/chain-node-006.elf
+
+# ── ⑤b **006 的 app**（链接在 APP_BASE = 0x4000）＋ 006 的 IAP 主控（2026-12-29 加）──
+#   和 ②/②b/③ 一模一样，只换 `-DCHIP_V006` / `ld/ch32v006_app.ld` / 补齐按 **256 B**（页大小）
+$(BUILD)/chain-app-006.hex: src/startup.S src/app.c src/chain.h src006/regs_v006.h $(WS) ld/ch32v006_app.ld
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_app.ld -Wl,-Map=$(BUILD)/chain-app-006.map -o $(BUILD)/chain-app-006.elf src/startup.S src/app.c $(WS) -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/chain-app-006.elf $(BUILD)/chain-app-006.hex
+	"$(OBJCOPY)" -O binary $(BUILD)/chain-app-006.elf $(BUILD)/chain-app-006.bin
+	@"$(SIZE)" $(BUILD)/chain-app-006.elf
+
+$(BUILD)/app_img_006.h: $(BUILD)/chain-app-006.hex tools/bin2h.py
+	$(PY) tools/bin2h.py $(BUILD)/chain-app-006.bin $(BUILD)/app_img_006.h 256
+
+$(BUILD)/chain-master-006.hex: src/startup.S src/master.c src/link.c src/chain.h src006/regs_v006.h $(BUILD)/app_img_006.h ld/ch32v006_node.ld
+	$(MKDIR)
+	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 -I$(BUILD) $(LDFLAGS) -T ld/ch32v006_node.ld -Wl,-Map=$(BUILD)/chain-master-006.map -o $(BUILD)/chain-master-006.elf src/startup.S src/master.c src/link.c -lgcc
+	"$(OBJCOPY)" -O ihex $(BUILD)/chain-master-006.elf $(BUILD)/chain-master-006.hex
+	"$(OBJCOPY)" -O binary $(BUILD)/chain-master-006.elf $(BUILD)/chain-master-006.bin
+	@"$(SIZE)" $(BUILD)/chain-master-006.elf
 
 # ── ⑥ 1010 灯珠电流测试固件（白/红/绿/蓝 各 2 s 满亮循环）──
 #   用途：确认新买的 WS2812C-1010「5 mA 版」（白 ≈15 mA vs 普通 ≈60 mA）

@@ -13,7 +13,11 @@
  */
 #include "regs.h"
 #include "chain.h"
+#ifdef CHIP_V006
+#include "app_img_006.h"               /* ★ 2026-12-29：006 版 master 内嵌 006 的 app 镜像 */
+#else
 #include "app_img.h"
+#endif
 
 #define GAP_ENUM_MS    400u        /* ENUM 之后等：节点要闪「蓝 n+1 下」报位置（≤ 8 块也够 ✓）*/
 #define GAP_BEGIN_MS   100u
@@ -69,11 +73,15 @@ void main(void)
     uint8_t mask;
 
     chain_clock_init();
+    /* ★ 2026-12-29：**只驱动 PD2** —— 006 的 `chain-master-006.hex` 是烧在**主板 U1** 上的，
+     *   PD5/PD6 那里挂着 USART1（接屏 U2）⇒ 不能像老 003 转接板那样 7 只 PD 一起驱动 ✗
+     *   （和 `master_uart.c` 同一条口径，见 chain.h 的 PIN_TX_SOLO 注释）*/
+    link_tx_mask(PIN_TX_SOLO);
     link_tx_init();
 
     for (;;) {
         uint16_t len = (uint16_t)APP_IMG_LEN;
-        uint32_t npages = (uint32_t)len / CH_PAGE;
+        uint32_t nchunks = (uint32_t)len / CH_CHUNK;   /* ★ 链上 64 B 一块（节点自己攒页，见 chain.h）*/
         uint16_t crc = 0xFFFFu;
 
         /* ① 位置枚举：N 从 0 开始，节点各自 +1 往下传 */
@@ -87,12 +95,12 @@ void main(void)
         frame_send(CH_CMD_BEGIN, payload, 2u);
         delay_ms(GAP_BEGIN_MS);
 
-        for (pg = 0u; pg < npages; pg++) {
+        for (pg = 0u; pg < nchunks; pg++) {
             payload[0] = (uint8_t)pg;
-            for (i = 0u; i < CH_PAGE; i++) {
-                payload[1u + i] = app_img[pg * CH_PAGE + i];
+            for (i = 0u; i < CH_CHUNK; i++) {
+                payload[1u + i] = app_img[pg * CH_CHUNK + i];
             }
-            crc = crc16_bytes(crc, &payload[1], CH_PAGE);
+            crc = crc16_bytes(crc, &payload[1], CH_CHUNK);
             frame_send(CH_CMD_DATA, payload, CH_MAX_PAYLOAD);
             delay_ms(GAP_PAGE_MS);
         }

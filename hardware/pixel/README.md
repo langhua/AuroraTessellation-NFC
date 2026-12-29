@@ -10310,3 +10310,25 @@ py -3.13 -X utf8 gen_routes.py _work\_v201_pcb_base.fzz pixel-node-pcb-v201.fzz 
   `TP3 5.77,27.35` ｜ `D3 15.03,23.38` ｜ `D4 25.30,1.37` ｜ `D5 21.21,25.87` ｜ `D9 7.37,23.65`。
 - 脚本在 `_work/`（本地草稿，被 `**/_work/` 忽略）：`_silk_labels.py`（算号位）、`_silk_apply.py`（写进 fz）、
   `_silk_preview.py`（叠框出图）。
+
+## ★ 台架 3 节点：`SW1` 开关 ＋ CH32V006 **串联升级**（2026-12-29 开工）
+
+台架上 3 颗节点现在**都是 CH32V006**（`CH32V006F8P7` TSSOP20）。两件事都在
+[`firmware/chain-iap/README.md`](firmware/chain-iap/README.md) **§11.18** 里（操作/判据/灯语）：
+
+1. **串联升级（006 的链上 IAP）**——以前 006 做不了（`flashw.c` 的 `CHIP_V006` 分支是空壳、
+   `chain-node-006.hex` 是单份固件没有 app 区）。2026-12-29 补上：Flash 页 **256 B**
+   （003 是 64 B）⇒ `chain.h` 的 `CH_PAGE` 按芯片分档、`flashw.c` 只剩一份代码（`CH_PAGE/4` 个字）、
+   链上仍然 **64 B 一块**（帧 `LEN` 只有 1 字节，装不下 256 B）⇒ 节点**攒 4 块写一页**；
+   `APP_BASE` = **0x4000**（bootloader 16 K）、`META_ADDR` = **0xF700**（62 K 末页）。
+   产物：`chain-node-006.hex`（bootloader）、`chain-app-006.hex`（app，不用烧）、`chain-master-006.hex`（刷机主控）。
+2. **`SW1` 两档**（台架 119/121 的飞线版 `SK-12D02VG3`，网表 `SWIO`/`SWIO_FLASH`/`TX_ALT` 已在）：
+   - **出厂烧录**（`SW1.3`）：`PD1`(SWIO) —`R7` 220 Ω— `J1.3`(DATA_IN_C) ⇒ LinkE 经 **J1** 烧这颗；
+   - **链路信号线**（`SW1.1`）：`PD1` —`R8` 100 Ω— `DATA_OUT_C` ⇒ 正常运行（顺手把 `R7` 从 RX 线上摘掉）。
+   - ⚠ **固件仍然不驱动 PD1**（`link_tx_mask(PIN_TX_SOLO)` 只开 PD2）：固件**分不出开关在哪一档**，
+     而「出厂烧录」档把 PD1 经 220 Ω 挂在**自己 RX 线**上 ⇒ 一驱动就等于**自己听见自己转发的那帧**
+     ⇒ 会反复重转发 ✗，还顶住 LinkE。要「多脚并驱」得先有档位反馈，暂不做。
+
+**还没上机验**（等 PCB 的这三天里做）：3 颗烧 `chain-node-006.hex` → `SW1` 拨 B → 主控烧
+`chain-master-006.hex` → 期望**三颗洋红常亮**（768 B = 3 页镜像串过整条链）；拔掉主控重启一颗 ⇒ 亮绿
+（META 的 magic/len/CRC16 对得上）；再换回 `u1-master-006.hex` 验 B 档链路上 3 颗照常答 `READV`。

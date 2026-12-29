@@ -68,8 +68,27 @@
  *   ⇒ 主控给 `RV_TOTAL_US + 40 ms`（2026-12-21 起 = 100 ms；原先 120）✓ */
 #define RV_QUIET_US  (RV_TOTAL_US + 40000u)
 
-#define CH_PAGE       64u          /* fast 编程的页大小 = 64 B */
-#define CH_MAX_PAYLOAD (1u + CH_PAGE)
+/* ── 烧写粒度（★ 2026-12-29 改：006 也要做 IAP）──
+ * `CH_CHUNK` = 链上一帧 `CH_CMD_DATA` 带多少数据（**链上计量单位**）
+ *   ⚠ 帧的 LEN 是 1 字节 ⇒ 载荷最多 255 B ⇒ 一帧装不下 V006 的 256 B 页
+ *   ⇒ 链上固定 **64 B 一块**，节点自己攒满一页再擦写：
+ *        V003：1 块 = 1 页（和以前一模一样 ✓）｜ V006：4 块 = 1 页（256 B）✓
+ * `CH_PAGE`  = **芯片的 Flash 页**（fast 编程：V003 = 64 B、V006 = 256 B）
+ * `APP_BASE` = 应用区起点（V003 0x2000 / V006 0x4000，都要 1 KB 对齐 = `mtvec` 的要求）
+ * `META_ADDR` = 元数据页（各芯片 Flash 的**最后一页**：V003 16 K 的 0x3FC0、V006 62 K 的 0xF700）*/
+#define CH_CHUNK       64u
+#define CH_MAX_PAYLOAD (1u + CH_CHUNK)
+
+#ifdef CHIP_V006
+#define CH_PAGE       256u
+#define APP_BASE      0x00004000u
+#define META_ADDR     0x0000F700u
+#else
+#define CH_PAGE       64u
+#define APP_BASE      0x00002000u
+#define META_ADDR     0x00003FC0u
+#endif
+#define CH_CHUNKS_PER_PAGE (CH_PAGE / CH_CHUNK)
 
 /* ── 引脚 ── */
 #define PIN_RX        1u           /* PC1（默认 RX）*/
@@ -110,14 +129,14 @@
 #define CH_FRESH_ADDR  0x20000400u
 #define CH_FRESH_MAGIC 0x49504132u
 
-/* ── 应用区 ── */
-/* bootloader 占 0x0000..0x1FFF（**8 KB**；沿革：2 KB→4 KB→6 KB→**8 KB**（2026-12-21）——
- * 6 KB 那版 `chain-node.hex` 只剩 52 B，加一点功能就溢出 ⇒ 提前让出 2 KB 留余量 ✓）
- * ★ APP_BASE 必须 **1 KB 对齐**（`mtvec` 的要求）✓ —— 与 ld/ch32v003_app.ld 的 ORIGIN 一致
- * ★ 最末一页 0x3FC0 留给 bootloader 的元数据页（META_ADDR，见 node_boot.c）
+/* ── 应用区（常量在上面的「烧写粒度」那块，按芯片分档）──
+ * 沿革（V003）：bootloader 2 KB → 4 KB → 6 KB → **8 KB**（2026-12-21，`chain-node.hex` 只剩 52 B 才让的）
+ * ⇒ APP_BASE 0x2000、元数据页 0x3FC0（16 K 的最后一页）。
+ * V006（★ 2026-12-29）：bootloader **16 KB**（`ld/ch32v006_boot.ld`）⇒ APP_BASE **0x4000**、
+ *   元数据页 **0xF700**（62 K = 0xF800 的最后一页 = 256 B 一页）。app 区 = 0x4000…0xF6FF（≈ 45.75 K）。
+ * ★ APP_BASE 必须 **1 KB 对齐**（`mtvec` 的要求）✓ —— 与 `ld/ch32v003_app.ld` / `ld/ch32v006_app.ld` 的 ORIGIN 一致
  * ⚠ **动了 APP_BASE ⇒ 节点 bootloader 与 app 两个都要重烧**（镜像搬家，老 app 位置就找不到了）
  *   见 README §5.3 */
-#define APP_BASE      0x00002000u
 
 /* ── 时间基准（SYSTICK_CNTL 实测 ≈1 MHz ⇒ 1 tick ≈ 1 µs）── */
 void chain_clock_init(void);
