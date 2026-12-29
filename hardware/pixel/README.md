@@ -10349,5 +10349,13 @@ py -3.13 -X utf8 gen_routes.py _work\_v201_pcb_base.fzz pixel-node-pcb-v201.fzz 
 ★ 为什么用 MicroPython：这台机器只装了 `esp8266` 的 Arduino 核，`esp32` 核要从 GitHub releases
 下 xtensa 工具链（~250 MB）——**这边连 GitHub 超时**（curl 也 28）。`micropython.org` 和 pypi 是通的
 ⇒ esptool 5.7.0（pip）＋ MicroPython 一路通。
+
+★ **循环灯已写进板上 `main.py`**（2026-12-29 22:4x，`mpremote cp main.py :main.py`，594 B / LF）：
+上电（或按 RST）自动跑，**循环里不 print** ⇒ 拔 USB 也不受影响。复核：`mpremote reset` 之后
+Ctrl-C 打断，Traceback 指到 **`File "main.py", line 26`** ✓。
+⚠ 踩过的坑：第一版是经 **raw REPL 注进 RAM** 的，而且**每 2 s 打一行** ⇒ **拔掉 USB（没有主机读 CDC）
+`print` 就把程序堵死**，再插回来连 Ctrl-C 都进不去（`could not enter raw repl`）⇒ 只能按 RST 重启。
+**要留在板上的循环灯必须不打印**（`main.py` 就是这么写的）；`_work/ws2812_3v3_test/run_test.py`（带打印那版）只是交互调试用。
+要撤掉：`mpremote connect COM17 fs rm :main.py`。
 ⚠ 开发板**原固件被 erase-flash 擦掉了**；烧完 USB 口重新枚举：**COM16（303A:1001 USB-JTAG）→ COM17（303A:4001 CDC）**。
 测试脚本留在 `_work/ws2812_3v3_test/run_test.py`（连 COM17 跑一次就重新起循环）。
