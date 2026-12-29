@@ -10262,3 +10262,51 @@ py -3.13 -X utf8 gen_routes.py _work\_v201_pcb_base.fzz pixel-node-pcb-v201.fzz 
 - **v201**：`5V` 在右上角 `C2↔C3` 的道（`H1` 按 1.0 mm 挡之后绕不过去：x=31.275 下去、y=6.60 横到
   x=34.50、再上到 `C3` 下盘 —— 全程在孔净距圈**外**）。
 - **v200**：`DATA_IN_C` 在 `R3` 左盘 (28.175,24.65) 向南 1.4 mm 的出口道。
+
+## ★ 出 Gerber 前的固定一步：丝印三件套（2026-12-29 用户定，每次导 Gerber 前都要做）
+
+> 用户原话（v201 试做版出片时）：「输出 Gerber 文件前，要加一步：
+> 把 logo、版本号、主要元件号加上」。**Fritzing → File → Export → Production 之前先把这三样补齐**，
+> 缺一样就别导。
+
+| | 面 / 图层 | 谁 | 尺寸 · 位置（v201 试做版实测） |
+|---|---|---|---|
+| ① | **正面** `silkscreen`（`newLogoImageModuleID`） | 花石箓小篆 logo（Inkscape 矢量） | 4.99×2.04 mm @ (0.49,21.75) mm；落在线圈 r≈10.9 的**圈外** |
+| ② | **背面** `silkscreen0`（`Silkscreen0LogoTextModuleID`） | 版本号 `v0.1.201` | 框高 2.3 mm（字形 1.77 mm），左缘竖排 90°（框 x 1.51…3.81 / y 14.63…28.78 mm） |
+| ③ | **背面** `silkscreen0`（同上） | 重要元件号 14 个：`U1 U2 L1 LED2 SW1 J1 J2 TP1 TP2 TP3 D3 D4 D5 D9` | 框高 1.5 mm（`TP2` 1.0 mm，见下），各号贴在**各自元件边上** |
+
+### 口径 / 尺寸换算
+
+- 文字件 = Fritzing 的「文字」件：`<property name="logo">文本</property>` ＋ `width`/`height`（**mm**）
+  ＋ `shape`（内嵌 SVG，`<g _flipped_="1" transform="matrix(-1,0,0,1,W,0)">` 做背面镜像）；
+  `pcbView layer="silkscreen0"`（`silkscreen0` = **背面**丝印，`silkscreen` = **正面**）。
+  `geometry x,y` 是**左上角**（单位 1/90 in）；要旋转就在 `<geometry>` 里挂 `<transform>`
+  （`v0.1.201` 那条是 `m11=0 m12=1 m21=-1 m22=0 m31=41.85 m32=-30.15`，Qt 口径 `x' = m11·x + m21·y + m31`）。
+- **字形高 = 10/13 × 框高**（viewBox `0 0 10N 13`、`font-size=10`、`width(mm) = 10N × 框高/13`）
+  ⇒ 框高 1.0 mm 只有 **0.77 mm** 字，已低于板厂常见的 ≥0.8 mm 建议值；**新号别小于 1.3 mm 框高**。
+  这一版 `TP2` 是 1.0 mm（焊盘上方只剩 1.06 mm 空带），试做要看它糊不糊。
+- **号位是算出来的、不是拍的**：0.05 mm 网格先抹禁区（所有焊盘 +0.15、过孔、安装孔 +0.5、
+  背面件丝印轮廓、已有 `v0.1.201`、板边 0.5），再让每个号在 **2.2 mm 内**找离自己件最近的空格
+  （先试 1.5 mm 框高，放不下才降）。实测最近离件 0.15 mm（`L1`）、最远 1.62 mm（`J1`，用户手调过）。
+- **线圈在正面**（copper1）⇒ 背面的 `LED2`/`L1` 号落在线圈投影里没冲突；正面的 logo 要避到线圈圈外（r>10.9）。
+  （用户 2026-12-29 手把 `J1` 从 (5.41,5.43) 挪到 (1.16,6.25)：就是因为旧位置 r=9.46 压在线圈丝印圈上）。
+
+### 验收（导 Gerber 前跑一遍）
+
+1. `pcb_check.py <fzz> --nets=pixel_node_nets.py` 全过；**丝印文字不参与电气检查**，
+   所以必须另核一遍「丝印框 ↔ 焊盘/过孔/安装孔/件丝印/板边」**0 压格**。
+2. `render_pcb.py` **不认识** `Silkscreen0LogoTextModuleID` / `newLogoImageModuleID`（核心文字件，包里没有
+   `svg.pcb.*`）⇒ 预览里那排灰字是它自己画的假字，**不是**板上丝印；
+   要看号位得另叠框（`_work/_silk_preview.py` 那种把框画到 PNG 上的做法）。
+3. 文件被 Fritzing 存过一次后，这些文字件会**自动去掉** `bottom="true"` 和恒等 `<transform>`、
+   z 归到 11.5 —— 正常现象（`layer="silkscreen0"` 本身就代表背面）。
+4. 电气闸门照旧：`check_netlist.py` 16/16。
+
+### 这一版（v201 试做基线 `293c6fa`）
+
+- 文件：`pixel-node-pcb-v201_byHand.fzz`（`*_byHand.fzz` 被 `.gitignore:19` 忽略，这份是 `git add -f` 入库的）。
+- 14 个号坐标（mm，框左上角）：`U1 26.22,13.37` ｜ `U2 8.85,4.17` ｜ `L1 19.85,11.35` ｜ `LED2 9.84,10.95` ｜
+  `SW1 28.97,14.17` ｜ `J1 1.16,6.25` ｜ `J2 31.87,23.68` ｜ `TP1 14.45,29.45` ｜ `TP2 10.39,27.90` ｜
+  `TP3 5.77,27.35` ｜ `D3 15.03,23.38` ｜ `D4 25.30,1.37` ｜ `D5 21.21,25.87` ｜ `D9 7.37,23.65`。
+- 脚本在 `_work/`（本地草稿，被 `**/_work/` 忽略）：`_silk_labels.py`（算号位）、`_silk_apply.py`（写进 fz）、
+  `_silk_preview.py`（叠框出图）。

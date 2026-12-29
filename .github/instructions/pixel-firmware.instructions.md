@@ -1,5 +1,5 @@
 ---
-description: 改 pixel 台架固件/脚本时必须遵守的口径（门限三处同步、CH32V006 nibble、时序常数、ENUM、RX 脚）
+description: 改 pixel 台架固件/脚本时必须遵守的口径（门限三处同步、CH32V006 nibble、时序常数、ENUM、RX 脚、出 Gerber 前加丝印三件套）
 applyTo: 'hardware/pixel/**'
 ---
 
@@ -28,3 +28,8 @@ applyTo: 'hardware/pixel/**'
 8. **每次抓包结论**写进 `hardware/pixel/ch32v006-migration.md` §10.x（文件名 + 数字）。
 9. 屏的标题带 `N:xxxxmV` 里 `N` **从 1 起**（和「蓝闪 N+1 下」同口径）；自适应布局按年龄帧里 `age != 15` 的格数。
 10. 每颗节点 C1/R1 不同 ⇒ `v = (peak−base)>>4` 绝对值不可横比 ⇒ **电容统一前不做亮度标定**。
+11. **出 Gerber 前必须先加「丝印三件套」**（2026-12-29 用户定，缺一样就别导）：正面 花石箓小篆 logo ＋
+    背面 版本号（`Silkscreen0LogoTextModuleID`，`v0.1.201`）＋ 背面 14 个重要元件号
+    （`U1 U2 L1 LED2 SW1 J1 J2 TP1 TP2 TP3 D3 D4 D5 D9`，框高 1.5 mm、`TP2` 1.0 mm）。
+    字号换算（字形高 = 10/13 × 框高）、定位网格、验收清单见 `hardware/pixel/README.md`
+    §「出 Gerber 前的固定一步：丝印三件套」。
