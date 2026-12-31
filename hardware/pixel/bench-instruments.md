@@ -4201,3 +4201,5 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - 独立复核（union-find：connect ＋ 导线两端 ＋ 面包板 5 孔铜片 ＋ 元件内部 `<bus>`）：
   `5V_IN` = {J1.c0, J2.c0, INA1.c0/c8, J3.c2, LINK1.c9(5V0), W1.c0/c3}；
   `GND` = {J1.c1, J2.c1, J3.c1, LINK1.c7, …}；`DATA_IN_C` = {J1.c2, J3.c0, LINK1.c6(DIO), W1.c2/c5, R2.c0, R3.c1, R7.c1, D8.c0, …} ✓
+- ★ 口径：`*_byHand.fzz` 被 `.gitignore:19` 忽略 ⇒ **`pixel-breadboard121_byHand.fzz` 不入库**
+  （本节只是把改动记下来；入库的是交付稿 `pixel-breadboard121.fzz` ＋ 库仓的零件）✓
