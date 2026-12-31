@@ -4183,3 +4183,21 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
 - **上排红字「主控或上游节点」**：`x 315.992 → 180`（挪到 `J3` 左边，与底部左档文字对称）。
 - 复核：`bb_probe` 还是那 5 项旧账（① ② ④ ⑥ ⑧，总长 1079 → 1108 mm = 飞线变长）；
   `audit_layout` 合计 30 → **26**；XML 合法、40 条目不变。
+★ **2027-01-01（三）—— 121 手改稿：`W1` 的 A 端改「连 `J1` 的脚」而不是「连板孔」（`④` 归零）**
+
+- 问题：`J1.connector0..2` 和 `W1.connector0..2` **同时声明** `pin35J/36J/37J` ⇒ `bb_precheck ④` 3 处；
+  `audit_layout ⑥` 把 `J1` 的三个脚判成**脱离网**（`5V_IN` / `GND` / `DATA_IN_C` 各多一组）。
+- 改法（两个视图一起，**成对写**）：
+  · `W1` 的 `connector0..2`：`<connect connectorId="pin3xJ" modelIndex="5785" layer="breadboardbreadboard"/>`
+    → `<connect connectorId="connectorN" modelIndex="90012715" layer="breadboard"/>`（J1，原理图那侧 layer=`schematic`）；
+  · `Breadboard1` 的 `pin35J/36J/37J` 上**删掉**指向 `W1`（`90029974`）的记录（孔只留给 J1 声明）；
+  · `J1.connector0..2` 的 `<connects>` 里**回写** `W1`（双向，Fritzing 自己的写法）。
+- 效果（改前后，同一份 `pixel_bench_nets006.py`）：
+  · `bb_precheck`：**④ 3 → 0 ✓**（① ② ④ ⑤ ⑥ ⑦ ⑧ ⑩ 全过；只剩 ⑨ 5 条本体框重叠 ＋ ⑪ 156 老账）；
+    `W1` 的 3 个 A 端脚进了「豁免（接导线、不插孔）」名单（18 → 21 只，只报告不判）；
+  · `audit_layout`：合计 **24 → 23**；**⑥ 9 → 8 处**，而且名单与**交付稿 `pixel-breadboard121.fzz` 一模一样**
+    （`5V_IN` 从 3 组变回 2 组、`DATA_IN_C` 不再报断）⇒ 线的接法不再拖累网表；
+  · `bb_probe` 不变（那 5 项旧账；总长 1103.3 mm）、`render_bb` 46 件 / 106 段不变（纯 connect 改动，图没动）。
+- 独立复核（union-find：connect ＋ 导线两端 ＋ 面包板 5 孔铜片 ＋ 元件内部 `<bus>`）：
+  `5V_IN` = {J1.c0, J2.c0, INA1.c0/c8, J3.c2, LINK1.c9(5V0), W1.c0/c3}；
+  `GND` = {J1.c1, J2.c1, J3.c1, LINK1.c7, …}；`DATA_IN_C` = {J1.c2, J3.c0, LINK1.c6(DIO), W1.c2/c5, R2.c0, R3.c1, R7.c1, D8.c0, …} ✓
