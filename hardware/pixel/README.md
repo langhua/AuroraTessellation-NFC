@@ -10097,6 +10097,13 @@ py -3.13 -X utf8 F:\git\fritzing-parts-langhua\tools\check_netlist.py pixel-node
 `1`=TX_ALT、`2`=SWIO 公共、`3`=SWIO_FLASH、`4`=壳脚→GND；库件 `fritzing-parts-langhua` `fzpz/MSK12C02.fzpz`）。
 台架（119/121）仍用 `SK-12D02VG3`（飞线版）。
 
+★ **图上「左档 / 右档」怎么读**（2027-01-01 核过 `pixel-breadboard121_byHand.fzz`）：
+`SK-12D02VG3` 的 5 个脚**从左到右 = 5、1、2、3、4**（2 = 公共）⇒
+- **拨到左**（拨柄靠 1 脚）= `SW1.1` → `R8` → `DATA_OUT_C` = **链路信号线** ⇒ 文字 **「主控或上游节点」**；
+- **拨到右**（拨柄靠 3 脚）= `SW1.3` → `R7` → `DATA_IN_C`(=`J1.3`) = **出厂烧录** ⇒ 文字 **「WCH-LinkE」**。
+⚠ 原先 byHand 里这两个文字是**反的**（左写 WCH-LinkE / 右写 主控或上游节点），2027-01-01 已对调。
+元件图上拨柄画在**本体右半** ⇒ 静态图展示的正是「出厂烧录」那一档。
+
 **为什么信号线选 TX 侧（`DATA_OUT_C`）**：TSSOP20 里 `PD1`=**pin18**、`PD2`=**pin19** 挨着 ⇒ 开关+串阻就堆在 R4 那一角；
 固件 `link_tx_mask()` 本来就支持"多只 PD 脚并驱同一根线"（只开 PD2）⇒ 把 bit1 加进去即可，**RX 侧要改 `pick_rx_pin()`**。
 
