@@ -58,6 +58,8 @@ py -X utf8 bench_decode.py _work/la/xxx.sr --proto chain --channel 0 --audit   #
   但手机贴 `L1` 仍会 **LOCKUP 复位（红灯 6 下）或 `trap: j trap` 高亮白灯常亮** ⇒ 根因是 **U1 局部去耦/地回流**：
   `C2`（100 nF）**和 C3（10 µF 电解）都必须挪到 U1 pin9(VDD)=`pin22G` / pin7(VSS)=`pin24G` 脚根**
   （短脚就近焊/插）才彻底不重启，放顶部电源轨不够。
+  面包板 121 的图（2026-12-31 `move_c3_u1root.py`）：`C2` = `pin22I`/`pin24I`、`C3` = **掰腿** `pin22H`/`pin24H`
+  （本体摆 U1 上方空位 —— 电解脚距 2.54 mm，跨不了 22↔24 的 5.08 mm，详见 README §9o）。
   判坏先分「灯坏 or 006 坏」：LA 看 `PC6`(LED_DIN) 有无脉冲、示波器看 `RC` 节点随场动不动（判 `PD6`/`PD5`）
 
 ## 4. 烧写与编译
