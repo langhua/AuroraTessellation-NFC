@@ -9960,6 +9960,46 @@ py -X utf8 <库仓>\tools\render_bb.py pixel-breadboard121.fzz pixel-breadboard1
 （现在的流程只有 `byHand` →（同步改）→ 直接跑闸门/出预览；要重建交付件就
 `finalize_byhand.py <byHand> pixel-breadboard121.fzz`，别再串 `fix121_byHand.py`）。
 
+#### 9p. 台架 122 —— 用户手改版转正：加 `J3` ＋ 3P 线（`W1` 真线 / `W2` 示意线）＋ `LINK1`（2027-01-01）
+
+用户 2027-01-01 在 Fritzing 里手改 `pixel-breadboard121_byHand.fzz`（本机稿，`.gitignore:19`，
+不入库）⇒ 经 `finalize_byhand.py` 转正为 **`pixel-breadboard122.fzz`**（`121` 保留不动＝没有
+3P 线/LinkE 的那一版）。
+
+| 新增件 | 是什么 | 摆位 / 作用 |
+|---|---|---|
+| `J3` | `SH-1.0-3P-V`（3P 插座，**转 180°**）| (324, −144)，脚 (333/342/351, −135) ＝ 台架外「主控或上游节点」那只插座 |
+| `W1` | `SH1.0-3P-cable-S-BLTR-OUT`（**真**线：短 · 左下右上 · 接触点都外）| A 端 → `J1`（`pin35J/36J/37J`）、B 端 → `J3` ⇒ 一头一尾把 `J1` ↔ `J3` 连起来 |
+| `W2` | `SH1.0-3P-cable-S-OUT-NC`（**示意**线，无接触点）| `bb connects` 空 ⇒ 不占孔 / 不接网，图上就是一根虚挂着的线 |
+| `LINK1` | `WCH-LinkE`（转 180°）| (382.9, −185.8)；3 根飞线（每根 = 短桩＋横拉 2 段，`Wire90029156…161`）→ `J3.c2/c1/c0` ＝ **5V0 / GND / DIO** |
+| 文字 ×3 | `BreadboardLogoText` | 上排「主控或上游节点」（`J3` 左边）＋ 开关两档「主控或上游节点」/「WCH-LinkE」（**左＝链路 / 右＝出厂烧录**，见 §9j 的 `SW1` 口径）|
+
+★ **`W1` 的 A 端连的是 `J1.connector0..2`（零件↔零件），不连板孔** —— 孔只由 `J1` 声明
+⇒ `bb_precheck ④`（一孔一脚）**= 0**；`W1.c0..2` 因此进「豁免（接导线、不插孔）」名单（只报告）。
+★ 网表 `pixel_bench_nets006.py` **不用改**：`J3`/`LINK1`/`W1`/`W2` 都不在网表里（是台架外
+「主控或上游节点 / 烧录器」的示意件）。
+
+**发布 / 复核（2027-01-01）**
+
+```
+py -X utf8 finalize_byhand.py pixel-breadboard121_byHand.fzz pixel-breadboard122.fzz
+py -3.13 <库仓>\tools\bb_probe.py     pixel-breadboard122.fzz --nets=pixel_bench_nets006.py
+py -3.13 audit_layout.py               pixel-breadboard122.fzz --nets=pixel_bench_nets006.py
+py -3.13 <库仓>\tools\bb_precheck.py  pixel-breadboard122.fzz --nets=pixel_bench_nets006.py
+py -X utf8 <库仓>\tools\render_bb.py  pixel-breadboard122.fzz pixel-breadboard122_preview.png 1800
+```
+
+- 交付件 `pixel-breadboard122.fzz`（**90 个条目**；`finalize_byhand.py` 补回 13 个内嵌件：
+  `INA226-R100`/`SK-12D02VG3`/`SH1.0-3P-cable-S-BLTR-OUT`/`SH1.0-3P-cable-S-OUT-NC`/`WCH-LinkE`… ），
+  预览 `pixel-breadboard122_preview.png` / `.svg`（**46 件 / 106 段 / 画布 680×471**）。
+- 闸门：`bb_precheck` **① ② ④ ⑤ ⑥ ⑦ ⑧ ⑩ 全 ✓**（⑨ 5 条本体框重叠＝插头压插座 / 示意线；⑪ 156 ＝ 老账）｜
+  `audit_layout` **23 处**（② 2 / ④ 11 / ⑥ 8 / ⑦ 2）——②⑥⑦ **与 121 逐条相同**，只多 ④ 的 8 条
+  （两根线件的**本体框**盖到沿途的孔：`W2`→`pin31Y/33Y`、`W1`→`pin35J/36J…`）｜
+  `bb_probe` 5 项旧账 **与 121 同一份**（总长 1103.3 mm、跳线 196 根、用孔 85）。
+- 与 121 的件差：多 `J3`/`LINK1`/`W1`/`W2` ＋ 6 根飞线 ＋ 3 个文字；**没有删件、没有改网表**。
+
+---
+
 ---
 
 ## ★ 节点板原理图 v200（2026-12-26 新画，Fritzing）

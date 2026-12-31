@@ -4203,3 +4203,21 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
   `GND` = {J1.c1, J2.c1, J3.c1, LINK1.c7, …}；`DATA_IN_C` = {J1.c2, J3.c0, LINK1.c6(DIO), W1.c2/c5, R2.c0, R3.c1, R7.c1, D8.c0, …} ✓
 - ★ 口径：`*_byHand.fzz` 被 `.gitignore:19` 忽略 ⇒ **`pixel-breadboard121_byHand.fzz` 不入库**
   （本节只是把改动记下来；入库的是交付稿 `pixel-breadboard121.fzz` ＋ 库仓的零件）✓
+★ **2027-01-01（四）—— 手改稿转正：`pixel-breadboard122.fzz`（121 ＋ `J3` / 3P 线 / `LINK1`）**
+
+- 来源：`pixel-breadboard121_byHand.fzz`（本机稿，不入库）→
+  `finalize_byhand.py pixel-breadboard121_byHand.fzz pixel-breadboard122.fzz`
+  （补 13 个内嵌件 ⇒ **90 个条目**，内部 `.fz` 改名 `pixel-breadboard122.fz`）；
+  预览 `render_bb.py pixel-breadboard122.fzz pixel-breadboard122_preview.png 1800`
+  ⇒ **46 件 / 106 段 / 画布 680×471**。**`pixel-breadboard121.fzz` 保留不动**。
+- 与 121 的件差（没有删件、没有改网表）：＋`J3`（`SH-1.0-3P-V` 转 180°，(324,−144)）、
+  ＋`W1`（`SH1.0-3P-cable-S-BLTR-OUT`，`J1`↔`J3` 的**真**线）、
+  ＋`W2`（`SH1.0-3P-cable-S-OUT-NC`，**示意**线：不占孔、不接网）、
+  ＋`LINK1`（`WCH-LinkE` 转 180°，(382.9,−185.8)）、＋6 根飞线（`Wire90029156…161`，短桩＋横拉）、
+  ＋3 个文字（上排「主控或上游节点」＋ 开关两档标注）。
+- `W1` 的 A 端是**零件↔零件**连 `J1.connector0..2`（孔只由 `J1` 声明）⇒ `bb_precheck ④` = 0。
+- 闸门（都带 `--nets=pixel_bench_nets006.py`）：
+  · `bb_precheck` ① ② ④ ⑤ ⑥ ⑦ ⑧ ⑩ **全 ✓**；⑨ 5 条（插头压插座/示意线本体框）、⑪ 156 老账；
+  · `audit_layout` **23 处**（② 2 / ④ 11 / ⑥ 8 / ⑦ 2）：②⑥⑦ 与 121 **逐条相同**，
+    只多 ④ 的 8 条（线件本体框盖到沿途的孔：`W2`→`pin31Y/33Y`、`W1`→`pin35J/36J…`）；
+  · `bb_probe` 5 项旧账（与 121 同一份；总长 1103.3 mm、跳线 196 根、用孔 85）。
