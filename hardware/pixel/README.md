@@ -10055,6 +10055,50 @@ py -X utf8 <库仓>\tools\render_bb.py  pixel-breadboard122.fzz pixel-breadboard
 - 仍压本体的 5 根（on-grid 绕不开）：`pin52I→pin37F`(LED2)、`pin31F→pin25B`(U1)、`pin19H→pin28H`(C2)、
   以及两条 Z 的走廊腿 `C3`（`y=9.07` 横段）、`R5`（`x=243` 落孔竖段）。
 
+#### 9q. 台架 **123** —— 用户 2027-01-01 手改版转正（**半格 1.27 mm 走线**，遮挡几乎全消）
+
+用户手改 `pixel-breadboard122_byHand.fzz`（本机稿，`.gitignore:19`，不入库）→ 检查后转正为
+**`pixel-breadboard123.fzz`**（`122` 保留不动）。
+
+用户自己的口径：「**引入 1.27 mm 间距的走线**（= 4.5 sketch 单位 = 半格）尽量避开遮挡」——数据上对得上：
+端点里 9 个正好落在 4.5 单位半格线上、y 方向 26 个，**压元件本体的导线从 5 根降到 1 根**
+（只剩 `Wire90030034`→`R5`），`③ 引线重叠` 0，`② 遮挡接线孔` 回落到 **2 条**（而且都是轻的：19% / 7%）。
+
+| 闸门 | 122（转正基线） | 122（我们自动排的） | **123** |
+|---|---|---|---|
+| `audit_layout` 合计 | 23 | 35 | **23** |
+| ② 遮挡接线孔 | 2（两条 78%）| 14 | **2**（`pin20J` 19%、`pin45G` 7%）|
+| ③ 引线重叠 | 0 | 0 | **0** |
+| ④ / ⑥ / ⑦ | 11 / 8 / 2 | 11 / 8 / 2 | **11 / 8 / 2（逐条相同）** |
+| `bb_precheck` ⑪ | 156 | 155 | **155**（⑨ 5 条不变）|
+| `bb_probe` | 17/17 | 17/17 | **17/17 ✓**（声明 784 条、0 悬空）|
+
+- 导线 **94 根**（预览 94 段）、用孔 87 个；192 个端点**全部有 `connect`**、`wire↔wire` 接头坐标 0 处对不上。
+- 用户顺带改的：`R4` 下移一行（C→D，同为 A–E 铜片）、`LINK1` 微移 (−11.25, −0.9)、
+  文字「主控或上游节点」×2 → 「**多节点**」×2 ＋ 新增 3 条小注（单机烧录时使用 / 测电流时使用 / 调试时使用，
+  位置对应 `LINK1` / `INA1` / `LA0`）——都不动网表 ✓。
+
+**转正前的三处小修**（`py -X utf8 fix123_byHand.py <byHand.fzz> <out.fzz>` → `finalize_byhand.py <out.fzz> pixel-breadboard123.fzz`）：
+
+1. ⚠ **`C4` 没坐在网格上**：本体被拖到 `(77.4, 105.3)`（为了腾出 `pin11B`/`pin14B`）⇒ 6 只已声明的脚
+   **离孔 0.57 mm**（`bb_precheck ②` 默认 0.6 mm 勉强过、`--tol-mm=0.3` 红 6 条）。
+   改法：`x=76.5、y=103.5`（= 122 的 `112.5` **上移一整行 9 单位**）⇒ 6 只脚 **Δ=0** ✓。
+   ⚠ 该件第 4 行脚（`connector3`/`connector6`）落点是 y=117 = **DIP 中缝（没有孔）** ⇒ 这 2 只**本来就没法插**
+   （C4 上移一行就注定如此）；电学无影响：入网的两只脚 `connector7`=COIL_A(`pin11E`)、`connector2`=COIL_B(`pin14E`) 都在 ✓。
+   ★ 不能把 C4 挪回 B–E 行：`col14` 那条 A–E 铜片里已有 `14A`(`Wire90018132`)、`14B`(`Wire90030026`) 两根线占用 ⇒ 5 孔只剩 3 只给件。
+2. 删掉一个**空文字件**（`BreadboardLogoText`，`logo=""`、`#0000ff`、在 (411, −122) —— 图上不可见但会一直留在文件里）。
+3. 删掉 3 根 `wireFlags="128"`、**0 个 `connect`** 的残线（`Wire90017015`/`90017019`/`90017020`，老导入留下的）。
+
+```
+py -X utf8 fix123_byHand.py pixel-breadboard122_byHand.fzz _work\bb123_fixed.fzz
+py -X utf8 finalize_byhand.py _work\bb123_fixed.fzz pixel-breadboard123.fzz
+py -3.13 <库仓>\tools\bb_precheck.py  pixel-breadboard123.fzz --nets=pixel_bench_nets006.py --tol-mm=0.3
+py -3.13 audit_layout.py               pixel-breadboard123.fzz --nets=pixel_bench_nets006.py
+py -3.13 <库仓>\tools\bb_probe.py      pixel-breadboard123.fzz --nets=pixel_bench_nets006.py
+py -X utf8 <库仓>\tools\render_bb.py   pixel-breadboard123.fzz pixel-breadboard123_preview.png 1800
+```
+（`byHand` 那一份**没改**：修的是转正出来的 123；要再手改就照上面第 1 条先跑 `fix123_byHand.py` ✓）
+
 ---
 
 ---
