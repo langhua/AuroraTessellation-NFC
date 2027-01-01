@@ -21,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = r"F:\git\fritzing-parts-langhua\svg"
 CORE = r"F:\Program Files\Fritzing\fritzing-parts"
 VER = "v201"
-if len(sys.argv) > 1 and sys.argv[1] in ("v200", "v201"):
+if len(sys.argv) > 1 and sys.argv[1] in ("v200", "v201", "v202"):
     VER = sys.argv.pop(1)
 SRC = os.path.join(HERE, "pixel-node-sch-%s.fzz" % VER)
 OUT = os.path.join(HERE, "_work", "_%s_pcb_base.fzz" % VER)
@@ -74,13 +74,58 @@ PLACE = {
     #     摆在 x=8 那一版 `SWIO` 要横穿整块板 ⇒ 右半的 `D5` 簇布不通（实测 15/16 卡在 `D5.connector3`）；
     #     再往东到 x=20 又会贴上 `D5` 左列焊盘的 0.55 mm 禁落圈（`--why`：`D5.connector0` 口袋被
     #     `盘:TP1.connector0` 封住）⇒ 折中到 x=18。
-    "TP1":  ("bottom", 0, "center", 13.08, 30.20),
     "TP2":  ("bottom", 0, "center", 10.54, 30.20),
     "TP3":  ("bottom", 0, "center",  8.00, 30.20),
 }
 if VER == "v200":
     # v200 是 TSSOP20（`CH32V006F8P7`）⇒ 沿用老摆位（左上角定位、rot 270）
     PLACE["U1"] = ("bottom", 270, "tl", 26.5, 8.0)
+
+# ★★ v202（2027-01-01，用户看打回来的板子提的 6 条）→ 只改摆位，不改别的：
+#   ① `C2`/`C3` 贴近 `U1`：`C2` 挪到 U1 底边正下方 (30.60,14.80)、`C3` 挪到右侧 (33.50,11.80)
+#      （v201 是 (32.0,5.6) / (34.5,9.8)：5V 盘离 U1.VDD 7.8 / 6.5 mm、GND 盘离 VSS 6.6 / 3.1 mm ⇒ 太远）；
+#   ② `LED2` 移出线圈中心 → 用户定「**右侧、右下角附近**」⇒ (34.50,28.90) 顶面（实测那一带最空，
+#      gap 2.05 mm；线圈心 (14,14) 距它 25.8 mm）；
+#   ③/④/⑤ 4 个测试点 `TP1..TP4`（2027-01-01 用户定：改名 + **排成一行 2.54 mm 齿距** ⇒ 能焊 4 脚排针
+#      插面包板；丝印印网名不印位号）：`TP1`=`LED_DIN`、`TP2`=`GND`、`TP3`=`SWIO`（出厂烧录）、
+#      `TP4`=`DATA_IN`（`U1.8/9/10` 一张网 ⇒ 只要 1 个盘）。都放在左边竖排那列（见下面说明）。
+#   ⑥（2027-01-01 追加）`L1` 换库仓**大空心线圈** `NFC_Coil_6T_0p2_I10p6_1`（6 匝 / 空心 ⌀10.6 /
+#      焊盘 2.54 排针盘 ⌀2.0·孔 ⌀1.0 / 间距 7.62 = 3×2.54；见 `coil-spec.md`）。
+#      ★ 只换件 —— 环心还是 (14,14)，摆位/走线一行没改；`pose_loc("ring")` 改成按件的画布半宽算
+#        （新件画布 26 mm ⇒ 13.0，旧件 24 ⇒ 12.0）。
+if VER == "v202":
+    # ★ `C2` 竖放在 U1 右下（`VDD` 盘正右 1.4 mm）：v201 是 (32.0,5.6)，5V 盘离 VDD 7.81 mm ⇒ 太远；
+    #   这里 (31.90,14.25) rot90：5V 盘 (31.90,13.53)、GND 盘 (31.90,14.98) —— 不挡 U1 底边/右边的出线道
+    #   （底边 y=13.37 那排在 x≤30.62，C2 从 x=31.43 才起）。
+    PLACE["C2"] = ("bottom", 90, "center", 32.10, 14.25)
+    # ★ `C3`（1206）竖放在 U1 右上方 (34.30,10.20)：GND 盘 (34.30,11.75) 离 VSS 2.84 mm（v201 3.10），
+    #   右边给 U1 右列留 1.9 mm 出线道（x 31.6–33.5）。
+    PLACE["C3"] = ("bottom", 90, "center", 34.30, 10.20)
+    PLACE["LED2"] = ("top", 0, "center", 34.20, 28.60)
+    # ★★ 4 个测试点（2027-01-01 用户定：**改名 TP1..TP4 + 排成一行 2.54 mm 齿距** ⇒ 能焊 4 脚排针插面包板）：
+    #   位置沿用上一版的**左边竖排**（x 由线圈定，线圈外、底层空地 —— 上一版试了 5 处，只有这里布得通）：
+    #   `TP1`=`LED_DIN`、`TP2`=`GND`、`TP3`=`SWIO`、`TP4`=`DATA_IN`（丝印印网名，不印位号）。
+    #   ★★ 2027-01-01 晚（用户「你确定这样画，板子能插在面包板上吗？」）⇒ 改为**和 L1 两脚同一张 2.54 网格**：
+    #     x = 2.61（= 17.85 − 6×2.54，L1 内盘那条网格线）、y = 16.54/19.08/21.62/24.16
+    #     （= 14.00 + 2.54k，L1 两脚所在那套 y 网格）⇒ 6 个脚的 y 恰好连成
+    #     11.46 / 14.00 / 16.54 / 19.08 / 21.62 / 24.16 六个**连续列** ⇒ 顺着面包板长边插就各占
+    #     一条 bus ✓（同列 5 孔是一条 bus，见 `docs/pcb-rules.md` §8）。
+    PLACE["TP1"] = ("bottom", 0, "center", 2.61, 16.54)
+    PLACE["TP2"] = ("bottom", 0, "center", 2.61, 19.08)
+    PLACE["TP3"] = ("bottom", 0, "center", 2.61, 21.62)
+    PLACE["TP4"] = ("bottom", 0, "center", 2.61, 24.16)
+    # ★★ 2027-01-01 晚：`D3` 上排三只 0.65 mm 脚距的盘（BR+/BR+/COIL_A）与 `C4`/`C5` 只隔 0.9 mm
+    #   ⇒ 连跑三版各卡一个网（`COIL_A`↔`C4.connector1`、`BR+`↔`D3.connector4`，用 `SEED_MM` 占道
+    #   只是"换一张网卡" ）⇒ `C4`/`C5` 右移 0.5 mm，把那道缝放开到 1.4 mm。
+    PLACE["C4"] = ("bottom", 0, "center", 19.40, 25.60)
+    PLACE["C5"] = ("bottom", 0, "center", 19.40, 27.30)
+
+    # ★ v202：`TH1` = U1 的散热盘底托（`ThermalPad-QFN20`，THT，**顶层**、正对 U1 的 EPAD 中心）
+    #   ⇒ 双面散热铜（底层那份正好压在 EPAD 上，同 GND 网）+ 9 个 Ø0.20 通孔。
+    PLACE["TH1"] = ("top", 0, "center", 29.725, 11.625)
+
+# 只放 PCB、原理图上没有符号的件（v202 起 `TH1` 在原理图上有一只脚 ⇒ 走 PLACE，这里留空）
+PCB_ADD = {}
 HOLES = {
     "H1": (33.0, 3.0, "2.2mm,0.0mm"),
     "H2": (3.0, 29.0, "2.2mm,0.0mm"),
@@ -189,7 +234,9 @@ def part_geom(attrs):
 def pose_loc(attrs, geom):
     mode, x, y = attrs["mode"], attrs["x"], attrs["y"]
     if mode == "ring":
-        return (U(x - 12.0), U(y - 12.0))
+        # 线圈件的 svg 画布以环心居中 ⇒ 半画布 = 环心的局部坐标
+        # （原来的 6 匝件画布 24 mm ⇒ 12.0；v202 的大空心件把外盘伸到 r=12.47 ⇒ 画布 26 mm ⇒ 13.0）
+        return (U(x - geom["wmm"] / 2.0), U(y - geom["hmm"] / 2.0))
     bb = geom["body"] or tuple(min(q["absbox"][i] for q in geom["pads"].values())
                                for i in range(4))
     if bb is None:
@@ -270,6 +317,20 @@ def main(argv):
     used = [int(x) for x in re.findall(r'modelIndex="(\d+)"', z.read(fz_name).decode("utf-8"))]
     nxt = max(used) + 1 if used else 90000000
 
+    # ★ v202：只放 PCB 的件（`PCB_ADD`）—— 原理图上没有它们的实例，这里现造一个
+    for title, (mod, spec) in PCB_ADD.items():
+        if title in by_title:
+            continue
+        inst = ET.Element("instance", {
+            "moduleIdRef": mod, "modelIndex": str(nxt),
+            "path": "C:/Users/huaru/Documents/Fritzing/parts/user/%s.fzp" % mod})
+        ET.SubElement(inst, "title").text = title
+        ET.SubElement(inst, "views")
+        insts.append(inst)
+        by_title[title] = inst
+        PLACE[title] = spec
+        nxt += 1
+
     # 版图前先量/摆每件
     geom_cache = {}
     poses = {}
@@ -301,10 +362,13 @@ def main(argv):
                  box[0], box[1], box[2], box[3],
                  ("  ⚠ " + "; ".join(errs)) if errs else ""))
 
-    # 同面框重叠（粗检，0.25 mm 净空）
+    # 同面框重叠（粗检，0.25 mm 净空）—— ★ 只比**同一面**的件（v202 起 `TH1` 在顶层、
+    #   本来就正对底层的 `U1`，跨面不算重叠；以前没区分是因为碰巧没有跨面对齐的件）
     ts = [t for t in boxes if boxes[t] and t not in ("L1", "LED2")]
     for i in range(len(ts)):
         for j in range(i + 1, len(ts)):
+            if poses[ts[i]]["side"] != poses[ts[j]]["side"]:
+                continue
             a, b = boxes[ts[i]], boxes[ts[j]]
             if not (a[2] + 0.25 <= b[0] or b[2] + 0.25 <= a[0]
                     or a[3] + 0.25 <= b[1] or b[3] + 0.25 <= a[1]):

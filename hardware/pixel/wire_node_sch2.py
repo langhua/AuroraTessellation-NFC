@@ -25,6 +25,7 @@ PINSF = os.path.join(HERE, "_work", "_%s_pins.py" % VER)
 OUT = os.path.join(HERE, "pixel-node-sch-%s.fzz" % VER)
 sys.path.insert(0, r"F:\git\fritzing-parts-langhua\tools")
 import sch_net as SN            # 接地符号的几何（唯一实现 ✓）
+import sch_textgap as TG        # 文字 ↔ 被绘制对象 净距（唯一实现 ✓ 2027-01-01 接入）
 
 MI0 = 91100000
 
@@ -54,7 +55,7 @@ LINES_V201 = [
     ("GND", [(276.44, 266), (276.44, 330)]),                 # R6.2
     ("GND", [(300, 247.44), (300, 330)]),                    # C1.2
     ("GND", [(160, 192), (160, 206), (148, 206), (148, 330)]),   # D3.A1/A2
-    ("GND", [(400.35, 306), (400.35, 330)]),                 # TP3（短桩，贴着底母线 ✓）
+    ("GND", [(400.35, 306), (400.35, 330)]),                 # TP2（短桩，贴着底母线 ✓）
     # ── 5V：顶母线 ＋ 各支路 ──
     ("5V", [(96.44, RAIL_5V), (672, RAIL_5V)]),
     ("5V", [(110.27, -12.91), (100, -12.91), (100, RAIL_5V)]),      # U2.VO-（往右会穿 U2 本体 ✗）
@@ -102,10 +103,15 @@ LINES_V201 = [
     ("DATA_IN_C", [(561, 193.87), (596, 193.87)]),
     ("DATA_IN_C", [(648.65, -0.4), (648.65, 20), (590, 20), (590, 180), (596, 180)]),
     ("GND", [(486.3, 232.5), (486.3, 330)]),
-    ("SWIO", [(545, 14), (545, 26)]),                           # → TP1
+    # ★ v202：`TP3`（`SWIO`，出厂烧录）接在 SWIO 竖线 x=516 上（脚在 (545,50)）
+    ("SWIO", [(516, 62), (545, 62)]),                           # → TP3
+    # ★ v202：`TP4`（`DATA_IN` = PC1/PC2/PC3，三只脚一张网 ⇒ 只要 1 个盘）从横线 y=162 往下一小段
+    ("DATA_IN", [(420, 150), (420, 162)]),                      # → TP4
+    # ★ v202：`TH1`（散热盘底托，1 只脚 `EPAD_VIA1` = GND）短线落底母线（脚在 (430.35,306)）
+    ("GND", [(430.35, 306), (430.35, 330)]),                     # → TH1
     ("SWIO", [(560.45, -0.4), (560.45, 14), (516, 14), (516, 30.6)]),   # D5.CH3 → 竖线
     ("LED_DIN", [(451.80, 48.60), (524, 48.60), (524, 82), (540.44, 82)]),   # U1.PC6（右边）
-    ("LED_DIN", [(530, 82), (530, 95)]),                       # → TP2（挪到下面空旷处 ✓）
+    ("LED_DIN", [(530, 82), (530, 95)]),                       # → TP1（挪到下面空旷处 ✓）
     ("LED_DIN_L", [(576.44, 82), (600, 82), (600, 93), (643, 93)]),
     ("DATA_IN", [(408.60, 91.80), (408.60, 162), (540.44, 162)]),
     ("DATA_IN_C", [(15.38, 53.18), (24, 53.18), (24, 352), (596, 352),
@@ -174,7 +180,6 @@ LINES_V200 = [
     ("DATA_IN_C", [(561, 193.87), (596, 193.87)]),
     ("DATA_IN_C", [(648.65, -0.4), (648.65, 20), (590, 20), (590, 180), (596, 180)]),
     ("GND", [(486.3, 232.5), (486.3, 330)]),
-    ("SWIO", [(545, 14), (545, 26)]),                           # → TP1
     ("SWIO", [(560.45, -0.4), (560.45, 14), (520, 14), (520, 50)]),   # D5.CH3 → TP1 那根
     ("LED_DIN", [(502, 82), (540.44, 82)]),
     ("LED_DIN", [(530, 82), (530, 95)]),                       # → TP2（挪到下面空旷处 ✓）
@@ -204,10 +209,38 @@ else:
         ("DATA_IN", [(426.60, 91.80), (426.60, 130), (408.60, 130)]),
     ]
 
+# ★★ v202（2027-01-01 用户：「电阻应该顺时针旋转 90°，这样线条看起来简单，简单即是美」）：
+#   `R6` 转成竖的（`make_node_sch.ROT90CW`）⇒ 它 **2 脚**从 `(276.44,266)` 挪到 `(240.44,302)`
+#   ⇒ 那条 GND 线跟着换成竖直的：`BR+ → R6.1 → R6.2 → 底边 GND 母线` 变成**一整条直线** ✓。
+#   （只改 v202：v200/v201 的交付件里 `R6` 还是横的，线也不动。）
+if VER == "v202":
+    LINES = [(n, p) for (n, p) in LINES
+             if not (n == "GND" and p == [(276.44, 266), (276.44, 330)])]
+    LINES.append(("GND", [(240.44, 302), (240.44, 330)]))
+    # ★★ 2027-01-01 晚（用户：「C4、C5 应该跟 L1 垂直居中对齐」）⇒ 两只电容各**下移 13.5**，
+    #   脚位从 190.44 / 217.44 变成 **203.94 / 230.94**：
+    #   · `COIL_A`（`L1.c0` + 两只电容的**上**脚 + `D3.connector5`）：从 `L1.c0` 先往东到 x=50、
+    #     下到 203.94、再沿电容上沿往东到 `C5.1`，然后照旧上到 y=170 去 D3；
+    #   · `COIL_B` 的底母线（y=244.44）**不动**，只把两只电容那两根小竖线的起点改到 230.94。
+    LINES = [(n, p) for (n, p) in LINES if n not in ("COIL_A", "COIL_B")]
+    LINES += [
+        ("COIL_A", [(40.45, 190.44), (50, 190.44), (50, 203.94),
+                    (107.2, 203.94), (107.2, 170), (193, 170), (193, 180)]),
+        ("COIL_B", [(40.45, 244.44), (77.2, 244.44), (107.2, 244.44),
+                    (193, 244.44), (193, 218)]),
+        ("COIL_B", [(77.2, 230.94), (77.2, 244.44)]),
+        ("COIL_B", [(107.2, 230.94), (107.2, 244.44)]),
+    ]
+
 # ── 接地符号（脚落点；一根短引线 + 一个符号）────────────────────────────────
 GROUNDS = [
     ((620, RAIL_GND), None),            # 顶母线上挂一个
-    ((664, 110), None),                 # LED2.GND（脚名 GND ⇒ 归地 ✓）
+    # ★★ 2027-01-01 晚（用户：Fritzing 报「16 中的 15 网络布线完成 — 1 个接插件仍然需要布线」）：
+    #   原来符号的脚**直接压在 `LED2.GND` 脚上、一根线都不画**（只写 `<connect>`）⇒ 我们的
+    #   `check_netlist` 认它（靠 `sch_net.ground_links` 的「脚名归地」），**Fritzing 不认** ✗
+    #   （`docs/schem-drawing-rules.md` B3.1.2 第 3 条：「符号是元件 ⇒ **必须有引线接上**」）
+    #   ⇒ 改成**符号往下挪一格、接一根竖线**（同 `D5` 那两个的做法）。
+    ((664, 124), [(664, 110), (664, 124)]),        # LED2.GND（脚名 GND ⇒ 归地 ✓）
     ((548, -9.4), [(560.45, -9.4), (548, -9.4)]),     # D5.GND 脚 3
     ((662, -18.4), [(648.65, -18.4), (662, -18.4)]),  # D5.GND 脚 8
 ]
@@ -215,6 +248,10 @@ GROUNDS = [
 TITLE_KEY = ["", "mn", "mpn", "part number", "voltage", "capacitance", "resistance", "tolerance"]
 
 LBL_SHIFT = {}   # 位号块微调（挪开压线的，按需要填 "C1": (dx, dy)）
+if VER == "v202":
+    # ★ R6 转 90° 后位号块默认落在**本体正上方**（`box[1] − 12 − 6·行数`）⇒ 正好压在那根竖直的 `BR+` 线上
+    #   ⇒ 挪到**本体右侧**（x = 盒右缘 +2、y 对齐本体中心 − 半块高）。
+    LBL_SHIFT["R6"] = (9.2, 39.0)
 
 # 位号块放**本体下方**的件（右侧四颗串阻的上面是 D5 本体/走线 ⇒ 上面放不下 ✗）
 LBL_BELOW = ()   # （试过把右侧串阻的位号放到本体下方 ✗ 反而压到下面的线 ⇒ 留空 ✓）
@@ -231,6 +268,123 @@ def title_keys(ref):
     if ref.startswith("TP"):
         return [""]
     return ["", "part number"]
+
+
+def _box_gap(a, b):
+    """两个外接框的净距（相交 = 0）"""
+    dx = max(b[0] - a[2], a[0] - b[2], 0.0)
+    dy = max(b[1] - a[3], a[1] - b[3], 0.0)
+    return (dx * dx + dy * dy) ** 0.5
+
+
+def _cand_near(ob, w, h):
+    """位号块在**自己本体四周**的候选位（左上角）—— 按「离本体多远」**从小到大**排 ✓
+
+    ★ 为什么要有这个 ✗：`sch_textgap.repair()` 的排序键是「**离原位多远**」✓（它假定原位最好），
+      而原位（本体正上方）在拥挤处**本身就压线** ⇒ 它会把文字**越推越远**（实测 `SW1` 推到 27 单位、
+      `R4` 27 单位外 ✗）⇒ 用户 2027-01-01：「**文字应该离自己的元件尽可能地近**」✓。
+    """
+    x0, y0, x1, y1 = ob
+    out = []
+    xs, x = [], x0 - w
+    while x <= x1 + 1e-9:
+        xs.append(x)
+        x += max(1.0, w / 4.0)
+    ys, y = [], y0 - h
+    while y <= y1 + 1e-9:
+        ys.append(y)
+        y += max(1.0, h / 4.0)
+    for g in (1.2, 1.8, 2.4, 3.0, 3.6, 4.2, 5.0, 6.0, 7.0, 8.0, 9.0,
+              10.5, 12.0, 14.0, 16.0, 18.0, 21.0, 24.0, 28.0):
+        for x in xs:
+            out.append((x, y0 - h - g))        # 本体上方
+            out.append((x, y1 + g))           # 本体下方
+        for y in ys:
+            out.append((x0 - w - g, y))       # 本体左方
+            out.append((x1 + g, y))           # 本体右方
+    out.sort(key=lambda c: _box_gap((c[0], c[1], c[0] + w, c[1] + h), ob))
+    return out
+
+
+def _aligned_cand(ob, w, h, gs=(1.2, 1.8, 2.4, 3.0, 3.6, 4.2, 5.0, 6.0, 7.0, 8.0, 9.0, 10.5, 12.0)):
+    """**对齐**的候选位（用户 2027-01-01：「文字应居中对齐或左对齐自己的元件」）——
+    上/下：**居中**（先）或**左缘对齐**；左/右：**居中**或**上缘对齐**"""
+    x0, y0, x1, y1 = ob
+    cx = (x0 + x1) / 2.0 - w / 2.0
+    cy = (y0 + y1) / 2.0 - h / 2.0
+    out = []
+    for g in gs:
+        out += [(cx, y0 - h - g), (x0, y0 - h - g),      # 上方：居中 / 左对齐
+                (cx, y1 + g), (x0, y1 + g),              # 下方：居中 / 左对齐
+                (x0 - w - g, cy), (x0 - w - g, y0),      # 左方：居中 / 顶对齐
+                (x1 + g, cy), (x1 + g, y0)]              # 右方：居中 / 顶对齐
+    return out
+
+
+def _is_aligned(box, ob, tol=0.8):
+    """这个位号块是否**贴着本体对齐**（上/下 ⇒ 居中或左缘；左/右 ⇒ 居中或顶缘）"""
+    above = box[3] <= ob[1] + tol
+    below = box[1] >= ob[3] - tol
+    if above or below:
+        return (abs((box[0] + box[2]) / 2.0 - (ob[0] + ob[2]) / 2.0) <= tol
+                or abs(box[0] - ob[0]) <= tol)
+    return (abs((box[1] + box[3]) / 2.0 - (ob[1] + ob[3]) / 2.0) <= tol
+            or abs(box[1] - ob[1]) <= tol)
+
+
+def _set_label(el, t, box, fs, root):
+    """把位号块挪到 `box` 的左上角（同时更新 `xOffset/yOffset` ✓ 与 `t["box"]` ✓）"""
+    el.set("x", "%.4f" % box[0])
+    el.set("y", "%.4f" % (box[1] - 0.25 * fs))
+    me = TG.instances(root).get(str(t["mi"]))
+    loc = me["loc"] if me else (0.0, 0.0)
+    el.set("xOffset", "%.4f" % (box[0] - loc[0]))
+    el.set("yOffset", "%.4f" % (box[1] - 0.25 * fs - loc[1]))
+    t["box"] = box
+
+
+def _pull_closer(root, texts, objs, gap_u, pairs, rounds=4, align_max=6.0):
+    """把每个位号块**拉回自己元件旁边**（判据仍是 `sch_textgap` 那一份 ✓）——
+    优先级：**对齐**（居中 / 左对齐，且离本体 ≤ `align_max`）> **离本体更近**；
+    两个都要求**零违例** ✓。
+    ★ 为什么「对齐」要带**距离上限** ✗：实测 `R4`（周围全是线）附近没有干净的对齐位
+      ⇒ 不加限制会把它推到 **27 单位**外只为"对齐"✗ —— 那又变回「离元件太远」✗。"""
+    moved = 0
+    for _ in range(rounds):
+        changed = False
+        mine = [q for q in texts if q["kind"] == "位号块"]
+        mine.sort(key=lambda q: -_box_gap(q["box"], TG.owner_box(q, objs) or q["box"]))
+        for t in mine:
+            ob = TG.owner_box(t, objs)
+            if ob is None:
+                continue
+            el = t["el"]
+            fs = float(el.get("fontSize") or 5.0)
+            w = t["box"][2] - t["box"][0]
+            h = t["box"][3] - t["box"][1]
+            cur_gap = _box_gap(t["box"], ob)
+            cur_score = (0 if (_is_aligned(t["box"], ob) and cur_gap <= align_max) else 1,
+                         cur_gap)
+            best, bs = None, cur_score
+            for cand in _aligned_cand(ob, w, h) + _cand_near(ob, w, h):
+                box = (cand[0], cand[1], cand[0] + w, cand[1] + h)
+                g = _box_gap(box, ob)
+                sc = (0 if (_is_aligned(box, ob) and g <= align_max) else 1, g)
+                if sc >= bs:
+                    continue
+                if TG.bad_for_box(root, box, t, texts, objs, gap_u, pairs):
+                    continue
+                best, bs = box, sc
+                if sc[0] == 0:
+                    break                       # 找到「对齐又干净」的了（候选按距离升序）
+            if best is None:
+                continue
+            _set_label(el, t, best, fs, root)
+            moved += 1
+            changed = True
+        if not changed:
+            break
+    return moved
 
 
 def load_mod(path, name):
@@ -419,6 +573,37 @@ def main():
                 layer = "schematic" if b["kind"] == "part" else "schematicTrace"
                 ET.SubElement(a["connects"], "connect",
                               {"connectorId": b["cid"], "modelIndex": b["mi"], "layer": layer})
+
+    # ⑤ ★★ 文字 ↔ 被绘制对象 净距（2027-01-01 用户：「文字尽量不跟线和元件重叠」）
+    #   判据／自动修 = **共享实现** `sch_textgap`（与生成器闸门 / 渲染器**同一份**）——
+    #   只挪**位号块**（纯文字，不碰任何几何）；优先级 = 不压任何东西 > 少移动。
+    if VER == "v202":
+        packed = {n: z.read(n).decode("utf-8", "replace")
+                  for n in z.namelist() if n.endswith(".svg")}
+        gap_u = TG.DEFAULT_MM / TG.MM
+        texts, objs = TG.items(root, packed)
+        pairs = TG.declared_pairs(root)
+        n_before = len(TG.violations(root, texts, objs, gap_u, pairs))
+        left, moves = TG.repair(root, texts, objs, gap_u, pairs)
+        print("  文字净距：%d 对 → **%d 对**（挪位号块 %d 个）"
+              % (n_before, left, len(moves)))
+        for nm, old, new in moves:
+            print("     %-7s (%7.1f,%7.1f) → (%7.1f,%7.1f)" % (nm, old[0], old[1], new[0], new[1]))
+        # ★★ 再把每个位号块**拉回自己元件旁边**（用户 2027-01-01：「文字应该离自己的元件尽可能地近」）
+        #   ——`repair()` 的排序键是「离原位多远」⇒ 拥挤处会越推越远（`SW1`/`R4` 被推到 27 单位外 ✗）；
+        #   这里用**同一把判据**、只认「更近本体且零违例」的候选位。
+        n_pull = _pull_closer(root, texts, objs, gap_u, pairs)
+        left = len(TG.violations(root, texts, objs, gap_u, pairs))
+        far = []
+        for q in texts:
+            if q["kind"] != "位号块":
+                continue
+            ob = TG.owner_box(q, objs)
+            if ob:
+                far.append((_box_gap(q["box"], ob), q["name"].split("+")[0]))
+        far.sort(reverse=True)
+        print("  再拉近：%d 个位号块；净距仍 **%d 对** ✓｜离自己本体最远 5 个：%s"
+              % (n_pull, left, "、".join("%s %.1f" % (nm, g) for g, nm in far[:5])))
 
     ET.indent(root, space="    ")
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as zo:
