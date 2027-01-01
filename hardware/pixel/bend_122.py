@@ -32,6 +32,11 @@ TARGETS = {
     "Wire90021735",
 }
 PAD = 1.0
+# 2 拐点 Z 形的走廊（**都落在孔网格上** —— 不许半格微调）：
+#   XC = 63 列孔心 x ＋ 板外两侧；YC = 15 条孔行 y ＋ 板外上下
+XC = [9.0 * k - 18.0 for k in range(1, 64)] + [-27.0, -18.0, 558.0, 567.0]
+YC = [9.07, 0.0, 27.0, 36.0, 63.0, 72.0, 81.0, 90.0, 99.0, 108.0, 126.0, 135.0,
+      144.0, 153.0, 162.0, 189.0, 198.0, 207.0, 216.0, 225.0, 234.0, 243.0, 252.0, 261.0]
 
 
 def seg_rect(p, q, r):
@@ -106,6 +111,10 @@ def turn(d, rects, holes, log):
         cands = [("now", cur), ("straight", [pa, pb]),
                  ("L1(Bx,Ay)", [pa, (pb[0], pa[1]), pb]),
                  ("L2(Ax,By)", [pa, (pa[0], pb[1]), pb])]
+        for xc in XC:                                    # Z 形：竖走廊
+            cands.append(("Z x=%.0f" % xc, [pa, (xc, pa[1]), (xc, pb[1]), pb]))
+        for yc in YC:                                    # Z 形：横走廊
+            cands.append(("Z y=%.1f" % yc, [pa, (pa[0], yc), (pb[0], yc), pb]))
         seen, uniq = set(), []
         for (name, pts) in cands:
             k = key(pts)
@@ -117,8 +126,8 @@ def turn(d, rects, holes, log):
         (curc, curhit), _, _ = [x for x in scored if x[1] == "now"][0]
         scored.sort(key=lambda x: x[0][0])
         (bc, bhit), bname, bpts = scored[0]
-        if bname == "now":
-            continue
+        if bname == "now" or (bc[0], bc[1]) >= (curc[0], curc[1]):
+            continue          # 只认「重叠更少」或「压本体更少」——光少盖两个孔不值得加拐点
         head = S1.inst_uniq(d, steps[0]["title"])
         color = d.bv(head).find("wireExtras").get("color")
         for s in steps:
