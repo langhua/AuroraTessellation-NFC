@@ -42,8 +42,13 @@ def main(argv):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
         for info, data in items:
             fn = info.filename
-            if fn in new:
-                with open(new[fn], encoding="utf-8") as f:
+            # ★ 2027-01-02：草图里的条目名**可能**被历史上多套了一层
+            #   （实测：`svg.pcb.svg.pcb.ThermalPad-QFN20_1_pcb.svg` /
+            #    `svg.pcb.svg.pcb.NFC_Coil_6T_0p2_I10p6_1_pcb.svg`）⇒ 名字对不上就按**尾缀**配 ✓
+            key = fn if fn in new else next(
+                (k for k in new if fn.endswith(k) and len(fn) > len(k)), None)
+            if key:
+                with open(new[key], encoding="utf-8") as f:
                     data = f.read().replace("\r\n", "\n").encode("utf-8")
                 hit.append(fn)
             zi = zipfile.ZipInfo(fn, date_time=info.date_time)

@@ -40,7 +40,23 @@ def main(argv):
     for ref in refs:
         pz_path = os.path.join(LIB_FZPZ, ref + ".fzpz")
         if not os.path.isfile(pz_path):
-            continue
+            # ★ 2027-01-02：`.fzpz` 的名字**不一定**等于件号（例：`NFC-Coil-I10p6.fzpz` 里装的是
+            #   `part.NFC_Coil_6T_0p2_I10p6_1.fzp`）⇒ 按名字找不到就**扫一遍** fzpz，
+            #   谁里面装着 `part.<ref>.fzp` 就是它 ✓（原来静默跳过 ⇒ 那件压根没内嵌 ✗，
+            #   `pixel-node-sch-v202.fzz` 少了整颗线圈就是这么漏的）。
+            pz_path = None
+            want = "part.%s.fzp" % ref
+            for fn in sorted(os.listdir(LIB_FZPZ)):
+                if not fn.endswith(".fzpz"):
+                    continue
+                try:
+                    if want in zipfile.ZipFile(os.path.join(LIB_FZPZ, fn)).namelist():
+                        pz_path = os.path.join(LIB_FZPZ, fn)
+                        break
+                except Exception:
+                    continue
+            if pz_path is None:
+                continue
         pz = zipfile.ZipFile(pz_path)
         k = k2 = 0
         for n2 in pz.namelist():

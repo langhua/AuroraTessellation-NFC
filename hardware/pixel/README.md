@@ -10373,6 +10373,8 @@ py -3.13 -X utf8 ..\..\..\fritzing-parts-langhua\tools\render_pcb.py pixel-node-
   · 新增 **`svg/NFC-Coil-6T-I10p6`**（= `NFC-Coil` 生成器的参数化变体，`fzpz/NFC-Coil-I10p6.fzpz`，库仓 198 个件）：
     `INNER_R` 5.3、`INNER_PAD (3.85,0)` / `OUTER_PAD (11.47,−2.54)`、`PAD_OD/PAD_HOLE` 2.0 / 1.0、画布 26×26、
     丝印圆在盘那侧留 ±8° 缺口；`NFC-Coil/gen_part.py` 相应参数化（**旧件产物逐字节没变** ✓）。
+  ⚠ 这一条**到 2027-01-02 晚为止**才成立 —— 那晚改引出线画法（`docs/pcb-rules.md` §9）把旧件也一起改了
+  （见下面 §「`L1` 线圈的两处画法」）。
 
 ### 布线（实测：v202 比 v201 紧很多）
 ```bat
@@ -10542,6 +10544,62 @@ py -3.13 <tools>\render_pcb.py pixel-node-pcb-v202.fzz pixel-node-pcb-v202_pcb.s
 `check_deploy` 一致 **197** fzp ✓。
 ★ 规矩也记了：库仓 `docs/schem-drawing-rules.md` **B6.4**「位号可以带归属元件：`HS_U1`」。
 
+### ★★ PCB 那份文件里的**原理图**要跟 `pixel-node-sch-v202.fzz` 一致（2027-01-02 用户
+
+「我看 `pixel-node-pcb-v202.fzz` 的原理图，与 `pixel-node-sch-v202.fzz` 不一致」）
+
+**成因**：`make_node_pcb.py` 是**拿原理图 fzz 当底图**再加 `pcbView` 的 ✓ ⇒ v200/v201 两份文件的
+原理图本来就是同一份（逐件比对 `U1/R1/C1/L1/TP1` 的 `schematicView` 坐标全同 ✓）；
+v202 的 PCB 是 2027-01-01 生成的，之后原理图被**用户手改 2 轮**（＋我们修标签 / 删零长导线 /
+`TH1→HS_U1`）⇒ PCB 那份里还留着**上一代生成的旧图**：
+导线 155 根 ｜ 十字交叉 30 ｜ 文字净距 33 对 ｜ 假连线 1 处 ｜ 没有 `信号` 网标签。
+
+**做法**（`sync_pcb_sch_view.py`，**只动 `schematicView`；`pcbView` 一个字节不碰** ✓）：
+① PCB 那份里所有 `<schematicView>` 先摘掉 ⇒ 摘空的实例（旧原理图导线 ＋ 旧 4 个接地符号，
+   共 **159** 个）整条删；
+② 原理图的**元件**（按 `<title>` 配 29 件：`U1…HS_U1`、`TP1..TP4`）⇒ `schematicView` 原样搬过去；
+③ 原理图的**非元件**（140 导线 ＋ 4 接地符号 ＋ 2 `信号` 标签）⇒ 新造实例，
+   **modelIndex 全换新号**（⚠ 两边号段**撞**：`91100165` 在原理图是 `Wire91100162`、在 PCB 是 `Via1`）
+   ⇒ 建 `旧号→新号` 表，把搬进去的 `<schematicView>` 与新实例里的 `<connect>` 一起改写；
+④ ⚠ **铜走线撞名 21 条**：`gen_routes` 给铜走线的标题是接着原理图导线往上数的（`Wire91100159`…），
+   而原理图后来自己又编到同一段号 ⇒ 同名 ⇒ **按标题认实例**的 `check_fake_wires` 拿铜走线那份
+   （没有 `schematicView`）去对账 ⇒ 假报 `(B) 11 处` ✗ ⇒ 把**撞名的铜走线**改名成
+   `Wire<它自己的 modelIndex>`（原理图那份一字不动）✓。
+
+```
+py -3.13 sync_pcb_sch_view.py pixel-node-sch-v202.fzz pixel-node-pcb-v202.fzz _work\_pcb_sync.fzz
+```
+
+**验收**：`check_netlist` 在**这份 PCB fzz** 上 **16/16 ✓**｜`check_grounds` 0/4 ✓｜
+`check_fake_wires` (A)=0 (B)=0 ✓｜`pcb_check --nets --allow` **✓ 全过**｜
+`render_sch` 两份文件的输出 **PNG 逐字节相同** ✓（导线 140 ｜ 交叉 19 ｜ 文字净距 0 对）｜
+`render_pcb` 的 SVG **逐字节相同** ✓（= PCB 走线/过孔/丝印一个字节没动 ✓）。
+
+### ★★ `L1` 线圈的两处画法（2027-01-02 晚，用户截图标出来的）
+
+用户：「左边箭头指的 L1 位置**缺了一块**，右边所指的 L1 **拐了个锐角弯**，是否合理？」
+两处都**不是电路问题**，是库件 `NFC-Coil-6T-I10p6` 的**生成器**画得不对（同一条 `docs/pcb-rules.md` §9）：
+
+| 现象 | 实情 | 改法 |
+|---|---|---|
+| **右箭头**：锐角弯 | 外盘在 `(11.47,−2.54)`（极角 **−12.49°**），螺旋却收在 **+x 射线**上 ⇒ 外端引出线是一根**斜弦**，跟末端切线（≈+y）夹成 **30.8° 的锐角**（实测：切线 89.3° vs 弦 −59.9°）| `NFC-Coil/gen_part.py` 新加 `SPIRAL_END_DEG`：把螺旋的**末端极角**设成外盘极角 ⇒ 引出线**径向**、与切线 **90.7°** ✓（代价：少 0.035 圈，6 → 5.965，感量 ~−1%）|
+| **左箭头**：缺了一块 | ① 引出线从**焊盘圆心**画起 ⇒ 一道铜**横在 Ø1.0 钻孔里** ✗；② `<line>` 默认 `butt` 端帽 ⇒ 90° 拐角处只**点接触**、缺一个线宽的小方块 ✗ | ① 起点 = **钻孔半径 + 线宽/2**（圆头端帽切在孔边）；② 铜线全加 `stroke-linecap="round"` ✓ |
+
+★ 顺带：两个件的 svg 写入改 **LF**（`newline="\n"` ＋ `writestr` 直接写字节）——
+不加的话 Windows 上写成 CRLF ⇒ `run_checks` **G4「zip 载荷不是 LF」** ✗。
+★ 旧的 `NFC-Coil` 件**也一起改了**（同一条毛病：从盘心起画 + butt 端帽；它外盘本来就在 +x 射线上 ⇒ 没有锐角那条）。
+重做步骤：`gen_part.py`（两个）→ `run_checks` **7 过** ✓ → `check_deploy --fix`（197 fzp 一致 ✓）→
+`refresh_embed_part.py … NFC-Coil-6T-I10p6` → `render_pcb … --png`。
+
+★★ **同时补掉两个"内嵌件"的老毛病**：
+1. **`pixel-node-sch-v202.fzz` 整颗线圈没内嵌** —— `finalize_byhand.py` 按 `fzpz/<件号>.fzpz` 找，
+   而线圈的包叫 `NFC-Coil-I10p6.fzpz`（≠ 件号 `NFC_Coil_6T_0p2_I10p6_1`）⇒ **静默跳过** ✗。
+   ⇒ 加"找不到就扫一遍 fzpz：谁里面装着 `part.<ref>.fzp` 就是它"⇒ 重新 finalize 后
+   **43 → 68 条**（补上 `NFC_Coil_6T_0p2_I10p6_1` / `WS2812B_2020_1` / `BAS70BRW_SOT363_1` /
+   `R0603…` / `C0603…` 五件）。
+2. `refresh_embed_part.py` 只认**名字完全相同**的条目 —— 而草图里有两个历史遗留的**多套一层**的名字
+   （`svg.pcb.svg.pcb.ThermalPad-QFN20_1_pcb.svg`、`…NFC_Coil…`）⇒ 那两条**永远换不掉** ✗ ⇒ 加"按尾缀配" ✓。
+
 ### 闸门（2027-01-01）
 - 原理图：`check_netlist` **16/16 网全对** ✓｜跨网假接头 0｜穿本体 0｜跨网擦身 **0**（v201 10）｜
   十字交叉 **24**（v201 29）｜贴近不相连的引脚 **0** ✓｜**文字净距 0 对** ✓（v201 45）｜
@@ -10605,6 +10663,7 @@ py -3.13 <tools>\render_pcb.py pixel-node-pcb-v202.fzz pixel-node-pcb-v202_pcb.s
 | `fix_sch202_byHand.py` | 手改版转正前的**一处小修**（`TP4` +1.5 单位，清掉「贴近不相连的引脚」2 处）—— 第 2 轮那版**已含** ⇒ 别再跑 |
 | `fix_sch202_byHand2.py` | 第 2 轮转正前的**两处小修**（`信号` 标签吸附到线端；删零长导线 `Wire91100183`）|
 | `migrate_thermalpad.py` | 散热盘的**迁移**：`TH1 → HS_U1` ＋ `geometry` 平移 `−(5.65,7)`（跟上新符号「脚在下」）＋ 位号块上移居中 |
+| `sync_pcb_sch_view.py` | 把**现版原理图**灌进 PCB 那份草图的 `schematicView`（`pcbView` 不碰）；顺手给撞名的铜走线改名 |
 | `pixel-pcb-v202_exceptions.py` | `pcb_check --allow=` 的明示例外（`U1 × TH1`）|
 | `_work/_silk_labels2.py` / `_work/_silk_apply2.py` | v202 丝印（11 位号 ＋ 4 网名 ＋ `RUN`/`PRG`）|
 
