@@ -40,6 +40,15 @@ SKIP = {
 OTHER = {"connector0": "connector1", "connector1": "connector0"}
 
 
+def inst_uniq(d, title):
+    """按标题取实例，**要求标题唯一** —— 本图有 5 组重名（`RC`、`TXT*`、`Wire90017015/90017018`，
+    重名那几根是 schematic-only 的残线）⇒ `Doc.inst()` 会拿到错的那根 ✗"""
+    hits = [e for e in d.host if ctitle(e) == title]
+    if len(hits) != 1:
+        raise ValueError("标题 %s 在图上出现 %d 次 ⇒ 不唯一（按 modelIndex 认 ✓）" % (title, len(hits)))
+    return hits[0]
+
+
 # ── connect 记账 ─────────────────────────────────────────────────────
 def peer_of(d, layer, tcid, tmi):
     """connect 的对方那个 `<connector>` 元素（孔 / 导线 / 器件脚）"""
@@ -60,7 +69,7 @@ def peer_of(d, layer, tcid, tmi):
 
 def detach2(d, wtitle, cid):
     """摘掉 wire 这条 connector 的全部 connect（**含器件脚那头的回指**）"""
-    w = d.inst(wtitle)
+    w = inst_uniq(d, wtitle)
     wmi = w.get("modelIndex")
     c = d.conn(w, cid)
     cs = c.find("connects")
@@ -71,9 +80,9 @@ def detach2(d, wtitle, cid):
         cs.remove(k)
 
 
-def drop_wire(d, wtitle):
-    """删一根导线，connect 双向清干净"""
-    w = d.inst(wtitle)
+def drop_wire_el(d, w):
+    """删一根导线（**按实例元素** —— 本图有 5 组重名实例，`title` 不唯一 ⇒ 别用 `Doc.inst()` 认，见
+    `Wire90017018` 和同名的那根 schematic-only 线 ✗）"""
     wmi = w.get("modelIndex")
     cs0 = d.bv(w).find("connectors")
     for c in (cs0 if cs0 is not None else []):
@@ -85,13 +94,18 @@ def drop_wire(d, wtitle):
     d.host.remove(w)
 
 
+def drop_wire(d, wtitle):
+    """删一根导线（按标题；只在标题唯一时用 ✓）"""
+    drop_wire_el(d, inst_uniq(d, wtitle))
+
+
 def _rec(d, end):
     """新线那一头的 `<connect>`（`end` = ('hole',名) / ('wire',线名,cid) / ('part',器件号,cid)）"""
     if end[0] == "hole":
         return '<connect connectorId="%s" modelIndex="5785" layer="breadboardbreadboard"/>' % end[1]
     layer = "breadboardWire" if end[0] == "wire" else "breadboard"
     return ('<connect connectorId="%s" modelIndex="%s" layer="%s"/>'
-            % (end[2], d.inst(end[1]).get("modelIndex"), layer))
+            % (end[2], inst_uniq(d, end[1]).get("modelIndex"), layer))
 
 
 def path2(d, pts, color, a, b):
@@ -115,12 +129,11 @@ def path2(d, pts, color, a, b):
         if end[0] == "hole":
             d._add(d.hole_el(end[1]), wcid, wi, "breadboardWire")
         elif end[0] == "wire":
-            pw = d.inst(end[1])
+            pw = inst_uniq(d, end[1])
             detach2(d, end[1], end[2])
-            d._add(d.conn(pw, end[2]), wcid, wi, "breadboardWire")
-            d._add(d.conn(w_el, wcid), end[2], pw.get("modelIndex"), "breadboardWire")
+            d._add(d.conn(pw, end[2]), wcid, wi, "breadboardWire")   # 新线那头 `_rec()` 已经写了 ✓
         else:
-            d._add(d.conn(d.inst(end[1]), end[2]), wcid, wi, "breadboardWire")
+            d._add(d.conn(inst_uniq(d, end[1]), end[2]), wcid, wi, "breadboardWire")
     return mis
 
 
@@ -159,8 +172,8 @@ def gpts(d, e):
     return {"connector0": (x, y), "connector1": (x + x2, y + y2)}
 
 
-def find_chains(d, wires):
-    """返回 [{steps:[{title,in_cid,out_cid,p_in,p_out,att_in,att_out}], A, B}]（多段链）"""
+def find_chains(d, wires, min_n=2):
+    """返回 [{steps:[{mi,title,in_cid,out_cid,p_in,p_out,att_in,att_out}], A, B}]（多段链；`min_n=1` 连单根也回）"""
     def wneigh(e, cid):
         return [(t[1], t[0]) for t in conns(d, e, cid)
                 if t[2] == "breadboardWire" and t[1] in wires and t[1] != str(e.get("modelIndex"))]
@@ -190,7 +203,7 @@ def find_chains(d, wires):
                 adj.setdefault(tmi, set()).add(mi)
     seen, out = set(), []
     for mi in wires:
-        if mi in seen or mi not in adj:
+        if mi in seen:
             continue
         stack, comp = [mi], []
         while stack:
@@ -199,8 +212,8 @@ def find_chains(d, wires):
                 continue
             seen.add(a)
             comp.append(a)
-            stack.extend(adj[a] - seen)
-        if len(comp) < 2:
+            stack.extend(adj.get(a, set()) - seen)
+        if len(comp) < min_n:
             continue
         ends = [(m, cid) for m in comp
                 for cid in ("connector0", "connector1") if not wneigh(wires[m], cid)]
@@ -210,7 +223,7 @@ def find_chains(d, wires):
             m, cid_in = cur
             cid_out = OTHER[cid_in]
             p = gpts(d, wires[m])
-            steps.append({"title": ctitle(wires[m]), "in": cid_in, "out": cid_out,
+            steps.append({"mi": m, "title": ctitle(wires[m]), "in": cid_in, "out": cid_out,
                           "p_in": p[cid_in], "p_out": p[cid_out],
                           "att_in": att(m, cid_in), "att_out": att(m, cid_out)})
             nxt = [(tmi, tc) for (tmi, tc) in wneigh(wires[m], cid_out) if tmi != prev]
@@ -220,8 +233,9 @@ def find_chains(d, wires):
 
 
 def purge_dangling(d):
-    """删掉**所有视图**里指向已删实例的 `<connect>` —— 被删的线在 schematic/pcb 视图里也有引用，
-    `drop_wire()` 只清了 breadboardView ⇒ `bb_precheck ⑧`（板件孔声明双向对应）会红 ✗"""
+    """① 删掉**所有视图**里指向已删实例的 `<connect>` —— 被删的线在 schematic/pcb 视图里也有引用，
+    `drop_wire()` 只清了 breadboardView ⇒ `bb_precheck ⑧`（板件孔声明双向对应）会红 ✗；
+    ② 顺手去重（同一条 connect 写了两次 ⇒ Fritzing 里是重复连线）"""
     live = {str(e.get("modelIndex")) for e in d.host}
     n = 0
     for e in d.host:
@@ -234,10 +248,14 @@ def purge_dangling(d):
                 cs = c.find("connects")
                 if cs is None:
                     continue
+                seen = set()
                 for k in list(cs):
-                    if str(k.get("modelIndex")) not in live:
+                    sig = (k.get("connectorId"), str(k.get("modelIndex")), k.get("layer"))
+                    if sig[1] not in live or sig in seen:
                         cs.remove(k)
                         n += 1
+                    else:
+                        seen.add(sig)
     return n
 
 
@@ -291,7 +309,7 @@ def main(argv):
             log.append("KEEP %d 段 %s（%s.%s ↔ %s.%s，已是 1 拐点）"
                        % (len(steps), head["title"], a0[1], a0[2], b0[1], b0[2]))
             continue
-        color = d.bv(wires[str(d.inst(head["title"]).get("modelIndex"))]).find("wireExtras").get("color")
+        color = d.bv(wires[str(inst_uniq(d, head["title"]).get("modelIndex"))]).find("wireExtras").get("color")
         others = [s["title"] for s in steps[1:]]
 
         if not parts:                                       # 孔↔孔 ⇒ 一条直线
@@ -299,7 +317,7 @@ def main(argv):
             for t in others:
                 drop_wire(d, t)
             detach2(d, head["title"], head["out"])
-            w = d.inst(head["title"])
+            w = inst_uniq(d, head["title"])
             d.set_end(w, head["out"], hxy(holeB))
             d._add(d.conn(w, head["out"]), holeB, "5785", "breadboardbreadboard")
             d._add(d.hole_el(holeB), head["out"], w.get("modelIndex"), "breadboardWire")
@@ -316,7 +334,7 @@ def main(argv):
             bend = (px, y_run)
             for t in others:
                 drop_wire(d, t)
-            d.set_end(d.inst(head["title"]), head["out"], bend)
+            d.set_end(inst_uniq(d, head["title"]), head["out"], bend)
             detach2(d, head["title"], head["out"])
             pts = [bend]
             if abs(hx - px) > 1e-6:
