@@ -51,9 +51,9 @@ NEW = {
     "TP2": ("NetLabel-Pad", "NetLabel-Pad.fzp", {}),
     "TP3": ("NetLabel-Pad", "NetLabel-Pad.fzp", {}),
     "TP4": ("NetLabel-Pad", "NetLabel-Pad.fzp", {}),
-    # ★ v202：`TH1` = 顶层散热盘底托（`ThermalPad-QFN20`，THT，1.65 铜 + 9 个 Ø0.20 通孔）
+    # ★ v202：`HS_U1` = 顶层散热盘底托（`ThermalPad-QFN20`，THT，1.65 铜 + 9 个 Ø0.20 通孔）
     #   原理图上只有 1 只脚（connector0 = `EPAD_VIA1`，接 GND）；其余 8 只只在 PCB 上。
-    "TH1": ("ThermalPad-QFN20", "ThermalPad-QFN20.fzp", {}),
+    "HS_U1": ("ThermalPad-QFN20", "ThermalPad-QFN20.fzp", {}),
 }
 PROP_OVERRIDE = {"U2": {"part number": "CH213E"}}
 
@@ -79,12 +79,13 @@ SWAP = {
              "C:/Users/huaru/Documents/Fritzing/parts/user/WS2812B_2020_1.fzp",
              {"family": "LED", "package": "WS2812B-2020 (2.0x2.0mm)",
               "part number": "WS2812B-2020"}),
-    # ★★ v202（2027-01-01 用户定）：`L1` 换**大空心线圈** `NFC_Coil_6T_0p2_I10p6_1`
-    #   （6 匝 / 空心 ⌀10.6 / 两端焊盘改成 2.54 排针盘 ⌀2.0·孔 ⌀1.0 / 间距 7.62 = 3×2.54
-    #    ⇒ 能焊 2 脚排针插面包板；见库仓 `svg/NFC-Coil-6T-I10p6` 与 `coil-spec.md`）
-    "L1": ("NFC_Coil_6T_0p2_I10p6_1",
-           "C:/Users/huaru/Documents/Fritzing/parts/user/NFC_Coil_6T_0p2_I10p6_1.fzp",
-           {"part number": "NFC-Coil-6T-I10p6"}),
+    # ★★ v202（2027-01-01 用户定 / 2027-01-02 晚改**紧绕**）：`L1` = `NFC_Coil_6T_0p2_I14p7_1`
+    #   （6 匝 / 匝间 **0.2 mm**（节距 0.4）/ 外径 ⌀20 不变 ⇒ 空心 **⌀15.2** /
+    #    两端焊盘 2.54 排针盘 ⌀2.0·孔 ⌀1.0、间距 7.62 = 3×2.54 ⇒ 能焊 2 脚排针插面包板；
+    #    见库仓 `svg/NFC-Coil-6T-I14p7` 与 `coil-spec.md`）
+    "L1": ("NFC_Coil_6T_0p2_I14p7_1",
+           "C:/Users/huaru/Documents/Fritzing/parts/user/NFC_Coil_6T_0p2_I14p7_1.fzp",
+           {"part number": "NFC-Coil-6T-I14p7"}),
 }
 # ★ v200（TSSOP20 `CH32V006F8P7` + LED2 1010）⇒ 不换 U1/LED2/L1（沿用面包板 118 那几颗）
 if VER not in ("v201", "v202"):
@@ -128,9 +129,9 @@ POS = {
     "TP2":  (400.0, 300.0),
     "TP3":  (544.65, 56.0),
     "TP4":  (419.65, 144.0),
-    # ★ v202：`TH1`（散热盘底托）原理图上只有 1 只脚 → 摆在 `TP3` 右边、底母线上方，
+    # ★ v202：`HS_U1`（散热盘底托）原理图上只有 1 只脚 → 摆在 `TP3` 右边、底母线上方，
     #   一根短线直接落底母线（和 `TP3` 的接法一样）
-    "TH1":  (430.0, 300.0),
+    "HS_U1":  (430.0, 300.0),
     "D5":   (560.0, -40.0),
 }
 # ★★ v202（2027-01-01 用户：「C4、C5 应该跟 L1 垂直居中对齐」）：
