@@ -4016,7 +4016,7 @@ node 3236 B ｜ master 2328 B（不变）｜ app 668 B（不变）
   ★★ **22:0x 用户更正：手上是 TSSOP20 的 `CH32V006F8P7`**（不是 QFN20 的 `F8U7`）⇒
   转接板几何不变、**connector 号整体 +3 位**（VDD 5→8、VSS 3→6、PD2 15→18、PD5 18→1、PD6 19→2、PD1 14→17）
   ⇒ 6 张网全重落（表在 `README.md` §9j）；`PD5`/`PD6` 跑到**上排 row H** ⇒ 两根线从屏与 U1 之间的缝
-  绕到板子上沿落 `42I`/`43I`（**0 交叉**）。图：`pixel-main-breadboard.fzz`（`build_main_bb.py`）＋
+  绕到板子上沿落 `42I`/`43I`（**0 交叉**）。图：`pixel-main-breadboard-v2.fzz`（`build_main_bb.py`）＋
   `pixel-main1node-breadboard.fzz`（`swap_006tssop_main1node.py`：`U1` ＋ 节点都换 TSSOP，节点半搬运
   `pixel-breadboard118.fzz`；手改的 `J1/J2/J3/LINK2` 摆位 ＋ `W_CABLE` 原样保留）。
 - ⚠ **`RSR03MB102` 电源轨每 6 列断一次**（col 8/14/20/26/32/**38**/44/50/56 的 X/W/Y/Z 是孤儿孔、

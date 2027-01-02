@@ -2,7 +2,7 @@
 r"""**主板 ＋ 1 个节点**（像素台架）—— `pixel-main1node-breadboard.fzz`
 
 ★ 2026-12-20 用户要：「画一张新图，只接一个 node 的，并在图上注明主控、节点等」。
-  · **主板** = [`pixel-main-breadboard.fzz`](pixel-main-breadboard.fzz) 整套（`build_main_bb.py` 出的那张：
+  · **主板** = [`pixel-main-breadboard-v2.fzz`](pixel-main-breadboard-v2.fzz) 整套（`build_main_bb.py` 出的那张：
     `U2` nanoCH32V203 ＋ `U1` CH32V006F8P7（**TSSOP20**）链主控 ＋ `LCD1` 1.9″ 屏 ＋ `J1/J2/J3`）原样搬过来 ✓
   · **节点** = [`pixel-breadboard118.fzz`](pixel-breadboard118.fzz) 的**面包板视图**（像素台架：
     `L1` 线圈 ＋ `D3` BAS70 全波整流 ＋ `R1/C1` 包络 RC ＋ `U1` = **`CH32V006F8P7`（TSSOP20）** ＋ `1010` 灯 ＋ `J1/J2` 3P）
@@ -22,7 +22,7 @@ r"""**主板 ＋ 1 个节点**（像素台架）—— `pixel-main1node-breadboa
 | 3P 线（3 根）| 主板 `J3`（459/468/477, 81）→ 下 → 横道 y = **364 / 352 / 340** → 节点 `J1` | ★ 横道**从下往上**排（5V 最低、DATA 最高）⇒ 三根**一次都不交叉** ✓ |
 
 ★ 为什么把主板原来的脚注删掉重写：那块脚注占 y=322…462、宽到 x≈1070 —— 节点要摆在那儿 ✗。
-  新图的脚注统一写在最下面（y=700 起），主板那张图自己的脚注仍在 `pixel-main-breadboard.fzz` 里 ✓。
+  新图的脚注统一写在最下面（y=700 起），主板那张图自己的脚注仍在 `pixel-main-breadboard-v2.fzz` 里 ✓。
 
 用法: `py -3.13 -X utf8 build_main1node_bb.py`
       ⇒ `render_bb.py pixel-main1node-breadboard.fzz pixel-main1node-breadboard_preview.png`
@@ -39,7 +39,7 @@ import build_system_bb as SB                                                 # n
 import build_chain_iap_breadboard1 as B1                                     # noqa: E402
 
 TOOLS = SB.TOOLS
-SRC_MAIN = HERE / "pixel-main-breadboard.fzz"
+SRC_MAIN = HERE / "pixel-main-breadboard-v2.fzz"
 SRC_NODE = HERE / "pixel-breadboard118.fzz"   # ★ 2026-12-25 晚：节点也换 TSSOP20 006 ⇒ 源稿用 118
 OUT = HERE / "pixel-main1node-breadboard.fzz"
 FZ_NAME = "pixel-main1node-breadboard.fz"

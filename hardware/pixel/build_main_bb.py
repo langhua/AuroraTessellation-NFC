@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-r"""**主板**面包板图 —— `pixel-main-breadboard.fzz`（= 主控 + 配电 **＋ 1.9″ 屏**）
+r"""**主板**面包板图 —— `pixel-main-breadboard-v2.fzz`（= 主控 + 配电 **＋ 1.9″ 屏**）
 
 ★ 2026-12-19 用户定：「下一步做啥？搭主板吧，当前的 `pixel-master-breadboard.fzz` ＋ 1.9 寸屏幕」
 ⇒ 就是把 [`pixel-master-breadboard.fzz`](pixel-master-breadboard.fzz) 那张（`U2` nanoCH32V203 →
@@ -42,7 +42,7 @@ cols 24…31**、**U1 上移一行**（脚 row H / row D）；接线只画了一
   （两条走廊都在 row J 以下 ⇒ 轨道竖线一根都不跨 ⇒ **0 交叉**）。脚注因此从 `y=322` 起（别让字压在线上 ✓）
 
 用法: `py -3.13 -X utf8 build_main_bb.py`
-      ⇒ `render_bb.py pixel-main-breadboard.fzz pixel-main-breadboard_preview.png`
+      ⇒ `render_bb.py pixel-main-breadboard-v2.fzz pixel-main-breadboard-v2_preview.png`
       ⇒ `bb_probe.py … --nets=pixel_main_nets.py` ／ `bb_precheck.py …` ／ `bb_compare.py …`
 """
 import os
@@ -58,8 +58,8 @@ import build_chain_iap_breadboard1 as B1                                     # n
 import build_master_bb as BM                                                # noqa: E402
 
 SRC = HERE / "pixel-breadboard115.fzz"
-OUT = HERE / "pixel-main-breadboard.fzz"
-FZ_NAME = "pixel-main-breadboard.fz"
+OUT = HERE / "pixel-main-breadboard-v2.fzz"
+FZ_NAME = "pixel-main-breadboard-v2.fz"
 BUILD = HERE / "_work" / "_build_main_bb.fzz"
 TOOLS = B1.TOOLS
 LEGEND_ARGS = B1.LEGEND_ARGS
@@ -173,7 +173,8 @@ NOTES = [
     "④ 5V：U2 的 5V（上排 col 2 = conn48）→ 2E—2F → 2J →3Y 进 Y 轨；GND：U2 的 VSS_1（col 1 = conn22）→ 1E—1F → 1J →3Z 进 Z 轨",
     "⑤ U1 = CH32V006F8P7（TSSOP20 转接板 col 35…44，上排 row H / 下排 row D）：VDD=(36,H)、VSS=(38,H)、PD2=(43,D)、PD5=(43,H)、PD6=(42,H)、PD1/SWIO=(42,D) —— 比 QFN 版脚序整体 +3 位",
     "⑥ U2 → U1：PA9→PD6（落 42I）、PA10→PD5（落 43I）；两根从 U2 下排绕屏底 y=300/307 → 沿屏与 U1 之间那条缝（x=300.6 / 304.4）爬到 row I 再落孔（TSSOP 的 PD5/PD6 在上排 row H）",
-    "⑦ J1/J2 = 2 路 5 V 输出（脚 46F/47F、48F/49F）；J3 = 链首（51F/52F/53F；1=5V 2=GND 3=DATA）",
+    "⑦ J1/J2 = 2 路 5 V 输出（脚 46F/47F、48F/49F）；J3 = 链首（51F/52F/53F；**1=DATA 2=GND 3=5V**，"
+    "2027-01-02 转 180° 后与节点台 J3 同序）",
     "⑧ 下轨 X/W 不用（所以没有并轨线）；U2 本体（y=119.3…225.6）盖住 cols 1…20 的 row C/B/A → 引线用同列 row E（y=108，离本体 11.3）",
     "⑨ 屏信号 6 条横道 y=21/30/39/48/57/66 —— 9 单位一档 = 2.54 mm（一个孔距）；每根 = 直上 →45°→ 横道 →45°→ 落孔；BLK=PA1 可 PWM 调光",
 ]
@@ -284,14 +285,19 @@ def main():
         plug(h1, "connector1", MI[ttl], "breadboard")
 
     # ── J3：SH-1.0-3P-V 链首 ────────────────────────────────────────────────────
+    #   ★ 2027-01-02 用户把插座**转 180°**（→ 1=DATA 2=GND 3=5V）：为的是和**节点台的 `J3`** 同序
+    #     （节点 `J3` = 1=DATA_IN_C／2=GND／3=5V_IN；节点 `J1`/`J2` 是 1=5V_IN，接错就 5V↔DATA 对调 ✗）
+    #   孔位**不变**（仍 `pin51F/52F/53F`）⇒ 只有 connector 号 1↔3 对调（`fix_main_byHand.py` 同一件事）
     ax0, ay0 = anc_j3["connector0"]
-    j3_xy = (9.0 * J3_COL - ax0, 81.0 - ay0)
+    j3_xy = (450.0, 72.0)
+    tf_j3 = ('m11="-1" m12="0" m13="0" m21="0" m22="-1" m23="0" '
+             'm31="36" m32="45" m33="1"')
     j3_conns = []
-    for k in range(3):
-        hole = "pin%dF" % (J3_COL + k)
+    for k, hole in ((0, "pin%dF" % (J3_COL + 2)), (1, "pin%dF" % (J3_COL + 1)),
+                    (2, "pin%dF" % J3_COL)):
         j3_conns.append(("connector%d" % k, hole))
         plug(hole, "connector%d" % k, MI["J3"], "breadboard")
-    parts.append(BM.lib_part("SH-1.0-3P-V", "J3", MI["J3"], j3_xy, j3_conns))
+    parts.append(BM.lib_part("SH-1.0-3P-V", "J3", MI["J3"], j3_xy, j3_conns, transform=tf_j3))
 
     # ── LCD1：屏（脚在 row F，本体往板外垂下）────────────────────────────────────
     h0 = hole_xy(LCD_HOLES[0])

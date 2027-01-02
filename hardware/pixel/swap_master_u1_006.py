@@ -14,7 +14,7 @@ r"""⚠ **已被 `swap_006tssop_main1node.py` 取代（2026-12-25 22:0x）** —
 2. zip 里的件文件：删 `CH32V003F4U6` 那 5 个，换 `CH32V006F8U7` 那 5 个（从库仓 `fzpz/` 拿 ✓）；
 3. 图上那几句写死的文字（标注/脚注里的 `CH32V003` → `CH32V006`，固件名换成 `u1-master-006.hex`）。
 
-★ 为什么 `pixel-main-breadboard.fzz` 不走这个脚本 ✗：那张图有生成器 `build_main_bb.py`
+★ 为什么 `pixel-main-breadboard-v2.fzz` 不走这个脚本 ✗：那张图有生成器 `build_main_bb.py`
   （已改 `U1_MODULE = "CH32V006F8U7"`）⇒ 重新生成即可 ✓。
   `pixel-main1node-breadboard.fzz` 不一样：它上面叠了手改/后续几手
   （`add_master_flash_la.py` 的 `LINK2`/`LA1`、`add_sh_cable.py` 的 `W_CABLE`、用户手改的节点块位移）

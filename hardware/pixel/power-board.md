@@ -273,7 +273,7 @@ MOSI=PB15`）**逐脚一致** ✓ ⇒ 官方例程搬过来就能点。
 
 ### 0.3f **主板**（主控 + 配电 + 1.9″ 屏，2026-12-19 用户定 ✓；2026-12-20 用户手改摆位 ✓）
 
-`pixel-main-breadboard.fzz` = §10 那张「主控 + 配电」（`pixel-master-breadboard.fzz`）**＋ 这张屏**
+`pixel-main-breadboard-v2.fzz` = §10 那张「主控 + 配电」（`pixel-master-breadboard.fzz`）**＋ 这张屏**
 （`build_main_bb.py` / `pixel_main_nets.py`，说明见
 [`firmware/chain-iap/README.md`](firmware/chain-iap/README.md) §11 ✓）。
 ★ **2026-12-20 用户手改摆位**（`pixel-main-breadboard_byHand.fzz`）：**nano 挪到最左**（USB-C 在左沿，

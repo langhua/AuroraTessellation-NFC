@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""**主板**（主控 ＋ 配电 ＋ 1.9″ 屏）的项目数据 —— `bb_probe` / `bb_precheck` 的判据
 
-图在 [`pixel-main-breadboard.fzz`](pixel-main-breadboard.fzz)，
+图在 [`pixel-main-breadboard-v2.fzz`](pixel-main-breadboard-v2.fzz)，
 生成器 [`build_main_bb.py`](build_main_bb.py) ✓
 
 = `pixel-master-breadboard.fzz`（主控 + 配电）**＋ 1.9″ 屏**（2026-12-19 用户定 ✓）：
@@ -9,10 +9,10 @@ r"""**主板**（主控 ＋ 配电 ＋ 1.9″ 屏）的项目数据 —— `bb_p
 ```
               ┌── J1 (2P) = 5 V 输出 #1
    5 V 轨 ────┼── J2 (2P) = 5 V 输出 #2
-              └── J3 (SH-1.0-3P-V) 链首 = 5V / GND / DATA
+              └── J3 (SH-1.0-3P-V) 链首 = **1=DATA / 2=GND / 3=5V**（2027-01-02 用户把插座转 180°）
   U2 nanoCH32V203（★ 最左，上排 20 只脚插 1C…20C）：5V 由它自己的 USB-C 进来；USART1 接 U1
   U1 CH32V006F8P7（**TSSOP20**，20 脚转接板，跑 u1-master-006.hex = 5 V 线驱动；上排 row H / 下排 row D）
-       PD2 → J3.3（链首 DATA）｜ PD1 = SWIO（烧录，图上单脚）
+       PD2 → J3.1（链首 DATA）｜ PD1 = SWIO（烧录，图上单脚）
        ★ TSSOP20 的脚序比 003/QFN20 **整体 +3 位** ⇒ EXPECT 里 U1 的 connector 号是 TSSOP 那套
          （VDD 8 ｜ VSS 6 ｜ PD2 18 ｜ PD5 1 ｜ PD6 2 ｜ PD1 17）
   LCD1 TFTSPI1.9in（ST7789 170x320，8 脚，cols 24…31）：GND→Z 轨 ＋ 7 根从 U2 上排同列 row E 引
@@ -45,22 +45,27 @@ nano 挪到最左（USB-C 口在左边，上一版屏本体把 USB 口挡住了 
 网名（其余同 `pixel_master_nets.py`）：
 - `UA` = U2.PA9 (USART1_TX) → U1.PD6 (USART1_RX)
 - `UB` = U2.PA10 (USART1_RX) ← U1.PD5 (USART1_TX)
-- `CHAIN_DATA` = U1.PD2 → J3.3
+- `CHAIN_DATA` = U1.PD2 → J3.1
+
+★ **2027-01-02：主控 `J3` 转 180°**（用户手改 `pixel-main-breadboard_byHand.fzz` ⇒ `fix_main_byHand.py`）
+  ——脚序从「1=5V 2=GND 3=DATA」变成「**1=DATA 2=GND 3=5V**」，为的是和**节点台（`pixel-breadboard125.fzz`）
+  的 `J3`** 同序（节点 `J3` = 1=DATA_IN_C / 2=GND / 3=5V_IN；节点 `J1`/`J2` 是 1=5V_IN，别接错 ✗）。
+  孔位不变（仍是 `pin51F/52F/53F`）⇒ 只把 `J3` 的 **1 ↔ 3** 对调（`NETS` 与 `EXPECT` 都改）。
 
 用法：
-  py -3.13 <库仓>/tools/bb_probe.py     pixel-main-breadboard.fzz --nets=hardware/pixel/pixel_main_nets.py
-  py -3.13 <库仓>/tools/bb_precheck.py  pixel-main-breadboard.fzz
+  py -3.13 <库仓>/tools/bb_probe.py     pixel-main-breadboard-v2.fzz --nets=hardware/pixel/pixel_main_nets.py
+  py -3.13 <库仓>/tools/bb_precheck.py  pixel-main-breadboard-v2.fzz
 """
 SWIO_COLOR = "#ab58a2"
 
 NETS = {
-    "5V":  [("U1", "VDD"), ("U2", "5V"), ("J1", "#1"), ("J2", "#1"), ("J3", "1")],
+    "5V":  [("U1", "VDD"), ("U2", "5V"), ("J1", "#1"), ("J2", "#1"), ("J3", "3")],
     "3V3": [("U2", "VDD_VIO_1"), ("LCD1", "VCC")],
     "GND": [("U1", "VSS"), ("U2", "VSS_1"), ("J1", "#2"), ("J2", "#2"), ("J3", "2"),
             ("LCD1", "GND")],
     "UA":  [("U2", "PA9"), ("U1", "PD6")],
     "UB":  [("U2", "PA10"), ("U1", "PD5")],
-    "CHAIN_DATA": [("U1", "PD2"), ("J3", "3")],
+    "CHAIN_DATA": [("U1", "PD2"), ("J3", "1")],
     "SWIO": [("U1", "PD1")],
     "SCK": [("U2", "PA5/ADC5"), ("LCD1", "SCL")],
     "MOSI": [("U2", "PA7/ADC7"), ("LCD1", "SDA")],
@@ -78,13 +83,13 @@ EXPECT = {
     #   PA3=12(col12) ｜ PA2=11(col13) ｜ PA1=10(col14) ｜ VDD_VIO_1=23(col19)
     #   下排（悬在板外）：PA9=29 ｜ PA10=30
     "5V": {"U1.connector8", "U2.connector48", "J1.connector0", "J2.connector0",
-           "J3.connector0"},
+           "J3.connector2"},
     "3V3": {"U2.connector23", "LCD1.connector1"},
     "GND": {"U1.connector6", "U2.connector22", "J1.connector1", "J2.connector1",
             "J3.connector1", "LCD1.connector0"},
     "UA": {"U2.connector29", "U1.connector2"},
     "UB": {"U2.connector30", "U1.connector1"},
-    "CHAIN_DATA": {"U1.connector18", "J3.connector2"},
+    "CHAIN_DATA": {"U1.connector18", "J3.connector0"},
     # 烧录脚：SWIO 单脚（烧 U1 时临时插 WCH-LinkE）
     "SWIO": {"U1.connector17"},
     # 屏（1.9″ ST7789）：6 根信号都从 U2 上排同列 row E 的孔引（2026-12-20 用户选 A ✓ 仍走 SPI1）

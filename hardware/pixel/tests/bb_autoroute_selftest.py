@@ -35,7 +35,7 @@ CLEAN = [
     "pixel-chain-iap-breadboard1_relay.fzz",
     "pixel-power-breadboard.fzz",
     "pixel-display-breadboard.fzz",
-    "pixel-main-breadboard.fzz",
+    "pixel-main-breadboard-v2.fzz",
 ]
 # 待改（棘轮：只许少、不许涨）—— 名单看 `bb_autoroute.py <fzz> --check`
 #   ★ 老图（master / power-master）里的线是手画的，模型还有一堆话要说 ⇒ 这里用 `--pairs=8`
@@ -80,7 +80,7 @@ EYE = {
     #    ★ 2026-12-19 晚：用户定 **A15 = 线距一个孔距（9 单位 = 2.54 mm）** ⇒ 6 条横道从 3 单位一档
     #      放开成 `21/30/39/48/57/66`（每条 = 直上 →45°→ 横道 →45°→ 落孔）⇒ 分差又涨上来（模型还是
     #      按它自己那套"密排 + 允许交叉"的口径算）。
-    "pixel-main-breadboard.fzz": {
+    "pixel-main-breadboard-v2.fzz": {
         "pin1J/pin3Z": 145,       # U2 的 GND：45° 进 Z 轨（模型要直上到 y=9 再横 —— 更省但骑 row J/Y）
         "pin13E/pin30H": 110,     # CS 横道 y=57
         "pin14E/pin31G": 85,      # BLK 横道 y=66

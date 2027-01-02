@@ -3,7 +3,7 @@
 > ★★ **2026-12-25 22:0x 用户**：「`pixel-main1node-breadboard.fzz`，这个图不对，我用的是 **tssop 版本的 006**」
 > ⇒ 实际用的还是 **TSSOP20 `CH32V006F8P7`**（和 §9 的节点一样）。12-25 白天把**主控** `U1` 按 QFN20
 > 换的 `CH32V006F8U7` 是错的 ⇒ 已改回 TSSOP：
-> · `pixel-main-breadboard.fzz`：`build_main_bb.py` 的 `U1_MODULE = CH32V006F8P7` ＋ 6 张网重落；
+> · `pixel-main-breadboard-v2.fzz`：`build_main_bb.py` 的 `U1_MODULE = CH32V006F8P7` ＋ 6 张网重落；
 > · `pixel-main1node-breadboard.fzz`：`swap_006tssop_main1node.py`（`U1` ＋ 节点 `N_U1` 都换 TSSOP，
 >   节点半直接搬 `pixel-breadboard118.fzz`）✓
 > 落孔表 / 两个坑（**+3 位**、**电源轨每 6 列断一次**）见 `README.md` §9j。
@@ -269,7 +269,7 @@ py -X utf8 fix117_byHand.py pixel-breadboard117_byHand.fzz _work\fix117.fzz   # 
 | # | 现象 | 原因 | 处置 |
 |---|---|---|---|
 | ① | 灯：白闪 → 闪红 → 再白闪（周期 ~1 s），**一亮灯就复位** | **`CH213` 脚 1（GND，`pin59F`）漏接** ⇒ 芯片没地、栅极驱动不工作，只剩体二极管 ⇒ `5V` 从 5.05 V 掉到 **3.7 V**（正常 50 mA 下应 ≈5 mV）⇒ 1010 灯要 ≥3.5 V，一亮就塌 | 接上 `pin59F`→`pin59J`→`Z` 轨 ⇒ **4.98 V** ✓（记 README §8d / bench-instruments §A2）|
-| ② | 接上"DATA"就**死亮白灯**（拔掉 DATA 就正常）| 台架上没有链主控（主控在 `pixel-main-breadboard.fzz` 那块：`U1` CH32V003 烧 `u1-master.hex`）；那根 DATA 接的是 **nanoCH32V203 的 UART 脚** ⇒ 006 偶尔解出「合法帧」但 `cmd` 不是 `ENUM`/`READV` ⇒ 走 `node_boot.c` 的「收到任一合法帧 → `led(255,255,255)`」白闪那条路 ✗ | 单板测试时 **DATA 那根空着** ✓；要跑链上再接主控 |
+| ② | 接上"DATA"就**死亮白灯**（拔掉 DATA 就正常）| 台架上没有链主控（主控在 `pixel-main-breadboard-v2.fzz` 那块：`U1` CH32V003 烧 `u1-master.hex`）；那根 DATA 接的是 **nanoCH32V203 的 UART 脚** ⇒ 006 偶尔解出「合法帧」但 `cmd` 不是 `ENUM`/`READV` ⇒ 走 `node_boot.c` 的「收到任一合法帧 → `led(255,255,255)`」白闪那条路 ✗ | 单板测试时 **DATA 那根空着** ✓；要跑链上再接主控 |
 | ③ | 手机 NFC 拿近 ⇒ 还是复位（短掉 CH213 也一样）| 示波器/电压表 **Vmax = 6.388 V**（底 4.947 V）⇒ 就是 README **§G6** 那条：**手机场源 ≥ 2 cm**（1.5 cm 已贴 5.3 V 线，贴死 ⇒ ≥5.8 V 过压）✗ | 手机 **≥ 2 cm** 再试；要支持"贴死"得在 `5V`–`GND` 上并一只**会泄流**的钳位（`D4` 只转嫁能量、`D5` 是 ESD 管 ~10 V 才动作 ⇒ 都挡不住 6 V）|
 
 | ④ | **接上主控的链 DATA ⇒ 节点一帧也收不到、灯常白**（`-5.sr`：PD2 上每帧一个 1 ms 脉冲；`-6.sr` 里连 `diag3` 的 100 ms 等待都被帧**截断**在帧尾 +45 µs）| ★★ **`U1` pin 4 = `PD7/RST` 被插进了 `pin27G`，和 `DATA_IN_C`（`pin27H/I/J`）同一列上半** ⇒ DATA 线上每个**低脉冲**都把芯片按住复位（帧尾最后一下松手后 ~45 µs 才起来）⇒ **一帧一复位** ⇒ 永远停在开机白闪 | 见 §10.1（挪线 / 关外部复位脚 / 掰开 pin 4）|

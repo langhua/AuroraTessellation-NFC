@@ -23,7 +23,7 @@ Aurora Tessellation NFC（NFC极光镶嵌）：一款桌面级NFC磁场可视化
   （ADC `PD6`；`PD5` 开漏放电采零基线）
 - **链**：`SH-1.0-3P` 3 芯（1=5V、2=GND、3=DATA）；`R2` 4.7 kΩ 上拉、`R3`/`R4` 100 Ω 串阻；节点转发 ＋ 位置枚举 ＋ 读回
 - **主控板**：`U2` nanoCH32V203（1.9″ ST7789 屏 ＋ USB-CDC 上报 64 字节 ＋ 用 `USART1` 问读数）
-  ＋ `U1` CH32V003（5 V 链主控，`PD2` 出链帧）—— 面包板图 `pixel-main-breadboard.fzz` / `pixel-main1node-breadboard.fzz`
+  ＋ `U1` CH32V003（5 V 链主控，`PD2` 出链帧）—— 面包板图 `pixel-main-breadboard-v2.fzz` / `pixel-main1node-breadboard.fzz`
 - **配电**（提案）：5 V 单轨、**每 4 块一个注入点**（16 路 × 0.25 A ＋ 每路 0.5 A PPTC，见 [hardware/pixel/power-board.md](hardware/pixel/power-board.md)）
 - **尺寸**：8 × 20 mm 间距 ⇒ 阵列约 160 × 160 mm（22 mm ⇒ ≈176 mm）；整机约 170 × 170 × 30 mm 桌面盒
 

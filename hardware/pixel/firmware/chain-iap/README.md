@@ -319,7 +319,7 @@ SWIO **不能一拖多**（[`../../bus-protocol.md`](../../bus-protocol.md) §9.
 ### 3.1 以后要另加/换主控时怎么接（只有三根线）
 
 ★ 现在的主控 = `U2` nanoCH32V203（屏 ＋ USB-CDC）＋ `U1` CH32V003（5 V 链驱动），
-两块都在 [`../../pixel-main-breadboard.fzz`](../../pixel-main-breadboard.fzz) 上，固件见 §11.5 / §11.6 ✓。
+两块都在 [`../../pixel-main-breadboard-v2.fzz`](../../pixel-main-breadboard-v2.fzz) 上，固件见 §11.5 / §11.6 ✓。
 下表是「以后另加一块主控板」时的接法（都接在**这张 116 台架图**上；另加的板子图上没有 ⇒ 记在这儿 ✓）：
 
 | 另加的主控 | 接到这张图的哪 | 说明 |
@@ -955,7 +955,7 @@ CH32V003：**16 KB Flash ／ 2 KB SRAM**（48 MHz，**无 DMA**）
 
 ## 11. 主板（主控 + 配电 + 1.9″ 屏，2026-12-19 用户定 ✓ ｜ 2026-12-20 用户手改摆位 ✓）
 
-图：[`pixel-main-breadboard.fzz`](../../pixel-main-breadboard.fzz)（预览 `pixel-main-breadboard_preview.png`）｜
+图：[`pixel-main-breadboard-v2.fzz`](../../pixel-main-breadboard-v2.fzz)（预览 `pixel-main-breadboard-v2_preview.png`）｜
 生成器 [`build_main_bb.py`](../../build_main_bb.py)｜判据 [`pixel_main_nets.py`](../../pixel_main_nets.py)
 
 ★ **2026-12-20 又出了一张「主板 ＋ 1 个节点」的台架图**：
@@ -1701,7 +1701,7 @@ vs **≈60 mA**（普通 12–20 mA/通道，＝本仓那颗 `WS2812B-1010` 的�
 | 编译 | `-DCHIP_V006 -Isrc006` ＋ `-T ld/ch32v006_node.ld`（同 `chain-node-006` 那套 ✓）|
 | 产物 | `build/u1-master-006.hex`（文本段 2588 B ／ hex 7332 B）|
 | 烧 | WCH-LinkUtility → 目标 **CH32V002/4/5/6/7**（SWIO = `U1.PD1`；★ TSSOP20 那颗落在 **`pin42D`**，不是老的 `pin39D`）|
-| 硬件 | `pixel-main-breadboard.fzz` / `pixel-main1node-breadboard.fzz` 的 `U1` 都换成 **`CH32V006F8P7`**（**TSSOP20**，2026-12-25 22:0x 更正）|
+| 硬件 | `pixel-main-breadboard-v2.fzz` / `pixel-main1node-breadboard.fzz` 的 `U1` 都换成 **`CH32V006F8P7`**（**TSSOP20**，2026-12-25 22:0x 更正）|
 
 ★ **TSSOP20 与 003/QFN20 的脚序整体 +3 位**（VDD 5→8、VSS 3→6、PD2 15→18、PD5 18→1、PD6 19→2、PD1 14→17）
 ⇒ 图上 `U1` 那 6 张网的落孔全换了（表在 `../../README.md` §9j）；固件本身不受影响（同一颗 006）✓。

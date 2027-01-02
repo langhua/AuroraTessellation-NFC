@@ -5772,7 +5772,7 @@ SPI 栏都是 **1** ✓，引脚就是 **`PC5/PC6/PC7` = SCK/MOSI/MISO**（pin 1
 - [x] **主控板 ＋ 链协议固件** —— 2026-12-17 用户定「**主控 = nanoCH32V203（`U2`）＋ CH32V003 线驱动（`U1`）**」——不要蓝牙；
   CH32V203 有 USB/DMA 但只 3.3 V ⇒ 5 V 链帧由 CH32V003 从 `PD2` 出
   （理由/接法：[`firmware/chain-iap/README.md`](firmware/chain-iap/README.md) §10.1）
-  - 图：[`pixel-main-breadboard.fzz`](pixel-main-breadboard.fzz)（主板：`U2` ＋ `U1` ＋ 屏）／[`pixel-main1node-breadboard.fzz`](pixel-main1node-breadboard.fzz)（＋1 个节点）
+  - 图：[`pixel-main-breadboard-v2.fzz`](pixel-main-breadboard-v2.fzz)（主板：`U2` ＋ `U1` ＋ 屏）／[`pixel-main1node-breadboard.fzz`](pixel-main1node-breadboard.fzz)（＋1 个节点）
   - 固件：`firmware/main-mcu/`（`U2`：屏 ＋ USB-CDC）＋ `firmware/chain-iap/build/u1-master.hex`（`U1`：链主控，`PD2` 出帧 ＋ `USART1` 问读数）
   - 2026-12-15 那条「链上 IAP 的唯一缺口」**已填** ✓（4 块接力 2026-12-17 21:1x 通过，`chain-iap` §8）；
     **还差的** = `U2` 收 `U1` 的真读数上屏 / SPI1 用 DMA / 字库（[`firmware/main-mcu/README.md`](firmware/main-mcu/README.md) §7）
@@ -9690,7 +9690,7 @@ F2 换**普通 LED ＋ 串阻**做 A/B（看"能亮的最小距离"）⇒ F3 按
   爬到板子上沿，走 `y=49.5` 落 `42I`、`y=56.5` 落 `43I`（**0 交叉**）✓
 - 固件：**`firmware/chain-iap/build/u1-master-006.hex`**（同一份 `master_uart.c`，只换 `-DCHIP_V006`
   ＋ `ld/ch32v006_node.ld`）⇒ **烧录只认 CH32V002/4/5/6/7 一档**（节点 / 主控 / 都不再选 CH32V003）✓
-- 图：`pixel-main-breadboard.fzz`（`build_main_bb.py`：`U1_MODULE = "CH32V006F8P7"` ＋ 上面那张表落孔）／
+- 图：`pixel-main-breadboard-v2.fzz`（`build_main_bb.py`：`U1_MODULE = "CH32V006F8P7"` ＋ 上面那张表落孔）／
   `pixel-main1node-breadboard.fzz`（**就地改** `swap_006tssop_main1node.py`：`U1` ＋ 节点 `N_U1` 都换
   TSSOP，节点那半直接搬 `pixel-breadboard118.fzz` 的面包板视图；保住用户手改的 `J1/J2/J3/LINK2` 摆位
   与 `W_CABLE`）。⚠ 节点那半**只能是 118**（116 是 003/QFN 脚序）
@@ -10221,6 +10221,39 @@ LinkE.DIO → J3.c0 → W1.c2/c5 → J1.c2 = DATA_IN_C → (SW1 拨「WCH-LinkE�
 （旧台架 G2：RC522 1 / 2 / 2.5 cm ⇒ 4088 / 1098 / 611 mV；现在是 20 mm 6T 紧绕线圈 `I14p7`）。
 ⚠ **待量化**：按 2 / 1.5 / 1 cm 阶梯补一张表；`D9`＝5.6 V 齐纳已在（12-26 加）⇒ 贴死不往 5V 轨顶 6.39 V 了，
 但仍按 **≥2 cm 起测**、逐级靠近，看会不会复位（灯重新白闪 = 复位）。
+
+#### 9u. 主板面包板也编版本号：**v1 / v2**（2027-01-02 用户定）＋ 主控 `J3` 转 180°
+
+**命名**（版本号**只写在文件名里，图内不加** —— 用户 2027-01-02 定）：
+
+| 文件 | 是什么 |
+|---|---|
+| `pixel-main-breadboard-v1.fzz` | **2026-12-25 那份**（原名 `pixel-main-breadboard.fzz`，改名；zip 里的 `.fz` 也跟着叫 `...-v1.fz`）＋ `_v1_preview.png/.svg` |
+| `pixel-main-breadboard-v2.fzz` | **本次**（2027-01-02）＋ `_v2_preview.png/.svg`（30 件 / 67 段）|
+
+**v2 唯一的电性改动**：用户把 `J3`（链首 SH-1.0-3P-V）**转 180°**（`transform m11=-1, m22=-1`，y 45 → 72 ⇒
+三只脚仍落 `pin51F/52F/53F`，腿位不动 ✓）⇒ 脚序从「1=5V 2=GND 3=DATA」变成 **「1=DATA 2=GND 3=5V」**。
+为什么：要**和节点台（`pixel-breadboard125.fzz`）的 `J3` 同序**（节点 `J3` = 1=DATA_IN_C／2=GND／3=5V_IN；
+节点 `J1`/`J2` 才是 1=5V_IN）⇒ **主控 `J3` → 节点 `J3`** 这根 3P 线才 1↔1、2↔2、3↔3 对得上。
+（插到节点的 `J1` 就会 5V ↔ DATA 对调 ✗）
+
+跟着改的三处：
+
+| 文件 | 改了什么 |
+|---|---|
+| `pixel_main_nets.py` | `J3` 的 **1 ↔ 3** 对调（`NETS` ＋ `EXPECT` ＋ docstring / 用法那几行）|
+| `build_main_bb.py` | 生成器同步：`J3` 的 `transform` ＋ `j3_conns`（connector0→`53F`、connector2→`51F`）＋ 图例 ⑦ 文字改 `1=DATA 2=GND 3=5V` |
+| `fix_main_byHand.py` | 本次那一手：先核 `transform`（不是 180° 就停）+ 核三个孔的脚序，再把图例 ⑦ 的文字换掉 |
+
+闸门（v2）：`bb_probe --nets=pixel_main_nets.py` **✓ 12/13**（SWIO 单脚不判）｜`bb_precheck --tol-mm=0.3`
+**① ② ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ ⑪ 全 ✓**｜`audit_layout` **1 处**（= v1 基线那条 `U2.connector49` 老账，新增 0）。
+
+**引用一起改名**：全仓 `pixel-main-breadboard.fzz` → `pixel-main-breadboard-v2.fzz`（13 个文件，含
+`build_main1node_bb.py` 的 `SRC_MAIN`、`tests/bb_autoroute_selftest.py` 的名单与 `EYE` 上限表）；
+`pixel-main-breadboard_byHand.fzz`（本机稿，不入库）不动。
+
+⚠ `v1` 现在按新表跑 `bb_probe` 会红（`J3` 的 1↔3 是旧口径）—— 历史件不参与闸门，跟 `pixel-breadboard123`
+在 124 改完表之后一样，不用管。
 
 ---
 
