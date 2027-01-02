@@ -19,6 +19,36 @@
 #include "chain.h"
 #include "ws2812.h"
 
+/* `QUERY` 的反向时隙窗（= `node_boot.c` 的 `REV_WINDOW_US`）*/
+#define APP_REV_WINDOW_US  24000u
+
+/* 反向通道的**纯接力**：只把「下游被拉低」镜像到自己的上游线上（不自己造脉冲）✓
+ *   ★ 2027-01-02 第二刀：`QUERY(index)` 的应答是**下游那颗**拉低、逐跳往上传的
+ *     （bootloader 在 `reverse_slot()` 里做这件事）。app 只转发正向帧、**不做反向接力** ⇒
+ *     被点名的那颗（节点2/3）应答了、主控却收不到 ⇒ `REPORT` 的位=0 ⇒ 它们每轮都走完
+ *     9 页却记不得成功（灯一直是「白闪」）✗ —— 实测就是这样：节点2/3 一直闪白。
+ */
+static void relay_reverse(uint32_t window_us)
+{
+    uint32_t t0;
+    int driving = 0;
+
+    link_tx_release();                 /* 让出下游线（输入上拉）*/
+    link_rx_low(0);                    /* 上游线也放开 */
+    t0 = SYSTICK_CNTL;
+    while ((uint32_t)(SYSTICK_CNTL - t0) < window_us) {
+        int want = ((GPIOD_INDR & (1u << PIN_TX)) == 0u) ? 1 : 0;
+
+        if (want != driving) {
+            driving = want;
+            link_rx_low(driving);
+        }
+    }
+    link_rx_low(0);
+    link_rx_init(PIN_RX);
+    link_tx_init();
+}
+
 void main(void)
 {
     volatile uint32_t *fresh = (volatile uint32_t *)CH_FRESH_ADDR;
@@ -52,6 +82,11 @@ void main(void)
             payload[0] = n;
         } else {
             frame_send(cmd, payload, plen);          /* 其余（BEGIN/DATA/END/QUERY/READV/REPORT…）原样转发 */
+        }
+        if (cmd == CH_CMD_QUERY) {                   /* 回读时隙：把下游的应答脉冲往上传 ✓ */
+            relay_reverse(APP_REV_WINDOW_US);
+        } else if (cmd == CH_CMD_READV) {            /* 读数反向窗（整套 60 ms）也接力 */
+            relay_reverse(RV_TOTAL_US);
         }
         if (was_fresh) {                             /* 转发完把灯刷回标记色（别留在帧的白）✓ */
             ws_rgb(255u, 0u, 120u);
