@@ -60,9 +60,10 @@ $(BUILD)/chain-node.hex: src/startup.S src/node_boot.c src/link.c src/flashw.c s
 	@"$(SIZE)" $(BUILD)/chain-node.elf
 
 # ── ② 应用（0x1800）—— 不直接烧，供 master 内嵌 ──
-$(BUILD)/chain-app.hex: src/startup.S src/app.c src/chain.h $(WS) ld/ch32v003_app.ld
+#   ★ 2027-01-02：app 现在要**转发帧**（否则刷成功的节点一跳进 app 就断链）⇒ 加 `src/link.c`
+$(BUILD)/chain-app.hex: src/startup.S src/app.c src/link.c src/chain.h $(WS) ld/ch32v003_app.ld
 	$(MKDIR)
-	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_app.ld -Wl,-Map=$(BUILD)/chain-app.map -o $(BUILD)/chain-app.elf src/startup.S src/app.c $(WS) -lgcc
+	"$(CC)" $(CFLAGS) $(LDFLAGS) -T ld/ch32v003_app.ld -Wl,-Map=$(BUILD)/chain-app.map -o $(BUILD)/chain-app.elf src/startup.S src/app.c src/link.c $(WS) -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/chain-app.elf $(BUILD)/chain-app.hex
 	"$(OBJCOPY)" -O binary $(BUILD)/chain-app.elf $(BUILD)/chain-app.bin
 	@"$(SIZE)" $(BUILD)/chain-app.elf
@@ -106,9 +107,9 @@ $(BUILD)/chain-node-006.hex: src/startup.S src/node_boot.c src/link.c src/flashw
 
 # ── ⑤b **006 的 app**（链接在 APP_BASE = 0x4000）＋ 006 的 IAP 主控（2026-12-29 加）──
 #   和 ②/②b/③ 一模一样，只换 `-DCHIP_V006` / `ld/ch32v006_app.ld` / 补齐按 **256 B**（页大小）
-$(BUILD)/chain-app-006.hex: src/startup.S src/app.c src/chain.h src006/regs_v006.h $(WS) ld/ch32v006_app.ld
+$(BUILD)/chain-app-006.hex: src/startup.S src/app.c src/link.c src/chain.h src006/regs_v006.h $(WS) ld/ch32v006_app.ld
 	$(MKDIR)
-	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_app.ld -Wl,-Map=$(BUILD)/chain-app-006.map -o $(BUILD)/chain-app-006.elf src/startup.S src/app.c $(WS) -lgcc
+	"$(CC)" $(CFLAGS) -DCHIP_V006 -Isrc006 $(LDFLAGS) -T ld/ch32v006_app.ld -Wl,-Map=$(BUILD)/chain-app-006.map -o $(BUILD)/chain-app-006.elf src/startup.S src/app.c src/link.c $(WS) -lgcc
 	"$(OBJCOPY)" -O ihex $(BUILD)/chain-app-006.elf $(BUILD)/chain-app-006.hex
 	"$(OBJCOPY)" -O binary $(BUILD)/chain-app-006.elf $(BUILD)/chain-app-006.bin
 	@"$(SIZE)" $(BUILD)/chain-app-006.elf
