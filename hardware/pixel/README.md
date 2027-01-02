@@ -10099,6 +10099,47 @@ py -X utf8 <库仓>\tools\render_bb.py   pixel-breadboard123.fzz pixel-breadboar
 ```
 （`byHand` 那一份**没改**：修的是转正出来的 123；要再手改就照上面第 1 条先跑 `fix123_byHand.py` ✓）
 
+#### 9r. 台架 **124** —— 用户 2027-01-02 手改化简转正（`D8`/`R8` 长跳线全删、`SW1.connector3` 删线）
+
+用户手改 `pixel-breadboard123_byHand.fzz`（本机稿，不入库）→ 检查后转正为
+**`pixel-breadboard124.fzz`**（`123` 保留不动）。
+
+这一版的化简**都不动电性** ✓（只是把「脚名」挪到另一条铜片上，表跟着改）：
+- `D8`（`PESD5V0S1BA`，**双向** ★）直接插到 `J1` 的两条铜片上：`pin36I`（= `J1.connector1` 的 GND 铜片）
+  ／`pin37I`（= `J1.connector2` 的 DATA_IN_C 铜片）⇒ 原 `pin46J→pin46Z`、`pin42J→pin47J` 两根跳线都不要了
+  ⚠ 它的 `connector0`/`connector1` 跟图 119 **相反**（和图 115 那次一样 ✓ 双向件 ⇒ 电气等价）
+- `R8`（100 Ω，**无极性** ★）挪到 `pin37C`（DATA_OUT_C）／`pin45C`（TX_ALT）⇒ 原 `pin45G→pin37C` 那条 5 段链删掉 ✓
+- `SW1.connector3` 的线删掉 ✓ —— 壳脚在库里是 `<bus id="SHELL">`（`connector3`＋`connector4` = 同一块金属壳）
+  ⇒ **接一脚即可** ⇒ `EXPECT["GND"]` 去掉 `SW1.connector3`
+
+| 闸门 | 123 | 用户 byHand | **124** |
+|---|---|---|---|
+| `bb_probe` | 17/17 | 13/17 ✗（`DATA_IN_C` 断 3 片；`GND`／`DATA_OUT_C`／`TX_ALT` 各断 2 片；2 处短接）| **17/17 ✓**（声明 748 条）|
+| `audit_layout` 合计 | 23 | 26 | **25**（多出的 3 处 ⑤ 是「脚名对调」的伪报；另有 2 条「电气等价」说明）|
+| ② / ③ / ④ / ⑥ / ⑦ | 2 / 0 / 11 / 8 / 2 | 1 / 0 / 11 / 8 / 2 | **1 / 0 / 11 / 8 / 2** |
+| `bb_precheck` ⑪（⑨ 5）| 155 | 155 | **155（逐条相同）**，① ② ④ ⑤ ⑥ ⑦ ⑧ ✓ |
+
+⚠ **唯一真错（已修）**：`R2`（4.7 kΩ，DATA_IN 上拉，`pin31J`）那片 **col31 F–J 铜片一根线都没有了**
+—— `Wire90022014` 从 `pin31I→pin42I` 挪到 `pin37H→pin42H`、`pin31F` 起的那条旧链又整条删掉 ⇒ col31 两头都没落线。
+改法（`fix124_byHand.py`）：补**一根** `pin31I → pin37F`（`Wire90030385`，蓝 `#418dd9`，斜拉 60.4 单位）。
+★ 位置挑过：`pin31G` 上压着别人的线、`pin31F` 那一排是 `D4` 三只脚、把 `Wire90022014` 拖回 `31I/42I` 会压住 `D8` 两只脚
+⇒ 实测只有这条 `②` 不涨 ✓
+
+```
+py -X utf8 fix124_byHand.py pixel-breadboard123_byHand.fzz _work\bb124_fixed.fzz
+py -X utf8 finalize_byhand.py _work\bb124_fixed.fzz pixel-breadboard124.fzz
+py -3.13 <库仓>\tools\bb_precheck.py  pixel-breadboard124.fzz --nets=pixel_bench_nets006.py --tol-mm=0.3
+py -3.13 audit_layout.py               pixel-breadboard124.fzz --nets=pixel_bench_nets006.py
+py -3.13 <库仓>\tools\bb_probe.py      pixel-breadboard124.fzz --nets=pixel_bench_nets006.py
+py -X utf8 <库仓>\tools\render_bb.py   pixel-breadboard124.fzz pixel-breadboard124_preview.png 1800
+```
+
+**为什么 Fritzing 里看着「正常」**：面包板视图**不跑 DRC** ——
+①「两条网被同一块 5 孔铜片并起来」它只会当成「通了」（它没有「应该是什么网」的概念）；
+②「少一根线」只有**别的视图里连着**它才画虚线提醒，而这图的 `schematicView` 是历史留下的
+（422 根线、跟现版对不上）⇒ 少线的孔就是孤零零一颗孔。
+判据一律是**台架网表**（`pixel_bench_nets006.py` 的「图 124」段）＋`bb_probe`，不是「看着有没有线」。
+
 ---
 
 ---

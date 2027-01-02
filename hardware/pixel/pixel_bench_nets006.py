@@ -104,6 +104,19 @@ EXPECT["5V_IN"] = (EXPECT["5V_IN"] - {"U2.connector2", "D6.connector1"}) | {"INA
 EXPECT["5V_IN_B"] = {"U2.connector2", "D6.connector1", "INA1.connector1", "INA1.connector2"}
 EXPECT["GND"] = EXPECT["GND"] | {"INA1.connector6"}
 
+# ── ★★ 图 124（2027-01-02，用户手改化简）：`D8`/`R8` 的长跳线全删、直接插到相邻铜片上；`SW1.connector3` 的线也删 ──
+#   · `D8`（`PESD5V0S1BA` **双向** ★ 见库件 `TVS-Ada2P`）直接插 `pin36I`（= `J1.connector1` 那条 GND 铜片）
+#     ＋ `pin37I`（= `J1.connector2` 的 `DATA_IN_C` 铜片）⇒ 原 `pin46J→pin46Z` / `pin42J→pin47J` 两根跳线都不要了 ✓
+#     ⚠ **connector0/connector1 与图 119 相反**（和图 115 那次一样 ✓ 双向件 ⇒ 电气等价 ✓）
+#   · `R8`（100 Ω **无极性** ★）挪到 `pin37C`（`DATA_OUT_C` 铜片）＋ `pin45C`（`TX_ALT` 铜片）⇒ 也**对调**了
+#     （图 119 是 `pin45D`/`pin45F`）⇒ 原 `pin45G→pin37C` 那条 5 段链删掉 ✓
+#   · `SW1.connector3` 的线删掉 ✓：壳脚在库里是 `<bus id="SHELL">`（`connector3`＋`connector4` = 同一块金属壳）
+#     ⇒ **一脚即可**（现在只接 `connector4`）⇒ 表里去掉 `SW1.connector3`
+EXPECT["DATA_IN_C"] = (EXPECT["DATA_IN_C"] - {"D8.connector0"}) | {"D8.connector1"}
+EXPECT["GND"] = (EXPECT["GND"] - {"D8.connector1", "SW1.connector3"}) | {"D8.connector0"}
+EXPECT["DATA_OUT_C"] = (EXPECT["DATA_OUT_C"] - {"R8.connector1"}) | {"R8.connector0"}
+EXPECT["TX_ALT"] = (EXPECT["TX_ALT"] - {"R8.connector0"}) | {"R8.connector1"}
+
 COLOR = _B.COLOR
 POWER = _B.POWER
 POWER_SPEC = _B.POWER_SPEC
