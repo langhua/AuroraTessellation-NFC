@@ -10140,6 +10140,43 @@ py -X utf8 <库仓>\tools\render_bb.py   pixel-breadboard124.fzz pixel-breadboar
 （422 根线、跟现版对不上）⇒ 少线的孔就是孤零零一颗孔。
 判据一律是**台架网表**（`pixel_bench_nets006.py` 的「图 124」段）＋`bb_probe`，不是「看着有没有线」。
 
+#### 9s. 台架 **125** —— 用户 2027-01-02 换位重排转正（只搬位置、不动网）
+
+用户手改 `pixel-breadboard124_byHand.fzz` → 检查后转正为 **`pixel-breadboard125.fzz`**（`124` 保留不动）。
+这一版**全是搬位置**（`bb_probe` 直接 **17/17 ✓**，**网表一个字没改**）：
+
+| 件 | 改动 | 判据 |
+|---|---|---|
+| `LA0` | 整组左移 2 列（`pin52F…56F` → `pin50F…54F`）| 同是 F 排铜片 ⇒ 网不变 ✓ |
+| `D6` | `pin59H/60H` → `pin44G/45G`（−15 列 +1 行）| ✓ |
+| `D5` | `pin58Z/58Y` → `pin47Z/47Y`（−11 列）| Z/Y 轨 ⇒ ✓ |
+| `U2`（CH213）| col 59/60/61 F → **col 44/45/46 F**（x −135.0 = −15 列整）| ✓（y 见下）|
+| `INA1` | 挪出板外（+320, +503），改由导线接（= 「测电流时使用」的外部仪表 ✓）| ✓ |
+| 导线 | 删 3 根（`90030100`/`90030158`/`90030267`）、加 5 根（`90030432`…`90030444`）、挪 13 根 | 422 → **424** 根；149 个线端全对齐（Δ≤0.2）✓ |
+
+⚠ **唯一真错（已修）**：`U2` 的 **y 多挪了 2.25 单位 = 0.63 mm**（整行横移 15 列时 y 没跟着回到那一行）
+⇒ 3 只腿离孔 0.63/0.64 mm（`bb_precheck ②` 红 3 条：`connector0→pin44F` / `connector1→pin46F` / `connector2→pin45F`）⇒ 实物插不进。
+改法（`fix125_byHand.py`）：y `96.7412` → **`94.4912`**（= 124 那一行）⇒ 3 只腿 Δ=0 ✓（和 §9q 的 `C4` 同一个坑）
+
+| 闸门 | 124 | 用户 byHand | **125** |
+|---|---|---|---|
+| `bb_probe` | 17/17 | **17/17 ✓** | **17/17 ✓**（声明 752 条）|
+| `bb_precheck` ① ② ④ ⑤ ⑥ ⑦ ⑧ | ✓ | **② 红 3 条** | **✓** |
+| ⑨ / ⑪ | 5 / 155 | 5 / 155 | **5 / 155**（逐条相同）|
+| `audit_layout` 合计 | 25 | 26 | **26**（② 1→2、③ 0、④ 11、⑤ 3、⑥ 8、⑦ 2）|
+
+- 新增的 ② 只有一条、很轻：`pin45J（Wire90029060）被 Wire90029056 盖住 6%`（123 里也有一条 7% 的同类项，接受）
+- 预览 49 件 / **82 段**（124 是 80 段）
+
+```
+py -X utf8 fix125_byHand.py pixel-breadboard124_byHand.fzz _work\bb125_fixed.fzz
+py -X utf8 finalize_byhand.py _work\bb125_fixed.fzz pixel-breadboard125.fzz
+py -3.13 <库仓>\tools\bb_precheck.py  pixel-breadboard125.fzz --nets=pixel_bench_nets006.py --tol-mm=0.3
+py -3.13 audit_layout.py               pixel-breadboard125.fzz --nets=pixel_bench_nets006.py
+py -3.13 <库仓>\tools\bb_probe.py      pixel-breadboard125.fzz --nets=pixel_bench_nets006.py
+py -X utf8 <库仓>\tools\render_bb.py   pixel-breadboard125.fzz pixel-breadboard125_preview.png 1800
+```
+
 ---
 
 ---
